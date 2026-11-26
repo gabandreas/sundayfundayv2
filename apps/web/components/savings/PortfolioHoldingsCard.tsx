@@ -121,19 +121,19 @@ export function PortfolioHoldingsCard() {
             <div>
               <span className="text-text-tertiary mr-1.5">{copy.totalVal}:</span>
               <span className="font-mono tabular-nums font-semibold text-text-primary">
-                {maskRp(data.summary.totalCurrentValueRp)}
+                {maskRp(data.summary?.totalCurrentValueRp ?? 0)}
               </span>
             </div>
             <div>
               <span className="text-text-tertiary mr-1.5">{copy.gain}:</span>
               <span
                 className={`font-mono tabular-nums font-semibold ${
-                  data.summary.totalUnrealizedGainRp >= 0
+                  (data.summary?.unrealizedGainLossRp ?? 0) >= 0
                     ? "text-delta-positive"
                     : "text-delta-negative"
                 }`}
               >
-                {maskRp(data.summary.totalUnrealizedGainRp)} ({data.summary.totalUnrealizedGainPct}%)
+                {maskRp(data.summary?.unrealizedGainLossRp ?? 0)} ({data.summary?.unrealizedReturnPct ?? 0}%)
               </span>
             </div>
           </div>
@@ -196,7 +196,7 @@ export function PortfolioHoldingsCard() {
 
       {loading && !data ? (
         <div className="p-4 text-center text-xs font-sans text-text-tertiary">Loading portfolio...</div>
-      ) : !data || data.items.length === 0 ? (
+      ) : !data || (data.holdings ?? []).length === 0 ? (
         <div className="p-4 text-center text-xs font-sans text-text-tertiary">{copy.empty}</div>
       ) : (
         <div className="erp-table-scroll rounded border border-border-subtle">
@@ -212,7 +212,7 @@ export function PortfolioHoldingsCard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
-              {data.items.map((h) => (
+              {(data.holdings ?? []).map((h) => (
                 <tr key={h.id} className="hover:bg-surface-hover/50">
                   <td className="py-2 px-3 font-medium text-text-primary">
                     {h.name}
@@ -258,10 +258,10 @@ export function PortfolioHoldingsCard() {
                   </td>
                   <td
                     className={`py-2 px-3 text-right font-mono tabular-nums font-medium ${
-                      h.unrealizedGainRp >= 0 ? "text-delta-positive" : "text-delta-negative"
+                      (h.unrealizedGainLossRp ?? 0) >= 0 ? "text-delta-positive" : "text-delta-negative"
                     }`}
                   >
-                    {maskRp(h.unrealizedGainRp)}
+                    {maskRp(h.unrealizedGainLossRp ?? 0)}
                   </td>
                   <td className="py-2 px-3 text-right">
                     <button

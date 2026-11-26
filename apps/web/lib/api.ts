@@ -8673,7 +8673,7 @@ export interface ReceivableItemDto {
   payments?: Array<{
     id: number;
     amountRp: number;
-    paidAt: string;
+    paidDate: string;
     note: string | null;
   }>;
 }
@@ -8681,10 +8681,15 @@ export interface ReceivableItemDto {
 export interface ReceivablesResponse {
   summary: {
     openCount: number;
-    settledCount: number;
-    totalPrincipalRp: number;
-    totalCollectedRp: number;
-    totalOutstandingRp: number;
+    totalOpenRp: number;
+    collectedTotalRp: number;
+    writtenOffTotalRp: number;
+    agingBuckets?: {
+      d0_7Rp: number;
+      d8_30Rp: number;
+      d31PlusRp: number;
+      overdueCount: number;
+    };
   };
   items: ReceivableItemDto[];
 }
@@ -8788,8 +8793,8 @@ export interface PortfolioHoldingItemDto {
   units: number;
   costBasisRp: number;
   currentValueRp: number;
-  unrealizedGainRp: number;
-  unrealizedGainPct: number;
+  unrealizedGainLossRp: number;
+  unrealizedReturnPct: number;
   annualYieldPct: number;
   acquiredDate: string | null;
   notes: string | null;
@@ -8797,19 +8802,20 @@ export interface PortfolioHoldingItemDto {
 
 export interface PortfolioHoldingsResponse {
   summary: {
-    holdingsCount: number;
+    holdingCount: number;
     totalCostBasisRp: number;
     totalCurrentValueRp: number;
-    totalUnrealizedGainRp: number;
-    totalUnrealizedGainPct: number;
-    byAssetClass: Array<{
-      assetClass: string;
-      count: number;
-      currentValueRp: number;
-      costBasisRp: number;
-    }>;
+    unrealizedGainLossRp: number;
+    unrealizedReturnPct: number;
   };
-  items: PortfolioHoldingItemDto[];
+  allocationByClass: Array<{
+    assetClass: string;
+    count: number;
+    currentValueRp: number;
+    costBasisRp: number;
+    sharePct: number;
+  }>;
+  holdings: PortfolioHoldingItemDto[];
 }
 
 export async function fetchPortfolioHoldings(): Promise<PortfolioHoldingsResponse | null> {

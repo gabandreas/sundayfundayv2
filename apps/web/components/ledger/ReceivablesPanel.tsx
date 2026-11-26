@@ -141,19 +141,23 @@ export function ReceivablesPanel() {
           <div className="rounded-lg border border-border bg-surface p-4">
             <div className="text-text-tertiary">{copy.outstanding}</div>
             <div className="font-mono tabular-nums text-lg font-semibold text-caution mt-1">
-              {maskRp(data.summary.totalOutstandingRp)}
+              {maskRp(data.summary?.totalOpenRp ?? 0)}
             </div>
           </div>
           <div className="rounded-lg border border-border bg-surface p-4">
             <div className="text-text-tertiary">{copy.collected}</div>
             <div className="font-mono tabular-nums text-lg font-semibold text-delta-positive mt-1">
-              {maskRp(data.summary.totalCollectedRp)}
+              {maskRp(data.summary?.collectedTotalRp ?? 0)}
             </div>
           </div>
           <div className="rounded-lg border border-border bg-surface p-4">
             <div className="text-text-tertiary">{copy.issued}</div>
             <div className="font-mono tabular-nums text-lg font-semibold text-text-primary mt-1">
-              {maskRp(data.summary.totalPrincipalRp)}
+              {maskRp(
+                (data.summary?.totalOpenRp ?? 0) +
+                  (data.summary?.collectedTotalRp ?? 0) +
+                  (data.summary?.writtenOffTotalRp ?? 0),
+              )}
             </div>
           </div>
         </div>
