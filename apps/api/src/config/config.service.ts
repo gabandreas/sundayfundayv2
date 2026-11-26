@@ -184,6 +184,15 @@ export class ConfigService {
             typeof patch?.enableExternalAssetPortfolio === 'boolean'
               ? patch.enableExternalAssetPortfolio
               : curStudio.enableExternalAssetPortfolio,
+          enableMultiWalletMirror:
+            typeof patch?.enableMultiWalletMirror === 'boolean'
+              ? patch.enableMultiWalletMirror
+              : curStudio.enableMultiWalletMirror,
+          minimumSurvivalDailyRp:
+            Number.isFinite(Number(patch?.minimumSurvivalDailyRp)) &&
+            Number(patch.minimumSurvivalDailyRp) >= 10_000
+              ? Math.round(Number(patch.minimumSurvivalDailyRp))
+              : curStudio.minimumSurvivalDailyRp,
           actualP1VaultBalanceRp:
             patch && Object.prototype.hasOwnProperty.call(patch, 'actualP1VaultBalanceRp')
               ? patch.actualP1VaultBalanceRp === null
@@ -247,6 +256,21 @@ export class ConfigService {
           sinkingFundCategoriesTable: Array.isArray(patch?.sinkingFundCategoriesTable)
             ? patch.sinkingFundCategoriesTable
             : curStudio.sinkingFundCategoriesTable,
+          receivableCategoriesTable: Array.isArray(patch?.receivableCategoriesTable)
+            ? patch.receivableCategoriesTable
+            : curStudio.receivableCategoriesTable,
+          assetClassesTable: Array.isArray(patch?.assetClassesTable)
+            ? patch.assetClassesTable
+            : curStudio.assetClassesTable,
+          dueReminderConfig: patch?.dueReminderConfig
+            ? {
+                ...curStudio.dueReminderConfig,
+                ...patch.dueReminderConfig,
+              }
+            : curStudio.dueReminderConfig,
+          spendingLeakKeywords: Array.isArray(patch?.spendingLeakKeywords)
+            ? patch.spendingLeakKeywords
+            : curStudio.spendingLeakKeywords,
         },
       },
       existing,

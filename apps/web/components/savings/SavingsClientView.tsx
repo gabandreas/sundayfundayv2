@@ -32,6 +32,8 @@ import { SavingsAccumulationTable } from "@/components/savings/SavingsAccumulati
 import { SavingsGoalsCard } from "@/components/savings/SavingsGoalsCard";
 import { ManualSavingsForm } from "@/components/savings/ManualSavingsForm";
 import { SavingsTransactionsTable } from "@/components/savings/SavingsTransactionsTable";
+import { PortfolioHoldingsCard } from "@/components/savings/PortfolioHoldingsCard";
+import { MultiWalletMirrorCard } from "@/components/savings/MultiWalletMirrorCard";
 import { usePerspective } from "@/context/PerspectiveContext";
 import { resolvePriorityTierLabel } from "@/lib/api";
 import { formatRupiah } from "@/lib/utils";
@@ -218,6 +220,8 @@ export function SavingsClientView({
         <div className="space-y-5">
           {/* Reserve Summary Card + Cycle Metrics */}
           <SavingsBalanceCard vault={activeVault} />
+          <MultiWalletMirrorCard />
+          <PortfolioHoldingsCard />
 
           <div className="rounded-lg border border-border-default bg-surface grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
             <div className="p-3.5 min-w-0">
@@ -322,7 +326,7 @@ export function SavingsClientView({
                         type="button"
                         disabled={savingP1Override}
                         onClick={() => handleSaveP1Override(true)}
-                        className="px-2.5 py-1.5 rounded border border-border text-xs font-mono text-text-secondary hover:bg-surface-hover cursor-pointer"
+                        className="px-2.5 py-1.5 rounded border border-border text-xs font-sans text-text-secondary hover:bg-surface-hover cursor-pointer"
                       >
                         Clear
                       </button>

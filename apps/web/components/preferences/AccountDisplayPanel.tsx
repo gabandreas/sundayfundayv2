@@ -56,6 +56,12 @@ export function AccountDisplayPanel({ initialConfig }: { initialConfig?: Modular
     maskBalancesByDefault: active?.privacyPreferences?.maskBalancesByDefault ?? false,
     requirePasswordToReveal: active?.privacyPreferences?.requirePasswordToReveal ?? false,
   }));
+  const [survivalDailyRp, setSurvivalDailyRp] = useState<number>(
+    active?.minimumSurvivalDailyRp ?? 35000,
+  );
+  const [enableMultiWalletMirror, setEnableMultiWalletMirror] = useState<boolean>(
+    Boolean(active?.enableMultiWalletMirror),
+  );
 
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsMsg, setPrefsMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -79,6 +85,12 @@ export function AccountDisplayPanel({ initialConfig }: { initialConfig?: Modular
     }
     if (active?.privacyPreferences) {
       setPrivacyPrefs(active.privacyPreferences);
+    }
+    if (typeof active?.minimumSurvivalDailyRp === "number") {
+      setSurvivalDailyRp(active.minimumSurvivalDailyRp);
+    }
+    if (typeof active?.enableMultiWalletMirror === "boolean") {
+      setEnableMultiWalletMirror(active.enableMultiWalletMirror);
     }
   }, [active]);
 
@@ -104,6 +116,8 @@ export function AccountDisplayPanel({ initialConfig }: { initialConfig?: Modular
     await updateStudioConfig({
       displayPreferences: displayPrefs,
       privacyPreferences: privacyPrefs,
+      minimumSurvivalDailyRp: Math.max(10000, Math.round(survivalDailyRp || 35000)),
+      enableMultiWalletMirror,
     });
     if (
       displayPrefs.defaultLanguage === "en" ||
@@ -321,6 +335,28 @@ export function AccountDisplayPanel({ initialConfig }: { initialConfig?: Modular
               />
               <span>Use plain financial labels across cards and tables</span>
             </label>
+            <label className="flex items-center gap-2 text-text-secondary cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableMultiWalletMirror}
+                onChange={(e) => setEnableMultiWalletMirror(e.target.checked)}
+              />
+              <span>Show Multi-Wallet Balance Mirror in Savings &amp; Net Worth</span>
+            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label htmlFor="survival-floor-input" className="text-text-secondary">
+                Minimum Daily Survival Floor (Post-Payday Playbook)
+              </label>
+              <input
+                id="survival-floor-input"
+                type="number"
+                min={10000}
+                step={5000}
+                value={survivalDailyRp}
+                onChange={(e) => setSurvivalDailyRp(Number(e.target.value) || 35000)}
+                className="w-36 px-2.5 py-1 rounded bg-canvas border border-border font-mono tabular-nums text-xs text-text-primary"
+              />
+            </div>
           </div>
         </section>
 

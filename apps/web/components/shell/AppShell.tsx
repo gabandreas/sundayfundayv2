@@ -17,6 +17,8 @@ import { ConfirmDialogHost } from "@/components/primitives/ConfirmDialogHost";
 import { OnboardingWizardModal } from "@/components/onboarding/OnboardingWizardModal";
 import { CustomRuleRequestModal } from "@/components/shell/CustomRuleRequestModal";
 import { ProfileSettingsModal } from "@/components/shell/ProfileSettingsModal";
+import { QuickAddExpenseModal } from "@/components/shell/QuickAddExpenseModal";
+import { MobileBottomNav } from "@/components/shell/MobileBottomNav";
 import { MarqueeCoPilotDrawer } from "@/components/marquee/MarqueeCoPilotDrawer";
 import { MarqueeFloatingLauncher } from "@/components/marquee/MarqueeFloatingLauncher";
 import { BrandMark } from "@/components/primitives/BrandMark";
@@ -37,6 +39,7 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMarqueeOpen, setIsMarqueeOpen] = useState(false);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
 
   React.useEffect(() => {
     try {
@@ -66,6 +69,11 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
         setIsMarqueeOpen((prev) => !prev);
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "Space") {
+        e.preventDefault();
+        setIsQuickAddOpen(true);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&
@@ -79,11 +87,14 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
       }
     };
     const onToggle = () => setIsMarqueeOpen((prev) => !prev);
+    const onQuickAddOpen = () => setIsQuickAddOpen(true);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("erp:marquee-toggle", onToggle);
+    window.addEventListener("erp:quick-add-open", onQuickAddOpen);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("erp:marquee-toggle", onToggle);
+      window.removeEventListener("erp:quick-add-open", onQuickAddOpen);
     };
   }, [toggleSidebarCollapse]);
 
@@ -91,7 +102,7 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen w-screen bg-canvas text-text-primary flex flex-col items-center justify-center gap-3">
         <BrandMark size={24} />
-        <p className="text-xs font-mono text-text-secondary">{t("auth.signingOut")}</p>
+        <p className="text-xs font-sans text-text-secondary">{t("auth.signingOut")}</p>
       </div>
     );
   }
@@ -220,6 +231,11 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
             <OnboardingWizardModal />
             <CustomRuleRequestModal />
             <ProfileSettingsModal />
+            <QuickAddExpenseModal
+              isOpen={isQuickAddOpen}
+              onClose={() => setIsQuickAddOpen(false)}
+            />
+            <MobileBottomNav onOpenMenu={() => setIsMobileDrawerOpen(true)} />
             <MarqueeFloatingLauncher
               isOpen={isMarqueeOpen}
               onToggle={() => setIsMarqueeOpen((prev) => !prev)}

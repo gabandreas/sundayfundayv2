@@ -1,8 +1,19 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { EmailService } from './email.service';
 import { getUserIdOrThrow } from '../auth/auth.utils';
 import {
   SendDigestOrBackupEmailDto,
+  SendDueRemindersDto,
   SendMonthlyStatementEmailDto,
   SendTestEmailDto,
 } from './dto/email-dispatch.dto';
@@ -109,5 +120,36 @@ export class EmailController {
       recipientEmail: dto.recipientEmail,
       killSwitchId: dto.killSwitchId,
     });
+  }
+
+  @Post('due-reminders')
+  @HttpCode(HttpStatus.OK)
+  async sendDueReminders(
+    @Body() dto: SendDueRemindersDto,
+    @Req() req: any,
+  ) {
+    const userId = getUserIdOrThrow(req);
+    return this.emailService.sendDueReminders({
+      userId,
+      month: dto.month,
+      year: dto.year,
+      leadDays: dto.leadDays,
+      locale: dto.locale,
+      recipientEmail: dto.recipientEmail,
+      dryRun: dto.dryRun,
+    });
+  }
+
+  @Post('due-reminders/cron')
+  @HttpCode(HttpStatus.OK)
+  async triggerDueRemindersCron(
+    @Headers('x-cron-secret') cronSecret: string | undefined,
+    @Body() body?: { dryRun?: boolean },
+  ) {
+    const expected = process.env.CRON_SECRET?.trim();
+    if (!expected || cronSecret !== expected) {
+      throw new UnauthorizedException('Valid X-Cron-Secret header is required');
+    }
+    return this.emailService.runScheduledDueRemindersCron(Boolean(body?.dryRun));
   }
 }

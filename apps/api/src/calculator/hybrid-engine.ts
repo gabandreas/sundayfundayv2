@@ -1468,4 +1468,349 @@ export function buildCashRadarTs(req: CashRadarRequest): CashRadarResult {
   };
 }
 
+export interface PlaybookBillItemInput {
+  id?: number;
+  title: string;
+  category: string;
+  dueDay: number;
+  dueDateIso: string;
+  amountRp: number;
+  isSettled: boolean;
+  isEssential?: boolean;
+}
+
+export interface PaydayPlaybookRequest {
+  month: number;
+  year: number;
+  cycleDays: number;
+  wave1DateIso: string;
+  wave1InflowRp: number;
+  wave2DateIso?: string;
+  wave2InflowRp?: number;
+  routineBillsTotalRp: number;
+  plannedDailyLivingRp: number;
+  minimumSurvivalDailyRp: number;
+  coreSavingsTargetRp: number;
+  spaylaterEarlyPayAmountRp?: number;
+  bills: PlaybookBillItemInput[];
+}
+
+export interface PaydayPlaybookStrategy {
+  key: string;
+  title: string;
+  subtitle: string;
+  recommended: boolean;
+  dailyLivingRateRp: number;
+  lowestCashPointRp: number;
+  billsCoveredRp: number;
+  shortfallRp: number;
+  survivalGuardTriggered: boolean;
+  summaryNote: string;
+}
+
+export interface PlaybookActionItem {
+  id?: number;
+  title: string;
+  category: string;
+  dueDateIso: string;
+  amountRp: number;
+  isSettled: boolean;
+  recommendedAction: string;
+  reason: string;
+}
+
+export interface PaydayPlaybookGroup {
+  key: string;
+  totalRp: number;
+  items: PlaybookActionItem[];
+}
+
+export interface PaydayPlaybookResult {
+  regime: string;
+  operationalShieldRp: number;
+  totalObligationsRp: number;
+  unsettledObligationsRp: number;
+  minLivingPoolRp: number;
+  recommendedCompressionSaveRp: number;
+  strategies: PaydayPlaybookStrategy[];
+  groups: PaydayPlaybookGroup[];
+  surplusActionHint: string;
+}
+
+function fmtPlaybookRp(n: number): string {
+  const neg = n < 0;
+  const absStr = String(Math.trunc(Math.abs(n)));
+  const withDots = absStr.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return neg ? `-${withDots}` : withDots;
+}
+
+export function buildPaydayPlaybookTs(req: PaydayPlaybookRequest): PaydayPlaybookResult {
+  const cycleDays = req.cycleDays > 0 ? Math.trunc(req.cycleDays) : 30;
+  const minDaily =
+    req.minimumSurvivalDailyRp > 0 ? Math.trunc(req.minimumSurvivalDailyRp) : 35000;
+  const minLivingPool = minDaily * cycleDays;
+  const routineTotal = Math.trunc(req.routineBillsTotalRp || 0);
+  const plannedLiving = Math.trunc(req.plannedDailyLivingRp || 0);
+  const opShield = routineTotal + plannedLiving;
+  const wave1Inflow = Math.trunc(req.wave1InflowRp || 0);
+  const wave2Inflow = Math.trunc(req.wave2InflowRp || 0);
+  const wave2DateIso = req.wave2DateIso || '';
+  const coreSavingsTarget = Math.trunc(req.coreSavingsTargetRp || 0);
+
+  const sortedBills = [...(req.bills ?? [])].sort((a, b) => {
+    if (a.dueDateIso === b.dueDateIso) return a.dueDay - b.dueDay;
+    if (a.dueDateIso && b.dueDateIso) return a.dueDateIso < b.dueDateIso ? -1 : 1;
+    return a.dueDay - b.dueDay;
+  });
+
+  let totalObligations = 0;
+  let unsettledObligations = 0;
+  let paylaterTotal = 0;
+  const wave1Bills: PlaybookBillItemInput[] = [];
+  const wave2Bills: PlaybookBillItemInput[] = [];
+  let wave1BillsTotal = 0;
+
+  const hasWave2 = wave2Inflow > 0 && wave2DateIso !== '';
+  for (const b of sortedBills) {
+    const amt = Math.trunc(b.amountRp || 0);
+    totalObligations += amt;
+    if (!b.isSettled) unsettledObligations += amt;
+    if (b.category === 'PAYLATER') paylaterTotal += amt;
+    const isWave1 = hasWave2
+      ? Boolean(b.dueDateIso && b.dueDateIso < wave2DateIso)
+      : b.dueDay <= 17 || Boolean(b.isEssential);
+    if (isWave1) {
+      wave1Bills.push(b);
+      wave1BillsTotal += amt;
+    } else {
+      wave2Bills.push(b);
+    }
+  }
+
+  const totalInflows = wave1Inflow + wave2Inflow;
+  let regime = 'HEALTHY_SURPLUS';
+  if (hasWave2) {
+    regime = 'MULTI_WAVE';
+  } else if (totalInflows < opShield + totalObligations) {
+    regime = 'TIGHT_DEFICIT';
+  }
+
+  const plannedDailyRate = Math.trunc(plannedLiving / cycleDays);
+  let compressionSave = 0;
+  let strategies: PaydayPlaybookStrategy[] = [];
+  let surplusActionHint = '';
+
+  if (regime === 'MULTI_WAVE') {
+    const bridgeZeroSplit = wave1Inflow - opShield - wave1BillsTotal;
+    const totalAfterAll = totalInflows - opShield - totalObligations;
+    const safeZero = bridgeZeroSplit >= 0;
+    const shortfallZero = bridgeZeroSplit < 0 ? -bridgeZeroSplit : 0;
+
+    let earlyPay = Math.trunc(req.spaylaterEarlyPayAmountRp || 0);
+    if (earlyPay < 0) earlyPay = 0;
+    if (earlyPay > paylaterTotal) earlyPay = paylaterTotal;
+
+    const bridgeWithSplit = bridgeZeroSplit - earlyPay;
+    const shortfallSplit = bridgeWithSplit < 0 ? -bridgeWithSplit : 0;
+
+    const totalAfterWithSavings = totalAfterAll - coreSavingsTarget;
+    if (totalAfterWithSavings > 0 && paylaterTotal > 0) {
+      surplusActionHint = `After Wave 2 clears all bills and Core Savings, Rp ${fmtPlaybookRp(totalAfterWithSavings)} stays flexible.`;
+    }
+
+    strategies = [
+      {
+        key: 'PROTECT_CASHFLOW',
+        title: 'Hold Late Bills for Wave 2',
+        subtitle: 'Pay early obligations first; clear PayLater once bonus/THR lands.',
+        recommended: safeZero,
+        dailyLivingRateRp: plannedDailyRate,
+        lowestCashPointRp: bridgeZeroSplit,
+        billsCoveredRp: totalObligations,
+        shortfallRp: shortfallZero,
+        survivalGuardTriggered: plannedDailyRate < minDaily,
+        summaryNote: `Keeps a Rp ${fmtPlaybookRp(Math.max(0, bridgeZeroSplit))} liquidity cushion across the bridge window.`,
+      },
+      {
+        key: 'PARTIAL_SPLIT',
+        title: 'Split PayEarly Anti-Temptation',
+        subtitle: 'Set aside a partial PayLater payment on payday without starving cashflow.',
+        recommended: !safeZero && bridgeWithSplit >= 0,
+        dailyLivingRateRp: plannedDailyRate,
+        lowestCashPointRp: bridgeWithSplit,
+        billsCoveredRp: totalObligations,
+        shortfallRp: shortfallSplit,
+        survivalGuardTriggered: bridgeWithSplit < 0,
+        summaryNote: `Pre-commits Rp ${fmtPlaybookRp(earlyPay)} on Wave 1, leaving a Rp ${fmtPlaybookRp(bridgeWithSplit)} minimum bridge cushion.`,
+      },
+    ];
+  } else if (regime === 'TIGHT_DEFICIT') {
+    const remAfterAllDebt = totalInflows - totalObligations - routineTotal;
+    const forceDailyRate = remAfterAllDebt > 0 ? Math.trunc(remAfterAllDebt / cycleDays) : 0;
+    const maxPossibleCompress = Math.max(0, plannedLiving - minLivingPool);
+    const rawDeficit = Math.max(0, opShield + totalObligations - totalInflows);
+    compressionSave = Math.min(rawDeficit, maxPossibleCompress);
+
+    let compressedLivingPool = plannedLiving - compressionSave;
+    if (compressedLivingPool < minLivingPool && totalInflows - routineTotal >= minLivingPool) {
+      compressedLivingPool = minLivingPool;
+    }
+    const safeDailyRate = Math.trunc(compressedLivingPool / cycleDays);
+    const safeDebtCapacity = Math.max(0, totalInflows - routineTotal - compressedLivingPool);
+    const coveredDebt = Math.min(totalObligations, safeDebtCapacity);
+    const unfundedDebt = Math.max(0, totalObligations - coveredDebt);
+    const forceShortfall = Math.max(0, plannedLiving - Math.max(0, remAfterAllDebt));
+
+    strategies = [
+      {
+        key: 'PROTECT_LIVING',
+        title: 'Protect Living & Triage Late Bills',
+        subtitle: 'Lock transport/work bills and a humane daily floor before paying late-cycle debt.',
+        recommended: true,
+        dailyLivingRateRp: safeDailyRate,
+        lowestCashPointRp: unfundedDebt > 0 ? -unfundedDebt : 0,
+        billsCoveredRp: coveredDebt,
+        shortfallRp: unfundedDebt,
+        survivalGuardTriggered: safeDailyRate < minDaily,
+        summaryNote: `Trims discretionary daily spend by Rp ${fmtPlaybookRp(compressionSave)} to fund Rp ${fmtPlaybookRp(safeDailyRate)}/day safely.`,
+      },
+      {
+        key: 'FORCE_PAY_ALL',
+        title: 'Force-Pay All Debt Upfront',
+        subtitle: 'Pay 100% of obligations on payday and live strictly on whatever remains.',
+        recommended: false,
+        dailyLivingRateRp: forceDailyRate,
+        lowestCashPointRp: remAfterAllDebt,
+        billsCoveredRp: totalObligations,
+        shortfallRp: forceShortfall,
+        survivalGuardTriggered: forceDailyRate < minDaily,
+        summaryNote: `Leaves Rp ${fmtPlaybookRp(forceDailyRate)}/day for food & daily life (high risk of re-borrowing mid-cycle).`,
+      },
+    ];
+  } else {
+    const afterAllZeroDebt = totalInflows - opShield - totalObligations - coreSavingsTarget;
+    const accelPrepay = afterAllZeroDebt > 0 ? Math.trunc(afterAllZeroDebt / 2) : 0;
+    surplusActionHint =
+      accelPrepay > 0
+        ? `You have Rp ${fmtPlaybookRp(afterAllZeroDebt)} post-savings surplus; allocating Rp ${fmtPlaybookRp(accelPrepay)} can knock out upcoming installments early.`
+        : 'Balanced cycle: all obligations and Core Savings are covered cleanly.';
+
+    strategies = [
+      {
+        key: 'BALANCED',
+        title: 'Balanced Pay-Yourself-First',
+        subtitle: 'Shield living & transport, fund Core Savings, and clear bills on schedule.',
+        recommended: true,
+        dailyLivingRateRp: plannedDailyRate,
+        lowestCashPointRp: afterAllZeroDebt,
+        billsCoveredRp: totalObligations,
+        shortfallRp: 0,
+        survivalGuardTriggered: false,
+        summaryNote: `Leaves Rp ${fmtPlaybookRp(Math.max(0, afterAllZeroDebt))} flexible cash after Core Savings.`,
+      },
+      {
+        key: 'ACCELERATED_CLEARANCE',
+        title: 'Surplus Debt Acceleration',
+        subtitle: 'Put 50% of remaining flexible surplus toward remaining principal reduction.',
+        recommended: false,
+        dailyLivingRateRp: plannedDailyRate,
+        lowestCashPointRp: afterAllZeroDebt - accelPrepay,
+        billsCoveredRp: totalObligations,
+        shortfallRp: 0,
+        survivalGuardTriggered: false,
+        summaryNote: `Deploys Rp ${fmtPlaybookRp(accelPrepay)} extra while keeping Rp ${fmtPlaybookRp(afterAllZeroDebt - accelPrepay)} buffer.`,
+      },
+    ];
+  }
+
+  const payNowItems: PlaybookActionItem[] = wave1Bills.map((b) => ({
+    ...(b.id ? { id: b.id } : {}),
+    title: b.title,
+    category: b.category,
+    dueDateIso: b.dueDateIso,
+    amountRp: Math.trunc(b.amountRp || 0),
+    isSettled: Boolean(b.isSettled),
+    recommendedAction: 'PAY_NOW',
+    reason: 'Due inside Wave 1 window',
+  }));
+
+  const waitItems: PlaybookActionItem[] = wave2Bills.map((b) => ({
+    ...(b.id ? { id: b.id } : {}),
+    title: b.title,
+    category: b.category,
+    dueDateIso: b.dueDateIso,
+    amountRp: Math.trunc(b.amountRp || 0),
+    isSettled: Boolean(b.isSettled),
+    recommendedAction: regime === 'TIGHT_DEFICIT' ? 'COMPRESS_OR_PARTIAL' : 'HOLD_FOR_DUE',
+    reason:
+      regime === 'TIGHT_DEFICIT'
+        ? 'Latest-due candidate if cash gap exceeds compressed living savings'
+        : 'Hold until due date or Wave 2 inflow',
+  }));
+
+  const waitTotal = waitItems.reduce((s, item) => s + item.amountRp, 0);
+
+  return {
+    regime,
+    operationalShieldRp: opShield,
+    totalObligationsRp: totalObligations,
+    unsettledObligationsRp: unsettledObligations,
+    minLivingPoolRp: minLivingPool,
+    recommendedCompressionSaveRp: compressionSave,
+    strategies,
+    groups: [
+      {
+        key: 'LIVING_AND_ROUTINE_SHIELD',
+        totalRp: routineTotal + (plannedLiving - compressionSave),
+        items: [
+          {
+            title: 'Routine Bills (Transport & Work Essentials)',
+            category: 'ROUTINE',
+            dueDateIso: req.wave1DateIso,
+            amountRp: routineTotal,
+            isSettled: false,
+            recommendedAction: 'SHIELD',
+            reason: 'Locked upfront for daily commute',
+          },
+          {
+            title: 'Daily Living Cash Allowance',
+            category: 'LIVING',
+            dueDateIso: req.wave1DateIso,
+            amountRp: plannedLiving - compressionSave,
+            isSettled: false,
+            recommendedAction: 'SHIELD',
+            reason: `Protected across ${cycleDays}-day cycle`,
+          },
+        ],
+      },
+      {
+        key: 'PAY_NOW_WAVE1',
+        totalRp: wave1BillsTotal,
+        items: payNowItems,
+      },
+      {
+        key: 'WAIT_WAVE2_OR_DUE',
+        totalRp: waitTotal,
+        items: waitItems,
+      },
+      {
+        key: 'SAVINGS_AND_SURPLUS',
+        totalRp: coreSavingsTarget,
+        items: [
+          {
+            title: 'Core Savings Reserve Transfer',
+            category: 'SAVINGS',
+            dueDateIso: wave2DateIso,
+            amountRp: coreSavingsTarget,
+            isSettled: false,
+            recommendedAction: 'SHIELD',
+            reason: 'Execute once mandatory bills and daily cash are covered',
+          },
+        ],
+      },
+    ],
+    surplusActionHint,
+  };
+}
+
 export * from './erp-engines';

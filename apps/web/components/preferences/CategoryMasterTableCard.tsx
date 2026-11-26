@@ -10,7 +10,7 @@ import {
 import { usePerspective } from "@/context/PerspectiveContext";
 import { useToast } from "@/context/ToastContext";
 
-type MasterTab = "events" | "commitments" | "sinking";
+type MasterTab = "events" | "commitments" | "sinking" | "receivables" | "assets";
 
 const FALLBACK_EVENTS: EventCategoryConfigRow[] = [
   {
@@ -100,6 +100,21 @@ const FALLBACK_SINKING: SimpleCategoryConfigRow[] = [
   { id: "sf_gen", code: "GENERAL", label: "General Reserve", active: true },
 ];
 
+const FALLBACK_RECEIVABLES: SimpleCategoryConfigRow[] = [
+  { id: "rec_peer", code: "PEER_LOAN", label: "Peer Loan", active: true },
+  { id: "rec_reimburse", code: "OFFICE_REIMBURSE", label: "Office Reimburse", active: true },
+  { id: "rec_family", code: "FAMILY_SUPPORT", label: "Family Support", active: true },
+  { id: "rec_refund", code: "DEPOSIT_REFUND", label: "Deposit / Refund", active: true },
+];
+
+const FALLBACK_ASSETS: SimpleCategoryConfigRow[] = [
+  { id: "ast_mm", code: "MONEY_MARKET", label: "Money Market", active: true },
+  { id: "ast_sbn", code: "BONDS_SBN", label: "Bonds / SBN", active: true },
+  { id: "ast_eq", code: "EQUITIES", label: "Equities / IDX", active: true },
+  { id: "ast_gold", code: "GOLD_COMMODITY", label: "Gold", active: true },
+  { id: "ast_td", code: "TIME_DEPOSIT", label: "Time Deposit", active: true },
+];
+
 function slugCode(label: string): string {
   return label
     .trim()
@@ -133,6 +148,16 @@ export function CategoryMasterTableCard({
       ? initialConfig.sinkingFundCategoriesTable
       : FALLBACK_SINKING,
   );
+  const [receivableRows, setReceivableRows] = useState<SimpleCategoryConfigRow[]>(() =>
+    initialConfig?.receivableCategoriesTable?.length
+      ? initialConfig.receivableCategoriesTable
+      : FALLBACK_RECEIVABLES,
+  );
+  const [assetRows, setAssetRows] = useState<SimpleCategoryConfigRow[]>(() =>
+    initialConfig?.assetClassesTable?.length
+      ? initialConfig.assetClassesTable
+      : FALLBACK_ASSETS,
+  );
   const [newLabel, setNewLabel] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -162,11 +187,23 @@ export function CategoryMasterTableCard({
         ...prev,
         { id: `cmt_${Date.now()}`, code, label: clean, active: true },
       ]);
-    } else {
+    } else if (tab === "sinking") {
       if (sinkingRows.some((r) => r.code === code)) return;
       setSinkingRows((prev) => [
         ...prev,
         { id: `sf_${Date.now()}`, code, label: clean, active: true },
+      ]);
+    } else if (tab === "receivables") {
+      if (receivableRows.some((r) => r.code === code)) return;
+      setReceivableRows((prev) => [
+        ...prev,
+        { id: `rec_${Date.now()}`, code, label: clean, active: true },
+      ]);
+    } else {
+      if (assetRows.some((r) => r.code === code)) return;
+      setAssetRows((prev) => [
+        ...prev,
+        { id: `ast_${Date.now()}`, code, label: clean, active: true },
       ]);
     }
     setNewLabel("");
@@ -192,6 +229,8 @@ export function CategoryMasterTableCard({
         eventCategoriesTable: eventRows,
         commitmentCategoriesTable: commitmentRows,
         sinkingFundCategoriesTable: sinkingRows,
+        receivableCategoriesTable: receivableRows,
+        assetClassesTable: assetRows,
       });
       if (updated) {
         toast({
@@ -228,12 +267,14 @@ export function CategoryMasterTableCard({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-md border border-border bg-canvas p-0.5 gap-0.5">
+        <div className="inline-flex flex-wrap rounded-md border border-border bg-canvas p-0.5 gap-0.5">
           {(
             [
               { key: "events", label: "Event Types" },
               { key: "commitments", label: "One-Off Categories" },
               { key: "sinking", label: "Sinking Fund Categories" },
+              { key: "receivables", label: "Receivable Types" },
+              { key: "assets", label: "Asset Classes" },
             ] as const
           ).map((item) => (
             <button
@@ -381,8 +422,22 @@ export function CategoryMasterTableCard({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {(tab === "commitments" ? commitmentRows : sinkingRows).map((row, idx, arr) => {
-            const setTarget = tab === "commitments" ? setCommitmentRows : setSinkingRows;
+          {(tab === "commitments"
+            ? commitmentRows
+            : tab === "sinking"
+              ? sinkingRows
+              : tab === "receivables"
+                ? receivableRows
+                : assetRows
+          ).map((row, idx, arr) => {
+            const setTarget =
+              tab === "commitments"
+                ? setCommitmentRows
+                : tab === "sinking"
+                  ? setSinkingRows
+                  : tab === "receivables"
+                    ? setReceivableRows
+                    : setAssetRows;
             return (
               <div
                 key={row.id}

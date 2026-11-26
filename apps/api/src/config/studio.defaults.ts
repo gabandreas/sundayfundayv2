@@ -253,6 +253,57 @@ export const DEFAULT_SINKING_FUND_CATEGORIES: SimpleCategoryConfigRow[] = [
   { id: 'sf_gen', code: 'GENERAL', label: 'General Reserve', active: true },
 ];
 
+export const DEFAULT_RECEIVABLE_CATEGORIES: SimpleCategoryConfigRow[] = [
+  { id: 'rec_peer', code: 'PEER_LOAN', label: 'Personal Loan', active: true },
+  { id: 'rec_advance', code: 'SHARED_ADVANCE', label: 'Shared Expense Advance', active: true },
+  { id: 'rec_reimburse', code: 'OFFICE_REIMBURSE', label: 'Office Reimbursement', active: true },
+  { id: 'rec_refund', code: 'PENDING_REFUND', label: 'Merchant Refund', active: true },
+  { id: 'rec_other', code: 'OTHER', label: 'Other Receivable', active: true },
+];
+
+export const DEFAULT_ASSET_CLASSES: SimpleCategoryConfigRow[] = [
+  { id: 'ast_mm', code: 'MONEY_MARKET', label: 'Money Market / RDPU', active: true },
+  { id: 'ast_deposit', code: 'TIME_DEPOSIT', label: 'Term Deposit', active: true },
+  { id: 'ast_equity', code: 'EQUITY_ETF', label: 'Equities / Index ETF', active: true },
+  { id: 'ast_bond', code: 'GOVT_BOND', label: 'Government Bond (SBN)', active: true },
+  { id: 'ast_gold', code: 'GOLD', label: 'Gold & Precious Metal', active: true },
+  { id: 'ast_other', code: 'OTHER', label: 'Other Asset', active: true },
+];
+
+export interface DueReminderConfig {
+  enabled: boolean;
+  daysBeforeList: number[];
+  includeCashSufficiencyCheck: boolean;
+}
+
+export interface SpendingLeakKeywordRule {
+  category: string;
+  keywords: string[];
+}
+
+export const DEFAULT_SPENDING_LEAK_KEYWORDS: SpendingLeakKeywordRule[] = [
+  {
+    category: 'Coffee & Nicotine',
+    keywords: ['kopi', 'coffee', 'kenangan', 'point coffee', 'americano', 'starbucks', 'dunhill', 'cigar', 'rokok', 'vape', 'liquid'],
+  },
+  {
+    category: 'Dining & Delivery',
+    keywords: ['sate', 'gepuk', 'makan', 'lunch', 'dinner', 'gofood', 'grabfood', 'shopeefood', 'warung', 'nasi', 'bakmi', 'indomaret', 'alfamart'],
+  },
+  {
+    category: 'Transport & Commute',
+    keywords: ['krl', 'commuter', 'mrt', 'tj', 'transjakarta', 'gojek', 'grab', 'bensin', 'parkir', 'tol', 'transport'],
+  },
+  {
+    category: 'AI & Digital Subscriptions',
+    keywords: ['claude', 'anthropic', 'gemini', 'google one', 'apple', 'itunes', 'deepseek', 'vidio', 'spotify', 'netflix', 'cloud'],
+  },
+  {
+    category: 'Social & Lifestyle',
+    keywords: ['billiard', 'beer', 'haircut', 'cukur', 'concert', 'tiket', 'cinema', 'xxi', 'thrifting', 'outing'],
+  },
+];
+
 export interface PrivacyPreferencesConfig {
   maskBalancesByDefault: boolean;
   requirePasswordToReveal: boolean;
@@ -275,6 +326,8 @@ export interface OverviewPreferencesConfig {
 
 export interface ModularStudioConfig {
   enableExternalAssetPortfolio: boolean;
+  enableMultiWalletMirror: boolean;
+  minimumSurvivalDailyRp: number;
   actualP1VaultBalanceRp?: number | null;
   paycycleFormulaConfig: PaycycleFormulaConfig;
   instrumentsTable: InstrumentConfigRow[];
@@ -287,9 +340,13 @@ export interface ModularStudioConfig {
   privacyPreferences: PrivacyPreferencesConfig;
   thrConfig: ThrConfig;
   overviewPreferences: OverviewPreferencesConfig;
+  dueReminderConfig: DueReminderConfig;
   eventCategoriesTable: EventCategoryConfigRow[];
   commitmentCategoriesTable: SimpleCategoryConfigRow[];
   sinkingFundCategoriesTable: SimpleCategoryConfigRow[];
+  receivableCategoriesTable: SimpleCategoryConfigRow[];
+  assetClassesTable: SimpleCategoryConfigRow[];
+  spendingLeakKeywords: SpendingLeakKeywordRule[];
 }
 
 const FABRICATED_U1_ASSET_IDS = new Set([
@@ -816,9 +873,19 @@ export function buildDefaultStudioConfig(
       defaultPacingMode: 'FLAT',
       showDiscretionaryCard: true,
     },
+    enableMultiWalletMirror: false,
+    minimumSurvivalDailyRp: 35_000,
+    dueReminderConfig: {
+      enabled: true,
+      daysBeforeList: [3, 1],
+      includeCashSufficiencyCheck: true,
+    },
     eventCategoriesTable: DEFAULT_EVENT_CATEGORIES,
     commitmentCategoriesTable: DEFAULT_COMMITMENT_CATEGORIES,
     sinkingFundCategoriesTable: DEFAULT_SINKING_FUND_CATEGORIES,
+    receivableCategoriesTable: DEFAULT_RECEIVABLE_CATEGORIES,
+    assetClassesTable: DEFAULT_ASSET_CLASSES,
+    spendingLeakKeywords: DEFAULT_SPENDING_LEAK_KEYWORDS,
   };
 }
 
@@ -854,6 +921,15 @@ export function resolveStudioConfig(
 
   return {
     enableExternalAssetPortfolio: rawEnablePortfolio,
+    enableMultiWalletMirror:
+      typeof raw?.enableMultiWalletMirror === 'boolean'
+        ? raw.enableMultiWalletMirror
+        : defaults.enableMultiWalletMirror,
+    minimumSurvivalDailyRp:
+      Number.isFinite(Number(raw?.minimumSurvivalDailyRp)) &&
+      Number(raw.minimumSurvivalDailyRp) >= 10_000
+        ? Math.round(Number(raw.minimumSurvivalDailyRp))
+        : defaults.minimumSurvivalDailyRp,
     actualP1VaultBalanceRp: rawActualP1,
     paycycleFormulaConfig: {
       ...defaults.paycycleFormulaConfig,
@@ -1085,5 +1161,34 @@ export function resolveStudioConfig(
       Array.isArray(raw?.sinkingFundCategoriesTable) && raw.sinkingFundCategoriesTable.length > 0
         ? raw.sinkingFundCategoriesTable
         : DEFAULT_SINKING_FUND_CATEGORIES,
+    receivableCategoriesTable:
+      Array.isArray(raw?.receivableCategoriesTable) && raw.receivableCategoriesTable.length > 0
+        ? raw.receivableCategoriesTable
+        : DEFAULT_RECEIVABLE_CATEGORIES,
+    assetClassesTable:
+      Array.isArray(raw?.assetClassesTable) && raw.assetClassesTable.length > 0
+        ? raw.assetClassesTable
+        : DEFAULT_ASSET_CLASSES,
+    dueReminderConfig: {
+      enabled:
+        typeof raw?.dueReminderConfig?.enabled === 'boolean'
+          ? raw.dueReminderConfig.enabled
+          : defaults.dueReminderConfig.enabled,
+      daysBeforeList:
+        Array.isArray(raw?.dueReminderConfig?.daysBeforeList) &&
+        raw.dueReminderConfig.daysBeforeList.length > 0
+          ? raw.dueReminderConfig.daysBeforeList
+              .map((n: unknown) => Math.round(Number(n)))
+              .filter((n: number) => Number.isFinite(n) && n >= 0 && n <= 14)
+          : defaults.dueReminderConfig.daysBeforeList,
+      includeCashSufficiencyCheck:
+        typeof raw?.dueReminderConfig?.includeCashSufficiencyCheck === 'boolean'
+          ? raw.dueReminderConfig.includeCashSufficiencyCheck
+          : defaults.dueReminderConfig.includeCashSufficiencyCheck,
+    },
+    spendingLeakKeywords:
+      Array.isArray(raw?.spendingLeakKeywords) && raw.spendingLeakKeywords.length > 0
+        ? raw.spendingLeakKeywords
+        : DEFAULT_SPENDING_LEAK_KEYWORDS,
   };
 }

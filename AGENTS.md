@@ -15,7 +15,7 @@ Before making ANY enhancement, bug fix, ledger edit, or UI adjustment, you MUST 
 
 ## Scope & Intent
 
-This is a personal finance ERP for a single user, desktop web only — no mobile or responsive layout is required, do not build one.
+This is a personal finance ERP for a single user, responsive across desktop (`1440px+`), laptop (`1280px`), tablet (`768–1024px`), and mobile (`375–430px`) web viewports.
 
 Monorepo, two services:
 - `apps/web` — Next.js (App Router), the only UI surface.
@@ -145,7 +145,7 @@ No single reference is cloned. The direction is a deliberate combination of thre
 - [ ] Controller has no business logic; service has no HTTP concerns; selector has no writes.
 - [ ] Month/year state reflected in the URL, not just local state.
 - [ ] Route prefix consistent with the rest of the API.
-- [ ] No mobile/responsive layout work introduced.
+- [ ] Verified across Desktop (`1440px+`), Laptop (`1280px`), Tablet (`768–1024px`), and Mobile (`390px`) with zero horizontal page overflow.
 
 ---
 

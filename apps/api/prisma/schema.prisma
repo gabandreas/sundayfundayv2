@@ -162,6 +162,9 @@ model User {
   tripEventPlans             TripEventPlan[]
   tripExpenseItems           TripExpenseItem[]
   sinkingFundItems           SinkingFundItem[]
+  receivables                Receivable[]
+  receivablePayments         ReceivablePayment[]
+  portfolioHoldings          PortfolioHolding[]
 
   @@unique([accountName, username])
 }
@@ -859,6 +862,65 @@ model SinkingFundItem {
   notes          String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+
+  @@index([userId, isActive])
+}
+
+// ─────────────────────────────────────────────
+// 22. Phase 5: General Receivables & Portfolio Holdings
+// ─────────────────────────────────────────────
+
+model Receivable {
+  id              Int                 @id @default(autoincrement())
+  userId          Int
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  counterparty    String
+  title           String
+  category        String              @default("PEER_LOAN")
+  principalRp     Float
+  paidAmountRp    Float               @default(0)
+  fundingSource   String              @default("OPERATIONAL_CASH")
+  issuedDate      DateTime
+  expectedDueDate DateTime?
+  status          String              @default("OPEN") // "OPEN" | "PARTIAL" | "SETTLED" | "WRITTEN_OFF"
+  notes           String?
+  payments        ReceivablePayment[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([userId, status])
+}
+
+model ReceivablePayment {
+  id           Int        @id @default(autoincrement())
+  userId       Int
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  receivableId Int
+  receivable   Receivable @relation(fields: [receivableId], references: [id], onDelete: Cascade)
+  amountRp     Float
+  paidDate     DateTime
+  note         String?
+  createdAt    DateTime   @default(now())
+
+  @@index([userId, receivableId])
+}
+
+model PortfolioHolding {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  assetClass     String    @default("MONEY_MARKET")
+  institution    String    @default("")
+  units          Float     @default(1)
+  costBasisRp    Float
+  currentValueRp Float
+  annualYieldPct Float     @default(0)
+  acquiredDate   DateTime?
+  notes          String?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([userId, isActive])
 }

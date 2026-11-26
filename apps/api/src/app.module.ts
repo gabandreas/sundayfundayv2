@@ -22,6 +22,8 @@ import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { CommitmentsModule } from './commitments/commitments.module';
 import { EventsModule } from './events/events.module';
 import { SinkingFundsModule } from './sinking-funds/sinking-funds.module';
+import { ReceivablesModule } from './receivables/receivables.module';
+import { PortfolioModule } from './portfolio/portfolio.module';
 
 @Module({
   imports: [
@@ -37,6 +39,8 @@ import { SinkingFundsModule } from './sinking-funds/sinking-funds.module';
     CommitmentsModule,
     EventsModule,
     SinkingFundsModule,
+    ReceivablesModule,
+    PortfolioModule,
     AuditModule,
     WishlistModule,
     AnalyticsModule,

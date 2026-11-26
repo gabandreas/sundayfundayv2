@@ -6,9 +6,10 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { SnapshotsModule } from '../snapshots/snapshots.module';
 import { AuditModule } from '../audit/audit.module';
 import { CreditModule } from '../credit/credit.module';
+import { ReceivablesModule } from '../receivables/receivables.module';
 
 @Module({
-  imports: [PrismaModule, SnapshotsModule, AuditModule, forwardRef(() => CreditModule)],
+  imports: [PrismaModule, SnapshotsModule, AuditModule, ReceivablesModule, forwardRef(() => CreditModule)],
   controllers: [FinanceController],
   providers: [FinanceService, FinanceSelectors],
   exports: [FinanceService, FinanceSelectors],

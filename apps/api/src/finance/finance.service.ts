@@ -25,8 +25,16 @@ import {
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
 import { ExecuteReconcileBalanceDto } from './dto/reconcile-balance.dto';
-import { CommitReconcilerDto } from './dto/hybrid-finance.dto';
+import {
+  ApplyStatementDiffDto,
+  CommitReconcilerDto,
+  QuickAddInputDto,
+} from './dto/hybrid-finance.dto';
 import { FinanceSelectors } from './finance.selectors';
+import { ReceivablesService } from '../receivables/receivables.service';
+import { addHybridMonths } from '../calculator/hybrid-engine';
+import { getPayrollPeriodForDate } from '../calculator/pacing';
+import { parseQuickAddLine } from '../calculator/quick-add-parser';
 import {
   buildDefaultSandboxState,
   SandboxState,
@@ -43,6 +51,8 @@ export class FinanceService {
     @Optional()
     @Inject(forwardRef(() => CreditService))
     private readonly creditService?: CreditService,
+    @Optional()
+    private readonly receivablesService?: ReceivablesService,
   ) {}
 
   async createTransaction(dto: CreateTransactionDto, userId: number = 1): Promise<any> {
@@ -697,6 +707,187 @@ export class FinanceService {
     return {
       committedCount: committed.length,
       items: committed,
+    };
+  }
+
+  async applyStatementDiff(dto: ApplyStatementDiffDto, userId: number = 1) {
+    const snap = await this.prisma.monthlySnapshot.findUnique({
+      where: { userId_month_year: { userId, month: dto.month, year: dto.year } },
+    });
+    if (snap && snap.status === 'LOCKED') {
+      throw new BadRequestException(
+        `Period ${dto.month}/${dto.year} is LOCKED and cannot receive reconciliation edits.`,
+      );
+    }
+
+    const applied: Array<{ action: string; label: string; amountRp: number; id?: number }> = [];
+    for (const item of dto.actions ?? []) {
+      const amount = Math.max(0, Math.round(item.amountRp));
+      if (item.action === 'UPDATE_AMOUNT' && item.existingItemId) {
+        if (dto.instrument === 'CREDIT_CARD') {
+          const existing = await this.prisma.creditCardTransaction.findFirst({
+            where: { id: item.existingItemId, userId },
+          });
+          if (!existing) {
+            throw new NotFoundException(`Credit card item #${item.existingItemId} not found`);
+          }
+          await this.prisma.creditCardTransaction.update({
+            where: { id: existing.id },
+            data: {
+              amount,
+              ...(existing.chargeType === CreditCardChargeType.INSTALLMENT
+                ? { monthlyAmount: amount }
+                : {}),
+            },
+          });
+          applied.push({ action: item.action, label: existing.label, amountRp: amount, id: existing.id });
+        } else {
+          const existing = await this.prisma.liabilityLineItem.findFirst({
+            where: { id: item.existingItemId, userId },
+          });
+          if (!existing) {
+            throw new NotFoundException(`Liability line item #${item.existingItemId} not found`);
+          }
+          await this.prisma.liabilityLineItem.update({
+            where: { id: existing.id },
+            data: { monthlyAmount: amount },
+          });
+          applied.push({ action: item.action, label: existing.title, amountRp: amount, id: existing.id });
+        }
+      } else if (item.action === 'CREATE_ITEM') {
+        if (dto.instrument === 'CREDIT_CARD' && this.creditService) {
+          const tenor = Math.max(1, Math.round(item.tenorMonths ?? 1));
+          const chargeType =
+            (item.chargeType as CreditCardChargeType) ?? CreditCardChargeType.FULL;
+          const created = await this.creditService.createCardTransaction(
+            {
+              label: item.label,
+              amount: chargeType === CreditCardChargeType.INSTALLMENT ? amount * tenor : amount,
+              monthlyAmount: chargeType === CreditCardChargeType.INSTALLMENT ? amount : undefined,
+              totalAmount: chargeType === CreditCardChargeType.INSTALLMENT ? amount * tenor : amount,
+              chargeType,
+              tenor,
+              category: item.category || 'Card Reconciliation',
+              transactionDate:
+                item.dateIso || `${dto.year}-${String(dto.month).padStart(2, '0')}-01`,
+              billingMonth: dto.month,
+              billingYear: dto.year,
+            },
+            userId,
+          );
+          applied.push({ action: item.action, label: item.label, amountRp: amount, id: created.id });
+        } else if (this.creditService) {
+          const category =
+            dto.instrument === 'PAYLATER'
+              ? LiabilityCategory.PAYLATER
+              : LiabilityCategory.PERSONAL_DEBT;
+          const res = await this.creditService.createLineItemSchedule(
+            {
+              title: item.label,
+              category,
+              startMonth: dto.month,
+              startYear: dto.year,
+              monthlyAmount: amount,
+              tenorMonths: Math.max(1, Math.round(item.tenorMonths ?? 1)),
+              amountMode: 'FIXED_MONTHLY',
+              dueDay: dto.instrument === 'PAYLATER' ? 25 : 8,
+            },
+            userId,
+          );
+          applied.push({
+            action: item.action,
+            label: item.label,
+            amountRp: amount,
+            id: res.items[0]?.id,
+          });
+        }
+      } else if (item.action === 'DEFER_TO_NEXT_CYCLE' && item.existingItemId) {
+        if (dto.instrument === 'CREDIT_CARD') {
+          const existing = await this.prisma.creditCardTransaction.findFirst({
+            where: { id: item.existingItemId, userId },
+          });
+          if (!existing) {
+            throw new NotFoundException(`Credit card item #${item.existingItemId} not found`);
+          }
+          const nextPeriod = addHybridMonths(dto.month, dto.year, 1);
+          await this.prisma.creditCardTransaction.update({
+            where: { id: existing.id },
+            data: {
+              billingMonth: nextPeriod.month,
+              billingYear: nextPeriod.year,
+            },
+          });
+          applied.push({ action: item.action, label: existing.label, amountRp: amount, id: existing.id });
+        }
+      }
+    }
+
+    if (this.creditService && applied.length > 0) {
+      await this.creditService.syncLiabilitiesToSnapshot(dto.month, dto.year, undefined, userId);
+    }
+
+    return {
+      appliedCount: applied.length,
+      applied,
+    };
+  }
+
+  async commitQuickAdd(dto: QuickAddInputDto, userId: number = 1) {
+    const parsed = parseQuickAddLine(dto.input);
+    if (!parsed.valid) {
+      throw new BadRequestException(
+        parsed.errorReason || 'Unable to parse quick-add entry.',
+      );
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (parsed.kind === 'RECEIVABLE') {
+      if (!this.receivablesService) {
+        throw new BadRequestException('Receivables module is unavailable.');
+      }
+      const created = await this.receivablesService.create(
+        {
+          counterparty: parsed.counterparty,
+          title: parsed.label,
+          category: 'PEER_LOAN',
+          principalRp: parsed.amountRp,
+          fundingSource:
+            parsed.paymentMethod === 'CASH' ? 'OPERATIONAL_CASH' : parsed.paymentMethod,
+          issuedDate: todayIso,
+        },
+        userId,
+      );
+      return {
+        parsed,
+        committedKind: 'RECEIVABLE' as const,
+        record: created,
+      };
+    }
+
+    const active =
+      dto.month && dto.year
+        ? { month: dto.month, year: dto.year }
+        : getPayrollPeriodForDate();
+    const txType = TransactionType.DEDUCTION;
+    const record = await this.createTransaction(
+      {
+        month: active.month,
+        year: active.year,
+        type: txType,
+        label: parsed.label,
+        amount: parsed.amountRp,
+        date: todayIso,
+        paymentMethod: parsed.paymentMethod,
+        paylaterTenor: parsed.tenorMonths,
+        category: parsed.category,
+      } as any,
+      userId,
+    );
+
+    return {
+      parsed,
+      committedKind: 'TRANSACTION' as const,
+      record,
     };
   }
 }

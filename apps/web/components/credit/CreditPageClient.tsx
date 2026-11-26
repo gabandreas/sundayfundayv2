@@ -351,7 +351,7 @@ export function CreditPageClient({
               <details className="rounded-lg border border-border-subtle bg-surface overflow-hidden">
                 <summary className="px-5 py-3.5 cursor-pointer flex items-center justify-between text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-subtle/40 transition-colors">
                   <span>All Active Installment &amp; Credit Contracts ({contracts.length + installmentPlans.length})</span>
-                  <span className="font-mono text-[10px] text-text-tertiary">Expand full contract list</span>
+                  <span className="font-sans text-[11px] text-text-tertiary">Expand full contract list</span>
                 </summary>
                 <div className="border-t border-border-subtle p-4">
                   <CreditContractsTable

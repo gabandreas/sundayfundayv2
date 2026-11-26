@@ -10,12 +10,15 @@ import {
   CutoffSimulateResult,
   ExecutiveHorizonRequest,
   ExecutiveHorizonResult,
+  PaydayPlaybookRequest,
+  PaydayPlaybookResult,
   TimelineSimulateRequest,
   TimelineSimulateResult,
   WalletGuardRequest,
   WalletGuardResult,
   buildCashRadarTs,
   buildExecutiveHorizonTs,
+  buildPaydayPlaybookTs,
   evaluateWalletGuardTs,
   simulateCutoffTs,
   simulateTimelineTs,
@@ -47,10 +50,13 @@ import {
   ReconcilerParseResult,
   RouteTxRequest,
   RouteTxResult,
+  StatementDiffRequest,
+  StatementDiffResult,
   WaterfallConfigRequest,
   WaterfallConfigResult,
   TripOptimizeRequest,
   TripOptimizeResult,
+  diffStatementItemsTs,
   computeLifeEnergyTs,
   computeNetWorthTs,
   computePaycycleHorizonTs,
@@ -243,5 +249,13 @@ export class GoBridgeService {
 
   runIntelligenceBatch(req: IntelligenceBatchRequest): Promise<WithEngineMeta<IntelligenceBatchResult>> {
     return this.runCommand('intelligence-batch', req, runIntelligenceBatchTs);
+  }
+
+  buildPaydayPlaybook(req: PaydayPlaybookRequest): Promise<WithEngineMeta<PaydayPlaybookResult>> {
+    return this.runCommand('payday-playbook', req, buildPaydayPlaybookTs);
+  }
+
+  diffStatementItems(req: StatementDiffRequest): Promise<WithEngineMeta<StatementDiffResult>> {
+    return this.runCommand('statement-diff', req, diffStatementItemsTs);
   }
 }

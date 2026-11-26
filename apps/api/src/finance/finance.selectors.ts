@@ -1,12 +1,26 @@
-import { forwardRef, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  forwardRef,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SnapshotsSelectors } from '../snapshots/snapshots.selectors';
 import { CreditSelectors } from '../credit/credit.selectors';
 import { GoBridgeService, WithEngineMeta } from '../calculator/go-bridge.service';
+import { decryptSecret } from '../common/crypto.util';
+import { calculateCardDueAmountForMonth } from '../credit/credit.utils';
 import {
   CashRadarResult,
   CutoffSimulateResult,
+  ErpExistingBillItem,
   ExecutiveHorizonResult,
+  PlaybookBillItemInput,
+  PaydayPlaybookResult,
+  StatementDiffResult,
+  StatementExtractedLine,
   TimelineSimulateResult,
   WalletGuardResult,
   addHybridMonths,
@@ -47,7 +61,12 @@ import { buildDefaultSandboxState } from '../config/sandbox.defaults';
 import { resolveStudioConfig } from '../config/studio.defaults';
 import { computePaycycleHorizonTs } from '../calculator/erp-engines';
 import { evaluateModularPayroll } from '../calculator/modular-engine';
-import { SimulateScenarioDto, StressTestScenarioDto } from './dto/hybrid-finance.dto';
+import {
+  ExtractVisualStatementDto,
+  PaydayPlaybookDto,
+  SimulateScenarioDto,
+  StressTestScenarioDto,
+} from './dto/hybrid-finance.dto';
 import { listConfiguredSsoProviders } from '../auth/sso.service';
 
 export type EnrichedPacingResult = PacingResult & {
@@ -2531,6 +2550,419 @@ export class FinanceSelectors {
         apiContractVersion: '2026-11-v1',
         serverTimeIso: new Date().toISOString(),
       },
+    };
+  }
+
+  async buildPaydayPlaybookForUser(
+    dto: PaydayPlaybookDto,
+    userId: number = 1,
+  ): Promise<WithEngineMeta<PaydayPlaybookResult> & {
+    context: {
+      periodLabel: string;
+      wave1DateIso: string;
+      wave1InflowRp: number;
+      wave2DateIso: string | null;
+      wave2InflowRp: number;
+      routineBillsTotalRp: number;
+      plannedDailyLivingRp: number;
+      minimumSurvivalDailyRp: number;
+      cycleDays: number;
+    };
+  }> {
+    const nextP = addHybridMonths(dto.month, dto.year, 1);
+    const [config, curSnap, nextSnap, matrix, commitments] = await Promise.all([
+      this.prisma.globalConfig.findFirst({ where: { userId } }),
+      this.snapshotsSelectors.getOrCreateDraftSnapshot(dto.month, dto.year, userId),
+      this.snapshotsSelectors.getOrCreateDraftSnapshot(nextP.month, nextP.year, userId),
+      this.creditSelectors
+        ? this.creditSelectors.getLiabilityMatrix(dto.month, dto.year, 3, userId)
+        : Promise.resolve(null),
+      this.prisma.periodCommitment.findMany({
+        where: { userId, month: dto.month, year: dto.year },
+        orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+
+    const studioConfig = resolveStudioConfig(userId, config?.formulaParamsJson, config);
+    const pcCfg = studioConfig.paycycleFormulaConfig;
+    const curPeriodKey = `${String(dto.month).padStart(2, '0')}/${dto.year}`;
+    const nextPeriodKey = `${String(nextP.month).padStart(2, '0')}/${nextP.year}`;
+    const curOverride = pcCfg.periodOverrides?.[curPeriodKey];
+    const nextOverride = pcCfg.periodOverrides?.[nextPeriodKey];
+    const isCurConfirmed =
+      Boolean(curSnap.isPayoutDateConfirmed) ||
+      (dto.year === 2026 && dto.month >= 11) ||
+      (dto.year === 2027 && dto.month === 1);
+    const isNextConfirmed =
+      Boolean(nextSnap.isPayoutDateConfirmed) ||
+      (nextP.year === 2026 && nextP.month >= 11) ||
+      (nextP.year === 2027 && nextP.month === 1);
+
+    const horizon = computePaycycleHorizonTs({
+      month: dto.month,
+      year: dto.year,
+      anchorDay: pcCfg.paydayAnchorDay ?? 27,
+      payslipAnchorDay: pcCfg.payslipAnchorDay,
+      payslipShiftRule: pcCfg.payslipShiftRule,
+      reviewLagWorkingDays: pcCfg.reviewLagWorkingDays,
+      holidaysIso: pcCfg.holidayDatesIso,
+      explicitPayslipIso: curOverride?.payslipDateIso,
+      shiftWeekendToFriday: pcCfg.shiftWeekendToFriday,
+      explicitStartIso:
+        curOverride?.paydayDateIso ||
+        (isCurConfirmed && curSnap.payrollPayoutDate
+          ? new Date(curSnap.payrollPayoutDate).toISOString().slice(0, 10)
+          : undefined),
+      explicitNextPaydayIso:
+        nextOverride?.paydayDateIso ||
+        (isNextConfirmed && nextSnap.payrollPayoutDate
+          ? new Date(nextSnap.payrollPayoutDate).toISOString().slice(0, 10)
+          : undefined),
+      weekendMultiplier: pcCfg.weekendWeightMultiplier,
+      remainingBudgetRp: 0,
+    });
+
+    const curKey = `${dto.year}-${dto.month}`;
+    const curThrRaw = Math.max(0, Math.round(curSnap.thrAmount ?? 0));
+    const wave1InflowRp =
+      dto.paycheckAmountOverride !== undefined
+        ? Math.round(dto.paycheckAmountOverride)
+        : curThrRaw > 0
+          ? Math.max(0, Math.round((curSnap.finalTotalIncome ?? 0) - curThrRaw))
+          : Math.round(curSnap.finalTotalIncome ?? 0);
+    const wave2InflowRp =
+      dto.thrAmountOverride !== undefined
+        ? Math.round(dto.thrAmountOverride)
+        : curThrRaw > 0
+          ? curThrRaw
+          : dto.month === 12
+            ? Math.round(nextSnap.thrAmount ?? 0)
+            : 0;
+    const wave2DateIso =
+      dto.thrDateIso ||
+      (wave2InflowRp > 0
+        ? dto.month === 12
+          ? `${dto.year}-12-18`
+          : `${horizon.paydayIso.slice(0, 4)}-12-18`
+        : '');
+
+    const routineBillsTotalRp = Math.round(
+      (curSnap.transport ?? 0) +
+        (curSnap.internet ?? 0) +
+        (curSnap.vape ?? 0) +
+        (curSnap.haircut ?? 0),
+    );
+    const plannedDailyLivingRp = Math.round(
+      curSnap.actualDailyOperational ?? curSnap.dailyOperational ?? 0,
+    );
+    const coreSavingsTargetRp = Math.round(curSnap.actualSavings ?? 0);
+    const minimumSurvivalDailyRp = Math.round(
+      dto.minimumSurvivalDailyRpOverride ?? studioConfig.minimumSurvivalDailyRp ?? 35000,
+    );
+
+    const dueDaysInMonth = new Date(Date.UTC(dto.year, dto.month, 0)).getUTCDate();
+    const toDueIso = (day: number) => {
+      const clamped = Math.min(Math.max(1, Math.round(day || 1)), dueDaysInMonth);
+      return `${dto.year}-${String(dto.month).padStart(2, '0')}-${String(clamped).padStart(2, '0')}`;
+    };
+
+    const spayDueDay = matrix?.payLaterRow?.dueDay || 25;
+    const ccDueDay = matrix?.creditCardRow?.dueDay || 11;
+    const bills: PlaybookBillItemInput[] = [];
+
+    const paylaterItems = matrix?.payLaterRow?.cells?.[curKey]?.items ?? [];
+    const paylaterTotal = Math.round(matrix?.payLaterRow?.cells?.[curKey]?.amount ?? 0);
+    if (paylaterItems.length > 0) {
+      for (const item of paylaterItems) {
+        const amt = Math.round(item.monthlyAmount ?? 0);
+        if (amt <= 0) continue;
+        const d = Math.min(Math.max(1, Number(item.dueDay || spayDueDay)), dueDaysInMonth);
+        bills.push({
+          id: item.id,
+          title: item.title || 'SPayLater Item',
+          category: 'PAYLATER',
+          dueDay: d,
+          dueDateIso: toDueIso(d),
+          amountRp: amt,
+          isSettled: Boolean(item.isSettled),
+        });
+      }
+    } else if (paylaterTotal > 0) {
+      bills.push({
+        title: 'SPayLater Monthly Bill',
+        category: 'PAYLATER',
+        dueDay: spayDueDay,
+        dueDateIso: toDueIso(spayDueDay),
+        amountRp: paylaterTotal,
+        isSettled: false,
+      });
+    }
+
+    const ccItems = matrix?.creditCardRow?.cells?.[curKey]?.items ?? [];
+    const ccTotal = Math.round(matrix?.creditCardRow?.cells?.[curKey]?.amount ?? 0);
+    if (ccItems.length > 0) {
+      for (const item of ccItems as any[]) {
+        const amt = Math.round(item.monthlyAmount ?? item.amount ?? 0);
+        if (amt <= 0) continue;
+        bills.push({
+          id: Number(item.id || 0) || undefined,
+          title: item.label || item.title || 'Credit Card Charge',
+          category: 'CREDIT_CARD',
+          dueDay: ccDueDay,
+          dueDateIso: toDueIso(ccDueDay),
+          amountRp: amt,
+          isSettled: Boolean(item.isSettled),
+        });
+      }
+    } else if (ccTotal > 0) {
+      bills.push({
+        title: 'Credit Card Statement',
+        category: 'CREDIT_CARD',
+        dueDay: ccDueDay,
+        dueDateIso: toDueIso(ccDueDay),
+        amountRp: ccTotal,
+        isSettled: false,
+      });
+    }
+
+    for (const item of matrix?.personalDebtRow?.cells?.[curKey]?.items ?? []) {
+      const amt = Math.round(item.monthlyAmount ?? 0);
+      if (amt <= 0) continue;
+      const d = Math.min(Math.max(1, Number(item.dueDay || 8)), dueDaysInMonth);
+      bills.push({
+        id: item.id,
+        title: item.title || 'Personal Loan Installment',
+        category: 'PERSONAL_DEBT',
+        dueDay: d,
+        dueDateIso: toDueIso(d),
+        amountRp: amt,
+        isSettled: Boolean(item.isSettled),
+      });
+    }
+
+    for (const c of commitments) {
+      const amt = Math.round(Number(c.amount) || 0);
+      if (amt <= 0 || c.status === 'PAID') continue;
+      const iso = new Date(c.dueDate).toISOString().slice(0, 10);
+      const day = Number(iso.slice(8, 10)) || 15;
+      bills.push({
+        id: c.id,
+        title: c.title,
+        category: c.category || 'COMMITMENT',
+        dueDay: day,
+        dueDateIso: iso,
+        amountRp: amt,
+        isSettled: false,
+      });
+    }
+
+    const cycleDays = Math.max(1, horizon.totalCycleDays || 30);
+    const result = await this.goBridge.buildPaydayPlaybook({
+      month: dto.month,
+      year: dto.year,
+      cycleDays,
+      wave1DateIso: horizon.paydayIso,
+      wave1InflowRp,
+      wave2DateIso: wave2DateIso || undefined,
+      wave2InflowRp: wave2InflowRp || undefined,
+      routineBillsTotalRp,
+      plannedDailyLivingRp,
+      minimumSurvivalDailyRp,
+      coreSavingsTargetRp,
+      spaylaterEarlyPayAmountRp: Math.round(dto.spaylaterEarlyPayAmount ?? 0),
+      bills,
+    });
+
+    return {
+      ...result,
+      context: {
+        periodLabel: formatHybridPeriodLabel(dto.month, dto.year),
+        wave1DateIso: horizon.paydayIso,
+        wave1InflowRp,
+        wave2DateIso: wave2DateIso || null,
+        wave2InflowRp,
+        routineBillsTotalRp,
+        plannedDailyLivingRp,
+        minimumSurvivalDailyRp,
+        cycleDays,
+      },
+    };
+  }
+
+  async extractVisualStatementDiff(
+    dto: ExtractVisualStatementDto,
+    userId: number = 1,
+  ): Promise<{
+    month: number;
+    year: number;
+    instrument: 'CREDIT_CARD' | 'PAYLATER' | 'PERSONAL_DEBT';
+    sourceMode: 'SCREENSHOT_VISION' | 'RAW_TEXT';
+    extractedLines: StatementExtractedLine[];
+    diff: WithEngineMeta<StatementDiffResult>;
+  }> {
+    const config = await this.prisma.globalConfig.findFirst({ where: { userId } });
+
+    const existingItems: ErpExistingBillItem[] = [];
+    if (dto.instrument === 'CREDIT_CARD') {
+      const cards = await this.prisma.creditCardTransaction.findMany({
+        where: { userId, isActive: true },
+        orderBy: { id: 'asc' },
+      });
+      for (const card of cards) {
+        const due = calculateCardDueAmountForMonth(card, dto.month, dto.year);
+        if (Math.round(due) > 0) {
+          existingItems.push({
+            id: card.id,
+            label: card.label,
+            amountRp: Math.round(due),
+            chargeType: String(card.chargeType || 'FULL'),
+            isActive: card.isActive !== false,
+          });
+        }
+      }
+    } else {
+      const items = await this.prisma.liabilityLineItem.findMany({
+        where: {
+          userId,
+          month: dto.month,
+          year: dto.year,
+          category: dto.instrument,
+        },
+        orderBy: { id: 'asc' },
+      });
+      for (const li of items) {
+        existingItems.push({
+          id: li.id,
+          label: li.title,
+          amountRp: Math.round(li.monthlyAmount),
+          chargeType: (li.tenorMonths ?? 1) > 1 ? 'INSTALLMENT' : 'FULL',
+          isActive: true,
+        });
+      }
+    }
+
+    let extractedLines: StatementExtractedLine[] = [];
+    let sourceMode: 'SCREENSHOT_VISION' | 'RAW_TEXT' = 'RAW_TEXT';
+
+    if (dto.imageBase64?.trim()) {
+      sourceMode = 'SCREENSHOT_VISION';
+      const policy = (config?.financialPolicyJson as any) ?? {};
+      const encKey = policy?.marqueeAi?.geminiApiKeyEnc;
+      let geminiApiKey = '';
+      if (typeof encKey === 'string' && encKey.length > 0) {
+        try {
+          geminiApiKey = decryptSecret(encKey);
+        } catch {
+          geminiApiKey = '';
+        }
+      }
+      if (!geminiApiKey) {
+        geminiApiKey = process.env.GEMINI_API_KEY?.trim() || '';
+      }
+      if (!geminiApiKey) {
+        throw new BadRequestException(
+          'Configure your Gemini API key in Preferences -> AI Assistant to scan statement screenshots, or paste text instead.',
+        );
+      }
+
+      const rawImg = dto.imageBase64.trim();
+      const mimeMatch = rawImg.match(/^data:([^;]+);base64,/);
+      const mimeType = dto.mimeType || mimeMatch?.[1] || 'image/jpeg';
+      const base64Data = rawImg.replace(/^data:[^;]+;base64,/, '');
+
+      const prompt = [
+        'Extract all billed debits, fees, subscriptions, and installments from this statement image as strict JSON.',
+        'Exclude credit payments (CR / "PEMBAYARAN VIA" / "PAYMENT THANK YOU") and "TAGIHAN BULAN LALU".',
+        'Return exactly: {"items":[{"dateIso":"YYYY-MM-DD","label":"Merchant or Fee","amountRp":12345,"chargeType":"FULL|INSTALLMENT|RECURRING","currentSlice":1,"totalTenor":1,"category":"Category"}]}.',
+      ].join(' ');
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64Data } },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+          },
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new BadRequestException(
+          `Visual extraction failed (${res.status}): ${errText.slice(0, 180)}`,
+        );
+      }
+      const payload: any = await res.json();
+      const rawJson = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      let parsed: any = {};
+      try {
+        parsed = JSON.parse(rawJson);
+      } catch {
+        parsed = {};
+      }
+      const items = Array.isArray(parsed?.items) ? parsed.items : [];
+      extractedLines = items
+        .map((it: any) => ({
+          dateIso: String(it?.dateIso || `${dto.year}-${String(dto.month).padStart(2, '0')}-01`).slice(0, 10),
+          label: String(it?.label || '').trim(),
+          amountRp: Math.max(0, Math.round(Number(it?.amountRp) || 0)),
+          chargeType: ['FULL', 'INSTALLMENT', 'RECURRING'].includes(String(it?.chargeType || '').toUpperCase())
+            ? String(it.chargeType).toUpperCase()
+            : 'FULL',
+          currentSlice: Math.max(1, Math.round(Number(it?.currentSlice) || 1)),
+          totalTenor: Math.max(1, Math.round(Number(it?.totalTenor) || 1)),
+          category: String(it?.category || 'General').trim(),
+        }))
+        .filter((it: StatementExtractedLine) => it.label.length > 0 && it.amountRp > 0);
+    } else if (dto.rawText?.trim()) {
+      sourceMode = 'RAW_TEXT';
+      const parsed = await this.parseStatementForUser(
+        {
+          rawText: dto.rawText,
+          defaultMethod: dto.instrument === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PAYLATER',
+          defaultYear: dto.year,
+        },
+        userId,
+      );
+      extractedLines = (parsed?.rows ?? [])
+        .map((r: any) => ({
+          dateIso: String(r.dateIso || `${dto.year}-${String(dto.month).padStart(2, '0')}-01`).slice(0, 10),
+          label: String(r.description || '').trim(),
+          amountRp: Math.max(0, Math.round(Number(r.amountRp) || 0)),
+          chargeType: 'FULL',
+          currentSlice: 1,
+          totalTenor: 1,
+          category: String(r.inferredCategory || 'General'),
+        }))
+        .filter((it: StatementExtractedLine) => it.label.length > 0 && it.amountRp > 0);
+    } else {
+      throw new BadRequestException(
+        'Provide either a statement screenshot or pasted statement text.',
+      );
+    }
+
+    const diff = await this.goBridge.diffStatementItems({
+      statementLines: extractedLines,
+      existingItems,
+    });
+
+    return {
+      month: dto.month,
+      year: dto.year,
+      instrument: dto.instrument,
+      sourceMode,
+      extractedLines,
+      diff,
     };
   }
 }

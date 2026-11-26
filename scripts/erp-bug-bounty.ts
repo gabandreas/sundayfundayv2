@@ -869,6 +869,57 @@ async function runLayer2DemoSandboxFuzz(baseUrl: string): Promise<void> {
     Math.round(postResetNov.totalDeductions) >= 1_800_000,
     `Expected full restored baseline debt >= 1,800,000 after reset-demo, got ${postResetNov.totalDeductions}`,
   );
+  // P5: Phase 5 Demo Sandbox checks (Payday Playbook, Quick-Add Parse, Receivables, Portfolio, Reports Phase 5)
+  const playbookRes = await apiReq(baseUrl, guestSession, 'POST', '/api/finance/payday-playbook', {
+    month: 11,
+    year: 2026,
+  });
+  assert.equal(playbookRes.status, 201, `payday-playbook failed: ${playbookRes.rawText}`);
+  assert.ok(Array.isArray(playbookRes.data?.strategies) && playbookRes.data.strategies.length === 2);
+
+  const qaParseRes = await apiReq(baseUrl, guestSession, 'POST', '/api/finance/quick-add/parse', {
+    input: 'kopi kenangan 34rb qris',
+  });
+  assert.equal(qaParseRes.status, 201);
+  assert.equal(qaParseRes.data?.amountRp, 34_000);
+
+  const recCreate = await apiReq(baseUrl, guestSession, 'POST', '/api/receivables', {
+    counterparty: 'BugBountyPeer',
+    title: 'Sandbox Lunch Split',
+    category: 'PEER_LOAN',
+    principalRp: 120_000,
+    issuedDate: '2026-11-26',
+  });
+  assert.equal(recCreate.status, 201);
+  const recId = recCreate.data?.id;
+  assert.ok(recId, 'Created receivable missing id');
+  const recPay = await apiReq(baseUrl, guestSession, 'POST', `/api/receivables/${recId}/payments`, {
+    amountRp: 120_000,
+  });
+  assert.equal(recPay.status, 201);
+  const recDel = await apiReq(baseUrl, guestSession, 'DELETE', `/api/receivables/${recId}`);
+  assert.equal(recDel.status, 200);
+
+  const portCreate = await apiReq(baseUrl, guestSession, 'POST', '/api/portfolio', {
+    name: 'Sandbox RDPU',
+    assetClass: 'MONEY_MARKET',
+    costBasisRp: 500_000,
+    currentValueRp: 525_000,
+  });
+  assert.equal(portCreate.status, 201);
+  const portId = portCreate.data?.id;
+  assert.ok(portId, 'Created portfolio holding missing id');
+  const portDel = await apiReq(baseUrl, guestSession, 'DELETE', `/api/portfolio/${portId}`);
+  assert.equal(portDel.status, 200);
+
+  const insightsP5 = await apiReq(baseUrl, guestSession, 'GET', '/api/reports/insights-detail?month=11&year=2026');
+  assert.equal(insightsP5.status, 200);
+  assert.ok(Array.isArray(insightsP5.data?.weekdayBurn) && insightsP5.data.weekdayBurn.length === 7);
+
+  const annualP5 = await apiReq(baseUrl, guestSession, 'GET', '/api/reports/annual-summary?year=2026');
+  assert.equal(annualP5.status, 200);
+  assert.ok(typeof annualP5.data?.dec31AssetSnapshot?.totalAssetsRp === 'number');
+
   console.log('  PASS: All Demo Sandbox mutations, Eq 1-4 conservation, Partial Living fuzz, IDOR isolation, & reset-demo cleanup verified.');
 }
 
@@ -996,7 +1047,7 @@ async function runLayer3User1ReadOnlyParity(baseUrl: string): Promise<void> {
     }
     if (m === 12 && y === 2026) {
       assert.equal(Math.round(s.finalTotalIncome), 9376925);
-      assert.equal(Math.round(s.totalDeductions), 4767021);
+      assert.equal(Math.round(s.totalDeductions), 5017021);
       assert.equal(Math.round(s.actualDailyOperational), 1500000);
       assert.equal(Math.round(s.deficitUncovered), 0);
       assert.equal(Math.round(s.actualSavings), 1000000);

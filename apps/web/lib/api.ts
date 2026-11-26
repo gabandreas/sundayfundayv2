@@ -6354,6 +6354,16 @@ export interface ModularStudioConfig {
   eventCategoriesTable?: EventCategoryConfigRow[];
   commitmentCategoriesTable?: SimpleCategoryConfigRow[];
   sinkingFundCategoriesTable?: SimpleCategoryConfigRow[];
+  enableMultiWalletMirror?: boolean;
+  minimumSurvivalDailyRp?: number;
+  dueReminderConfig?: {
+    enabled: boolean;
+    daysBeforeList: number[];
+    includeCashSufficiencyCheck: boolean;
+  };
+  receivableCategoriesTable?: SimpleCategoryConfigRow[];
+  assetClassesTable?: SimpleCategoryConfigRow[];
+  spendingLeakKeywords?: Array<{ category: string; keywords: string[] }>;
 }
 
 export function resolvePriorityTierLabel(
@@ -8415,6 +8425,570 @@ export async function deleteSinkingFund(
     }
     invalidateCache();
     return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+/* ============================================================================
+ * PHASE 5: PAYDAY PLAYBOOK, VISUAL RECONCILER, RECEIVABLES, PORTFOLIO, QUICK-ADD
+ * ============================================================================ */
+
+export interface PaydayPlaybookStrategyDto {
+  key: string;
+  title: string;
+  subtitle: string;
+  recommended: boolean;
+  dailyLivingRateRp: number;
+  lowestCashPointRp: number;
+  billsCoveredRp: number;
+  shortfallRp: number;
+  survivalGuardTriggered: boolean;
+  summaryNote: string;
+}
+
+export interface PlaybookActionItemDto {
+  id?: number;
+  title: string;
+  category: string;
+  dueDateIso: string;
+  amountRp: number;
+  isSettled: boolean;
+  recommendedAction: string;
+  reason: string;
+}
+
+export interface PaydayPlaybookGroupDto {
+  key: string;
+  totalRp: number;
+  items: PlaybookActionItemDto[];
+}
+
+export interface PaydayPlaybookResponse {
+  regime: "MULTI_WAVE" | "TIGHT_DEFICIT" | "HEALTHY_SURPLUS" | string;
+  operationalShieldRp: number;
+  totalObligationsRp: number;
+  unsettledObligationsRp: number;
+  minLivingPoolRp: number;
+  recommendedCompressionSaveRp: number;
+  strategies: PaydayPlaybookStrategyDto[];
+  groups: PaydayPlaybookGroupDto[];
+  surplusActionHint: string;
+  context: {
+    periodLabel: string;
+    wave1DateIso: string;
+    wave1InflowRp: number;
+    wave2DateIso: string | null;
+    wave2InflowRp: number;
+    routineBillsTotalRp: number;
+    plannedDailyLivingRp: number;
+    minimumSurvivalDailyRp: number;
+    cycleDays: number;
+  };
+}
+
+export async function postPaydayPlaybook(payload: {
+  month: number;
+  year: number;
+  spaylaterEarlyPayAmount?: number;
+  thrAmountOverride?: number;
+  thrDateIso?: string;
+  paycheckAmountOverride?: number;
+  minimumSurvivalDailyRpOverride?: number;
+}): Promise<PaydayPlaybookResponse | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/finance/payday-playbook`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export interface StatementExtractedLineDto {
+  dateIso: string;
+  label: string;
+  amountRp: number;
+  chargeType: string;
+  currentSlice?: number;
+  totalTenor?: number;
+  category?: string;
+}
+
+export interface StatementDiffEntryDto {
+  status: "MATCHED" | "AMOUNT_DIFF" | "MISSING_IN_ERP" | "DUPLICATE_IN_ERP";
+  statementLine?: StatementExtractedLineDto;
+  existingItem?: {
+    id: number;
+    label: string;
+    amountRp: number;
+    chargeType: string;
+    isActive: boolean;
+  };
+  suggestedAction: "NONE" | "UPDATE_AMOUNT" | "CREATE_ITEM" | "DEFER_TO_NEXT_CYCLE";
+  deltaRp: number;
+}
+
+export interface VisualStatementDiffResponse {
+  month: number;
+  year: number;
+  instrument: "CREDIT_CARD" | "PAYLATER" | "PERSONAL_DEBT";
+  sourceMode: "SCREENSHOT_VISION" | "RAW_TEXT";
+  extractedLines: StatementExtractedLineDto[];
+  diff: {
+    statementTotalRp: number;
+    erpCurrentTotalRp: number;
+    netDeltaRp: number;
+    postApplyTotalRp: number;
+    matchedCount: number;
+    diffCount: number;
+    missingCount: number;
+    duplicateCount: number;
+    entries: StatementDiffEntryDto[];
+  };
+}
+
+export async function extractVisualStatement(payload: {
+  month: number;
+  year: number;
+  instrument: "CREDIT_CARD" | "PAYLATER" | "PERSONAL_DEBT";
+  imageBase64?: string;
+  mimeType?: string;
+  rawText?: string;
+}): Promise<{ success: boolean; data?: VisualStatementDiffResponse; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/finance/reconciler/extract-visual`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: body?.message || "Statement extraction failed" };
+    }
+    return { success: true, data: body };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export async function applyStatementDiff(payload: {
+  month: number;
+  year: number;
+  instrument: "CREDIT_CARD" | "PAYLATER" | "PERSONAL_DEBT";
+  actions: Array<{
+    action: "UPDATE_AMOUNT" | "CREATE_ITEM" | "DEFER_TO_NEXT_CYCLE";
+    existingItemId?: number;
+    label: string;
+    amountRp: number;
+    dateIso?: string;
+    chargeType?: "FULL" | "INSTALLMENT" | "RECURRING";
+    tenorMonths?: number;
+    category?: string;
+  }>;
+}): Promise<{ success: boolean; appliedCount?: number; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/finance/reconciler/apply-diff`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: body?.message || "Failed to apply statement diff" };
+    }
+    invalidateCache();
+    return { success: true, appliedCount: body?.appliedCount ?? 0 };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export interface QuickAddParsedDto {
+  valid: boolean;
+  rawInput: string;
+  kind: "EXPENSE" | "RECEIVABLE";
+  label: string;
+  amountRp: number;
+  paymentMethod: "CASH" | "PAYLATER" | "CC";
+  tenorMonths: number;
+  category: string;
+  counterparty: string;
+  errorReason?: string;
+}
+
+export async function parseQuickAdd(input: string): Promise<QuickAddParsedDto | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/finance/quick-add/parse`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ input }),
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function commitQuickAdd(payload: {
+  input: string;
+  month?: number;
+  year?: number;
+}): Promise<{ success: boolean; parsed?: QuickAddParsedDto; committedKind?: string; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/finance/quick-add/commit`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { success: false, error: body?.message || "Failed to record quick entry" };
+    }
+    invalidateCache();
+    return { success: true, parsed: body.parsed, committedKind: body.committedKind };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export interface ReceivableItemDto {
+  id: number;
+  counterparty: string;
+  title: string;
+  category: string;
+  principalRp: number;
+  paidAmountRp: number;
+  remainingRp: number;
+  fundingSource: string;
+  issuedDate: string;
+  expectedDueDate: string | null;
+  status: "OPEN" | "PARTIAL" | "SETTLED" | "WRITTEN_OFF";
+  notes: string | null;
+  payments?: Array<{
+    id: number;
+    amountRp: number;
+    paidAt: string;
+    note: string | null;
+  }>;
+}
+
+export interface ReceivablesResponse {
+  summary: {
+    openCount: number;
+    settledCount: number;
+    totalPrincipalRp: number;
+    totalCollectedRp: number;
+    totalOutstandingRp: number;
+  };
+  items: ReceivableItemDto[];
+}
+
+export async function fetchReceivables(): Promise<ReceivablesResponse | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/receivables`, {
+      headers: await getAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function createReceivable(payload: {
+  counterparty: string;
+  title: string;
+  category: string;
+  principalRp: number;
+  fundingSource?: string;
+  issuedDate: string;
+  expectedDueDate?: string;
+  notes?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/receivables`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { success: false, error: body?.message || "Failed to create receivable" };
+    invalidateCache();
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export async function recordReceivablePayment(
+  id: number,
+  payload: { amountRp: number; paidAt?: string; note?: string }
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/receivables/${id}/payments`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { success: false, error: body?.message || "Failed to record payment" };
+    invalidateCache();
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export async function updateReceivableStatus(
+  id: number,
+  status: "OPEN" | "PARTIAL" | "SETTLED" | "WRITTEN_OFF"
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/receivables/${id}/status`, {
+      method: "PATCH",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ status }),
+    });
+    if (!res.ok) return { success: false, error: "Failed to update receivable status" };
+    invalidateCache();
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export async function deleteReceivable(id: number): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/receivables/${id}`, {
+      method: "DELETE",
+      headers: await getAuthHeaders(),
+    });
+    if (!res.ok) return { success: false, error: "Failed to delete receivable" };
+    invalidateCache();
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export interface PortfolioHoldingItemDto {
+  id: number;
+  name: string;
+  assetClass: string;
+  institution: string;
+  units: number;
+  costBasisRp: number;
+  currentValueRp: number;
+  unrealizedGainRp: number;
+  unrealizedGainPct: number;
+  annualYieldPct: number;
+  acquiredDate: string | null;
+  notes: string | null;
+}
+
+export interface PortfolioHoldingsResponse {
+  summary: {
+    holdingsCount: number;
+    totalCostBasisRp: number;
+    totalCurrentValueRp: number;
+    totalUnrealizedGainRp: number;
+    totalUnrealizedGainPct: number;
+    byAssetClass: Array<{
+      assetClass: string;
+      count: number;
+      currentValueRp: number;
+      costBasisRp: number;
+    }>;
+  };
+  items: PortfolioHoldingItemDto[];
+}
+
+export async function fetchPortfolioHoldings(): Promise<PortfolioHoldingsResponse | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/portfolio`, {
+      headers: await getAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function createPortfolioHolding(payload: {
+  name: string;
+  assetClass: string;
+  institution?: string;
+  units?: number;
+  costBasisRp: number;
+  currentValueRp: number;
+  annualYieldPct?: number;
+  notes?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/portfolio`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { success: false, error: body?.message || "Failed to add holding" };
+    invalidateCache();
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export async function updatePortfolioHolding(
+  id: number,
+  payload: Partial<{
+    name: string;
+    assetClass: string;
+    institution: string;
+    units: number;
+    costBasisRp: number;
+    currentValueRp: number;
+    annualYieldPct: number;
+    notes: string;
+  }>
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/portfolio/${id}`, {
+      method: "PATCH",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { success: false, error: body?.message || "Failed to update holding" };
+    invalidateCache();
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export async function deletePortfolioHolding(id: number): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${API_URL}/api/portfolio/${id}`, {
+      method: "DELETE",
+      headers: await getAuthHeaders(),
+    });
+    if (!res.ok) return { success: false, error: "Failed to delete holding" };
+    invalidateCache();
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Network error" };
+  }
+}
+
+export interface ReportInsightsDetailResponse {
+  month: number;
+  year: number;
+  totalAnalyzedSpendRp: number;
+  spendingLeaks: Array<{
+    category: string;
+    amountRp: number;
+    count: number;
+    sharePct: number;
+  }>;
+  weekdayBurn: Array<{
+    dayIndex: number;
+    dayLabel: string;
+    totalRp: number;
+    txCount: number;
+    avgRp: number;
+  }>;
+  costOfDebt: {
+    monthlyBankFeesAndInterestRp: number;
+    ytdBankFeesAndInterestRp: number;
+    monthlyCcFeesRp: number;
+    monthlyLoanInterestRp: number;
+    ccFeeItemsCount: number;
+    installmentInterestItemsCount: number;
+  };
+}
+
+export async function fetchReportInsightsDetail(
+  month: number,
+  year: number
+): Promise<ReportInsightsDetailResponse | null> {
+  try {
+    const res = await fetch(
+      `${API_URL}/api/reports/insights-detail?month=${month}&year=${year}`,
+      { headers: await getAuthHeaders() }
+    );
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export interface AnnualSptSummaryResponse {
+  year: number;
+  periodsTracked: number;
+  incomeSummary: {
+    grossAnnualInflowRp: number;
+    salaryTotalRp: number;
+    thrTotalRp: number;
+    bonusAndExtraTotalRp: number;
+  };
+  dec31AssetSnapshot: {
+    liquidSavingsRp: number;
+    portfolioHoldingsRp: number;
+    openReceivablesRp: number;
+    totalAssetsRp: number;
+  };
+  dec31LiabilitySnapshot: {
+    unsettledRemainingRp: number;
+    paylaterRemainingRp: number;
+    personalDebtRemainingRp: number;
+    creditCardRemainingRp: number;
+  };
+}
+
+export async function fetchAnnualSummary(year: number): Promise<AnnualSptSummaryResponse | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/reports/annual-summary?year=${year}`, {
+      headers: await getAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function sendDueReminders(payload: {
+  month?: number;
+  year?: number;
+  leadDays?: number;
+  locale?: "EN" | "ID" | "ZH";
+  dryRun?: boolean;
+}): Promise<{
+  success: boolean;
+  status?: string;
+  upcomingCount?: number;
+  totalUpcomingRp?: number;
+  cashSufficient?: boolean;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${API_URL}/api/email/due-reminders`, {
+      method: "POST",
+      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { success: false, error: body?.message || "Failed to send reminder" };
+    return { success: true, ...body };
   } catch (err: any) {
     return { success: false, error: err?.message || "Network error" };
   }

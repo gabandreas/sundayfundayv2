@@ -33,6 +33,8 @@ import { useSubModule } from "@/hooks/useSubModule";
 import { REPORTS_SUB_KEYS, ReportsSubKey } from "@/lib/tabs";
 import { ReportsEquityChart } from "@/components/reports/ReportsEquityChart";
 import { ReportsSpendingBreakdown } from "@/components/reports/ReportsSpendingBreakdown";
+import { ReportsInsightsPhase5Panel } from "@/components/reports/ReportsInsightsPhase5Panel";
+import { AnnualSptSummaryCard } from "@/components/reports/AnnualSptSummaryCard";
 import { useLanguage } from "@/context/LanguageContext";
 import { usePeriod } from "@/context/PeriodContext";
 import {
@@ -271,7 +273,7 @@ export function ReportsClientView({
         <div className="flex items-center gap-3">
           <BrandMark size={24} className="shrink-0" />
           <div>
-            <div className="text-[10px] font-mono tracking-normal text-[#4b5563]">
+            <div className="text-[10px] font-sans font-medium tracking-normal text-[#4b5563]">
               Sunday Funday · Personal Financial Statement
             </div>
             <h1 className="font-display text-2xl font-normal text-[#111827] leading-tight">
@@ -326,7 +328,7 @@ export function ReportsClientView({
                 </button>
               </div>
               {isLoadingReport && (
-                <span className="text-[11px] font-mono text-text-tertiary whitespace-nowrap">
+                <span className="text-[11px] font-sans text-text-tertiary whitespace-nowrap">
                   Updating...
                 </span>
               )}
@@ -362,7 +364,7 @@ export function ReportsClientView({
         />
         {emailFeedback && (
           <div
-            className={`text-[11px] font-mono px-3 py-1.5 rounded border inline-block ${
+            className={`text-[11px] font-sans px-3 py-1.5 rounded border inline-block ${
               emailFeedback.ok
                 ? "border-delta-positive/40 bg-[rgba(16,183,141,0.08)] text-delta-positive"
                 : "border-urgency/40 bg-[rgba(255,56,56,0.08)] text-urgency"
@@ -601,15 +603,15 @@ export function ReportsClientView({
                   .
                 </p>
               </div>
-              <span className="text-[11px] font-mono text-text-secondary">
-                Discipline Score: {gov.overallDisciplineScore ?? gov.disciplineScore}/100
+              <span className="text-[11px] font-sans text-text-secondary">
+                Discipline Score: <span className="font-mono tabular-nums text-text-primary">{gov.overallDisciplineScore ?? gov.disciplineScore}/100</span>
               </span>
             </div>
 
             <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
               {/* Left: Biggest Cost Drivers */}
               <div className="col-span-1 lg:col-span-6 space-y-3 lg:pr-4 lg:border-r border-border-subtle">
-                <div className="text-[10px] font-mono text-text-tertiary">
+                <div className="text-[11px] font-sans font-medium text-text-tertiary">
                   Biggest Cost Drivers in {cs.periodLabel}
                 </div>
                 <p className="text-xs text-text-primary leading-relaxed font-medium">
@@ -1631,6 +1633,7 @@ export function ReportsClientView({
 
         {insightsSubTab === "trends" && (
         <div className="space-y-6">
+        <ReportsInsightsPhase5Panel month={cs.month} year={cs.year} />
         <div className="bg-surface border border-border rounded-lg overflow-hidden">
           <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
             <div>
@@ -1810,6 +1813,7 @@ export function ReportsClientView({
          ===================================================================== */}
       {isExportTab && (
         <div className="space-y-6">
+          <AnnualSptSummaryCard year={cs.year} />
           <div className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-surface border border-border rounded-lg p-4">

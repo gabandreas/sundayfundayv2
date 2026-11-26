@@ -1486,4 +1486,288 @@ export class ReportsSelectors {
       bulkBills,
     });
   }
+
+  async getInsightsDetail(
+    month: number,
+    year: number,
+    userId: number = 1,
+  ) {
+    const [config, snapshots, liabilityItems, ccTxs] = await Promise.all([
+      this.prisma.globalConfig.findFirst({ where: { userId } }),
+      this.prisma.monthlySnapshot.findMany({
+        where: { userId, year },
+        include: { transactions: true },
+        orderBy: [{ year: 'asc' }, { month: 'asc' }],
+      }),
+      typeof (this.prisma as any).liabilityLineItem?.findMany === 'function'
+        ? (this.prisma as any).liabilityLineItem.findMany({ where: { userId } })
+        : Promise.resolve([]),
+      typeof (this.prisma as any).creditCardTransaction?.findMany === 'function'
+        ? (this.prisma as any).creditCardTransaction.findMany({ where: { userId, isActive: true } })
+        : Promise.resolve([]),
+    ]);
+
+    const studioConfig = resolveStudioConfig(userId, config?.formulaParamsJson, config);
+    const rules = studioConfig.spendingLeakKeywords ?? [];
+
+    const classifyLeak = (label: string): string => {
+      const lower = String(label || '').toLowerCase();
+      for (const rule of rules) {
+        if ((rule.keywords ?? []).some((kw) => lower.includes(kw.toLowerCase()))) {
+          return rule.category;
+        }
+      }
+      return 'Other Daily Spend';
+    };
+
+    const targetSnap = snapshots.find((s) => s.month === month && s.year === year);
+    const targetTxs = (targetSnap?.transactions ?? []).filter(
+      (tx: any) => String(tx.type) !== TransactionType.CREDIT_BILL && Math.round(Number(tx.amount) || 0) > 0,
+    );
+
+    const leakMap = new Map<string, { amountRp: number; count: number }>();
+    let targetTotalSpendRp = 0;
+    const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weekdayStats = weekdayLabels.map((dayLabel, dayIndex) => ({
+      dayIndex,
+      dayLabel,
+      totalRp: 0,
+      txCount: 0,
+    }));
+
+    const isFeeOrInterest = (label: string, cat?: string | null) =>
+      /fee|biaya|bunga|interest|admin|materai|e-billing|notifikasi/i.test(
+        `${label || ''} ${cat || ''}`,
+      );
+
+    let monthlyTxFeesRp = 0;
+    for (const tx of targetTxs) {
+      const amt = Math.round(Number(tx.amount) || 0);
+      targetTotalSpendRp += amt;
+      if (isFeeOrInterest(tx.label, tx.fixedEssentialCategory)) {
+        monthlyTxFeesRp += amt;
+      } else {
+        const cat = classifyLeak(tx.label);
+        const prev = leakMap.get(cat) ?? { amountRp: 0, count: 0 };
+        leakMap.set(cat, { amountRp: prev.amountRp + amt, count: prev.count + 1 });
+      }
+      const d = tx.date ? new Date(tx.date) : null;
+      if (d && !Number.isNaN(d.getTime())) {
+        // Convert JS getUTCDay (0=Sun..6=Sat) -> Mon=0..Sun=6
+        const jsDay = d.getUTCDay();
+        const monIdx = jsDay === 0 ? 6 : jsDay - 1;
+        weekdayStats[monIdx].totalRp += amt;
+        weekdayStats[monIdx].txCount += 1;
+      }
+    }
+
+    const spendingLeaks = Array.from(leakMap.entries())
+      .map(([category, v]) => ({
+        category,
+        amountRp: v.amountRp,
+        count: v.count,
+        sharePct:
+          targetTotalSpendRp > 0
+            ? Math.round((v.amountRp / targetTotalSpendRp) * 1000) / 10
+            : 0,
+      }))
+      .sort((a, b) => b.amountRp - a.amountRp);
+
+    const weekdayBurn = weekdayStats.map((w) => ({
+      ...w,
+      avgRp: w.txCount > 0 ? Math.round(w.totalRp / w.txCount) : 0,
+    }));
+
+    let monthlyCcFeesRp = 0;
+    let ccFeeItemsCount = 0;
+    let ytdCcFeesRp = 0;
+    for (const c of ccTxs) {
+      if (!isFeeOrInterest(c.label, c.category)) continue;
+      const monthDue = Math.round(calculateCardDueAmountForMonth(c, month, year));
+      if (monthDue > 0) {
+        monthlyCcFeesRp += monthDue;
+        ccFeeItemsCount += 1;
+      }
+      for (let m = 1; m <= 12; m++) {
+        ytdCcFeesRp += Math.round(calculateCardDueAmountForMonth(c, m, year));
+      }
+    }
+
+    let monthlyLoanInterestRp = 0;
+    let ytdLoanInterestRp = 0;
+    let installmentInterestItemsCount = 0;
+    for (const li of liabilityItems) {
+      const principal = Math.round(Number(li.principalAmount) || 0);
+      const monthlyAmt = Math.round(Number(li.monthlyAmount) || 0);
+      const tenor = Math.max(1, Math.round(Number(li.tenorMonths) || 1));
+      if (principal <= 0 || monthlyAmt * tenor <= principal) continue;
+      const interestPerSlice = Math.max(
+        0,
+        Math.round((monthlyAmt * tenor - principal) / tenor),
+      );
+      if (li.month === month && li.year === year) {
+        monthlyLoanInterestRp += interestPerSlice;
+        installmentInterestItemsCount += 1;
+      }
+      if (li.year === year) {
+        ytdLoanInterestRp += interestPerSlice;
+      }
+    }
+
+    let ytdTxFeesRp = 0;
+    for (const snap of snapshots) {
+      for (const tx of snap.transactions ?? []) {
+        if (isFeeOrInterest(tx.label, tx.fixedEssentialCategory)) {
+          ytdTxFeesRp += Math.round(Number(tx.amount) || 0);
+        }
+      }
+    }
+
+    const monthlyBankFeesAndInterestRp = Math.max(
+      monthlyCcFeesRp + monthlyLoanInterestRp,
+      monthlyTxFeesRp + monthlyLoanInterestRp,
+    );
+    const ytdBankFeesAndInterestRp = Math.max(
+      ytdCcFeesRp + ytdLoanInterestRp,
+      ytdTxFeesRp + ytdLoanInterestRp,
+    );
+
+    return {
+      month,
+      year,
+      totalAnalyzedSpendRp: targetTotalSpendRp,
+      spendingLeaks,
+      weekdayBurn,
+      costOfDebt: {
+        monthlyBankFeesAndInterestRp,
+        ytdBankFeesAndInterestRp,
+        monthlyCcFeesRp,
+        monthlyLoanInterestRp,
+        ccFeeItemsCount,
+        installmentInterestItemsCount,
+      },
+    };
+  }
+
+  async getAnnualSummary(year: number, userId: number = 1) {
+    const [snapshots, savingsTxs, portfolioRows, receivables, liabilityItems, ccTxs] =
+      await Promise.all([
+        this.prisma.monthlySnapshot.findMany({
+          where: { userId, year },
+          orderBy: { month: 'asc' },
+        }),
+        typeof (this.prisma as any).savingsManualTransaction?.findMany === 'function'
+          ? (this.prisma as any).savingsManualTransaction.findMany({ where: { userId } })
+          : Promise.resolve([]),
+        typeof (this.prisma as any).portfolioHolding?.findMany === 'function'
+          ? (this.prisma as any).portfolioHolding.findMany({
+              where: { userId, isActive: true },
+            })
+          : Promise.resolve([]),
+        typeof (this.prisma as any).receivable?.findMany === 'function'
+          ? (this.prisma as any).receivable.findMany({ where: { userId } })
+          : Promise.resolve([]),
+        typeof (this.prisma as any).liabilityLineItem?.findMany === 'function'
+          ? (this.prisma as any).liabilityLineItem.findMany({ where: { userId } })
+          : Promise.resolve([]),
+        typeof (this.prisma as any).creditCardTransaction?.findMany === 'function'
+          ? (this.prisma as any).creditCardTransaction.findMany({
+              where: { userId, isActive: true },
+            })
+          : Promise.resolve([]),
+      ]);
+
+    let grossAnnualInflowRp = 0;
+    let salaryTotalRp = 0;
+    let thrTotalRp = 0;
+    let bonusAndExtraTotalRp = 0;
+    let lockedSavingsReserveRp = 0;
+
+    for (const s of snapshots) {
+      const finalInc = Math.round(Number(s.finalTotalIncome) || 0);
+      const thr = Math.round(Number(s.thrAmount) || 0);
+      const bonusExtra =
+        Math.round(Number(s.bonusAmount) || 0) +
+        Math.round(Number(s.extraIncome) || 0);
+      const netSalary =
+        s.netSalaryIncome != null
+          ? Math.round(Number(s.netSalaryIncome) || 0)
+          : Math.max(0, finalInc - thr - bonusExtra);
+
+      grossAnnualInflowRp += finalInc;
+      salaryTotalRp += netSalary;
+      thrTotalRp += thr;
+      bonusAndExtraTotalRp += bonusExtra;
+
+      if (s.status === SnapshotStatus.LOCKED) {
+        lockedSavingsReserveRp += Math.round(Number(s.actualSavings) || 0);
+      }
+    }
+
+    let manualSavingsNetRp = 0;
+    for (const st of savingsTxs) {
+      const amt = Math.round(Number(st.amount) || 0);
+      manualSavingsNetRp += String(st.type) === 'WITHDRAWAL' ? -amt : amt;
+    }
+    const liquidSavingsRp = Math.max(0, lockedSavingsReserveRp + manualSavingsNetRp);
+
+    const portfolioHoldingsRp = portfolioRows.reduce(
+      (sum: number, row: any) => sum + Math.round(Number(row.currentValueRp) || 0),
+      0,
+    );
+
+    const openReceivablesRp = receivables.reduce((sum: number, rec: any) => {
+      if (rec.status === 'SETTLED' || rec.status === 'WRITTEN_OFF') return sum;
+      return sum + Math.max(0, Math.round((rec.principalRp ?? 0) - (rec.paidAmountRp ?? 0)));
+    }, 0);
+
+    let paylaterRemainingRp = 0;
+    let personalDebtRemainingRp = 0;
+    for (const li of liabilityItems) {
+      if (li.isSettled) continue;
+      const amt = Math.round(Number(li.monthlyAmount) || 0);
+      if (li.category === 'PAYLATER') {
+        paylaterRemainingRp += amt;
+      } else {
+        personalDebtRemainingRp += amt;
+      }
+    }
+
+    let creditCardRemainingRp = 0;
+    for (const c of ccTxs) {
+      if (c.status === CreditCardStatus.CANCELLED || c.status === CreditCardStatus.SETTLED) {
+        continue;
+      }
+      creditCardRemainingRp += Math.round(
+        Number(c.monthlyAmount ?? c.amount) || 0,
+      );
+    }
+
+    const totalAssetsRp = liquidSavingsRp + portfolioHoldingsRp + openReceivablesRp;
+    const unsettledRemainingRp =
+      paylaterRemainingRp + personalDebtRemainingRp + creditCardRemainingRp;
+
+    return {
+      year,
+      periodsTracked: snapshots.length,
+      incomeSummary: {
+        grossAnnualInflowRp,
+        salaryTotalRp,
+        thrTotalRp,
+        bonusAndExtraTotalRp,
+      },
+      dec31AssetSnapshot: {
+        liquidSavingsRp,
+        portfolioHoldingsRp,
+        openReceivablesRp,
+        totalAssetsRp,
+      },
+      dec31LiabilitySnapshot: {
+        unsettledRemainingRp,
+        paylaterRemainingRp,
+        personalDebtRemainingRp,
+        creditCardRemainingRp,
+      },
+    };
+  }
 }

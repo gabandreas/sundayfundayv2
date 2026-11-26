@@ -1494,4 +1494,217 @@ export class EmailService {
       return null;
     }
   }
+
+  async sendDueReminders(params: {
+    userId: number;
+    month?: number;
+    year?: number;
+    leadDays?: number;
+    locale?: EmailLocale;
+    recipientEmail?: string;
+    dryRun?: boolean;
+  }): Promise<
+    EmailDispatchResult & {
+      upcomingCount: number;
+      totalUpcomingRp: number;
+      availableCashRp: number;
+      cashSufficient: boolean;
+      upcomingItems: Array<{
+        id?: number;
+        title: string;
+        category: string;
+        dueDateIso: string;
+        daysRemaining: number;
+        amountRp: number;
+      }>;
+    }
+  > {
+    const activePeriod = getPayrollPeriodForDate();
+    const targetMonth = params.month ?? activePeriod.month;
+    const targetYear = params.year ?? activePeriod.year;
+    const locale: EmailLocale = params.locale ?? 'EN';
+    const jkt = getJakartaDateParts();
+
+    const [transport, matrix, cfgRow, snapRow] = await Promise.all([
+      this.resolveTransportConfig(params.userId, params.recipientEmail),
+      this.creditSelectors.getLiabilityMatrix(targetMonth, targetYear, 3, params.userId),
+      this.prisma.globalConfig.findFirst({ where: { userId: params.userId } }),
+      typeof (this.prisma as any)?.monthlySnapshot?.findUnique === 'function'
+        ? (this.prisma as any).monthlySnapshot.findUnique({
+            where: {
+              userId_month_year: {
+                userId: params.userId,
+                month: targetMonth,
+                year: targetYear,
+              },
+            },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const studioConfig = resolveStudioConfig(
+      params.userId,
+      cfgRow?.formulaParamsJson,
+      cfgRow,
+    );
+    const key = `${targetYear}-${targetMonth}`;
+    const lineItems = matrix.lineItemsPerMonth?.[key] ?? [];
+    const unsettled = lineItems.filter((i: any) => !i.isSettled);
+    const dueCfg = studioConfig.dueReminderConfig ?? { enabled: true, daysBeforeList: [3, 1], includeCashSufficiencyCheck: true };
+    const maxLead = params.leadDays ?? Math.max(3, ...(dueCfg.daysBeforeList ?? [3, 1]));
+
+    const todayUtc = Date.UTC(jkt.year, jkt.month - 1, jkt.day);
+    const upcomingItems: Array<{
+      id?: number;
+      title: string;
+      category: string;
+      dueDateIso: string;
+      daysRemaining: number;
+      amountRp: number;
+    }> = [];
+
+    for (const item of unsettled as any[]) {
+      const amt = Math.round(Number(item.monthlyAmount ?? 0));
+      if (amt <= 0) continue;
+      const dStr = String(
+        item.dueDateIso ||
+          `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(28, Number(item.dueDay || 1))).padStart(2, '0')}`,
+      ).slice(0, 10);
+      const [y, m, d] = dStr.split('-').map(Number);
+      const dueUtc = Date.UTC(y || targetYear, (m || targetMonth) - 1, d || 1);
+      const daysRemaining = Math.round((dueUtc - todayUtc) / 86400000);
+      if (params.leadDays !== undefined ? daysRemaining <= maxLead : daysRemaining >= 0 && daysRemaining <= maxLead) {
+        upcomingItems.push({
+          id: item.id,
+          title: String(item.title || 'Scheduled Bill'),
+          category: String(item.category || 'LIABILITY'),
+          dueDateIso: dStr,
+          daysRemaining,
+          amountRp: amt,
+        });
+      }
+    }
+
+    const totalUpcomingRp = upcomingItems.reduce((s, it) => s + it.amountRp, 0);
+    const availableCashRp = Math.max(
+      0,
+      Math.round(Number(snapRow?.actualDailyOperational ?? snapRow?.dailyOperational ?? 0)) +
+        Math.round(Number(snapRow?.actualSavings ?? 0)),
+    );
+    const cashSufficient = availableCashRp >= totalUpcomingRp;
+
+    const copyMap: Record<
+      EmailLocale,
+      { kicker: string; title: string; subtitle: string; empty: string; statusOk: string; statusShort: string }
+    > = {
+      EN: {
+        kicker: 'SUNDAY FUNDAY ERP · DUE-DATE REMINDER',
+        title: `Upcoming Bill Due-Date Alert (${upcomingItems.length} items)`,
+        subtitle: `Items due within ${maxLead} days for ${targetMonth}/${targetYear}`,
+        empty: 'No unpaid obligations are due in this reminder window.',
+        statusOk: `Cash reserve check passed (Rp ${availableCashRp.toLocaleString('en-US')} available vs Rp ${totalUpcomingRp.toLocaleString('en-US')} due).`,
+        statusShort: `Cash check notice: Rp ${totalUpcomingRp.toLocaleString('en-US')} due; keep Rp ${(totalUpcomingRp - availableCashRp).toLocaleString('en-US')} reserved before due dates.`,
+      },
+      ID: {
+        kicker: 'SUNDAY FUNDAY ERP · PENGINGAT JATUH TEMPO',
+        title: `Pengingat Tagihan Mendekati Jatuh Tempo (${upcomingItems.length} item)`,
+        subtitle: `Tagihan belum lunas dalam jendela ${maxLead} hari untuk periode ${targetMonth}/${targetYear}`,
+        empty: 'Tidak ada tagihan belum lunas dalam jendela pengingat ini.',
+        statusOk: `Cek kecukupan kas aman (tersedia Rp ${availableCashRp.toLocaleString('en-US')} vs tagihan Rp ${totalUpcomingRp.toLocaleString('en-US')}).`,
+        statusShort: `Perlu cadangan kas tambahan Rp ${(totalUpcomingRp - availableCashRp).toLocaleString('en-US')} untuk menutup total Rp ${totalUpcomingRp.toLocaleString('en-US')}.`,
+      },
+      ZH: {
+        kicker: 'SUNDAY FUNDAY ERP · 到期付款提醒',
+        title: `即将到期账单提醒 (${upcomingItems.length} 项)`,
+        subtitle: `${targetMonth}/${targetYear} 账期未来 ${maxLead} 天内未结账单`,
+        empty: '当前提醒窗口内没有未结到期账单。',
+        statusOk: `现金充足检查通过（可用 Rp ${availableCashRp.toLocaleString('en-US')}，到期 Rp ${totalUpcomingRp.toLocaleString('en-US')}）。`,
+        statusShort: `现金提示：到期共 Rp ${totalUpcomingRp.toLocaleString('en-US')}，建议预留差额 Rp ${(totalUpcomingRp - availableCashRp).toLocaleString('en-US')}。`,
+      },
+    };
+    const c = copyMap[locale];
+
+    const rowsHtml =
+      upcomingItems.length > 0
+        ? upcomingItems
+            .map(
+              (it) => `
+                <tr>
+                  <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;font-size:13px;color:#0F172A;">${escapeHtml(it.title)}</td>
+                  <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;font-size:12px;color:#475569;">${escapeHtml(it.dueDateIso)} (H${it.daysRemaining >= 0 ? `-${it.daysRemaining}` : `+${Math.abs(it.daysRemaining)}`})</td>
+                  <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;text-align:right;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px;font-weight:600;color:#0F172A;">Rp ${it.amountRp.toLocaleString('en-US')}</td>
+                </tr>`,
+            )
+            .join('')
+        : `<tr><td colspan="3" style="padding:14px;font-size:13px;color:#475569;">${escapeHtml(c.empty)}</td></tr>`;
+
+    const html = wrapCorporateHtml({
+      kicker: c.kicker,
+      title: c.title,
+      subtitle: c.subtitle,
+      bodyHtml: `
+        <p style="margin:0 0 14px 0;font-size:13px;color:${cashSufficient ? '#0F766E' : '#B45309'};font-weight:600;">${escapeHtml(cashSufficient ? c.statusOk : c.statusShort)}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+          ${rowsHtml}
+        </table>
+      `,
+      footerNote: `Delivered to ${transport.recipientEmail} from Sunday Funday ERP · Asia/Jakarta (WIB)`,
+      accentColor: cashSufficient ? '#0F766E' : '#B45309',
+    });
+
+    const dispatched = await this.dispatchEmail({
+      userId: params.userId,
+      recipientEmail: transport.recipientEmail,
+      smtpUser: transport.smtpUser,
+      smtpPass: transport.smtpPass,
+      host: transport.host,
+      port: transport.port,
+      secure: transport.secure,
+      dryRun: params.dryRun,
+      locale,
+      subject: `[Sunday Funday ERP] ${c.title}`,
+      html,
+      textFallback: `${c.title}\nTotal due: Rp ${totalUpcomingRp.toLocaleString('en-US')}\n${upcomingItems.map((it) => `- ${it.title} (${it.dueDateIso}): Rp ${it.amountRp.toLocaleString('en-US')}`).join('\n')}`,
+      auditAction: 'EMAIL_DUE_REMINDER',
+      auditSummary: `Dispatched due-date reminder (${upcomingItems.length} items, Rp ${totalUpcomingRp.toLocaleString('en-US')})`,
+      month: targetMonth,
+      year: targetYear,
+    });
+
+    return {
+      ...dispatched,
+      upcomingCount: upcomingItems.length,
+      totalUpcomingRp,
+      availableCashRp,
+      cashSufficient,
+      upcomingItems,
+    };
+  }
+
+  async runScheduledDueRemindersCron(dryRun = false) {
+    const configs = await this.prisma.globalConfig.findMany({
+      select: { userId: true, formulaParamsJson: true },
+    });
+    const results: Array<{ userId: number; upcomingCount: number; status: string }> = [];
+    for (const cfg of configs) {
+      const studio = resolveStudioConfig(cfg.userId, cfg.formulaParamsJson, cfg);
+      if (studio.dueReminderConfig?.enabled === false) continue;
+      const res = await this.sendDueReminders({
+        userId: cfg.userId,
+        dryRun,
+        locale: (studio.displayPreferences?.defaultLanguage?.toUpperCase() as EmailLocale) || 'EN',
+      });
+      if (res.upcomingCount > 0 || dryRun) {
+        results.push({
+          userId: cfg.userId,
+          upcomingCount: res.upcomingCount,
+          status: res.status,
+        });
+      }
+    }
+    return {
+      processedUsers: results.length,
+      results,
+    };
+  }
 }

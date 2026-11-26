@@ -1,4 +1,6 @@
+import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -9,6 +11,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 export class SimulateCutoffDto {
@@ -315,4 +318,141 @@ export class StressTestScenarioDto {
   @IsNumber()
   @Min(0)
   monthlySurplusOverrideRp?: number;
+}
+
+export class PaydayPlaybookDto {
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month: number;
+
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  year: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  spaylaterEarlyPayAmount?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  thrAmountOverride?: number;
+
+  @IsOptional()
+  @IsString()
+  thrDateIso?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  paycheckAmountOverride?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  minimumSurvivalDailyRpOverride?: number;
+}
+
+export class ExtractVisualStatementDto {
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month: number;
+
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  year: number;
+
+  @IsIn(['CREDIT_CARD', 'PAYLATER', 'PERSONAL_DEBT'])
+  instrument: 'CREDIT_CARD' | 'PAYLATER' | 'PERSONAL_DEBT';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000000)
+  imageBase64?: string;
+
+  @IsOptional()
+  @IsString()
+  mimeType?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000000)
+  rawText?: string;
+}
+
+export class ApplyStatementDiffActionDto {
+  @IsIn(['UPDATE_AMOUNT', 'CREATE_ITEM', 'DEFER_TO_NEXT_CYCLE'])
+  action: 'UPDATE_AMOUNT' | 'CREATE_ITEM' | 'DEFER_TO_NEXT_CYCLE';
+
+  @IsOptional()
+  @IsInt()
+  existingItemId?: number;
+
+  @IsString()
+  label: string;
+
+  @IsNumber()
+  @Min(0)
+  amountRp: number;
+
+  @IsOptional()
+  @IsString()
+  dateIso?: string;
+
+  @IsOptional()
+  @IsIn(['FULL', 'INSTALLMENT', 'RECURRING'])
+  chargeType?: 'FULL' | 'INSTALLMENT' | 'RECURRING';
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  tenorMonths?: number;
+
+  @IsOptional()
+  @IsString()
+  category?: string;
+}
+
+export class ApplyStatementDiffDto {
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month: number;
+
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  year: number;
+
+  @IsIn(['CREDIT_CARD', 'PAYLATER', 'PERSONAL_DEBT'])
+  instrument: 'CREDIT_CARD' | 'PAYLATER' | 'PERSONAL_DEBT';
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ApplyStatementDiffActionDto)
+  actions: ApplyStatementDiffActionDto[];
+}
+
+export class QuickAddInputDto {
+  @IsString()
+  @MaxLength(300)
+  input: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  year?: number;
 }

@@ -51,3 +51,11 @@ Every headline, empty state, helper label, and Marquee AI response must follow s
 
 - When a paycycle is in `PRE_PAYDAY` state (`Day 0 of N`, before `payrollPayoutDate`), charts and ribbons must **never** display generic `DAY 1` / `DAY 32` axis labels or misleading `0.00x` / `0.0% elapsed` burn warnings.
 - In `PRE_PAYDAY` state, [`MiniTrendChart.tsx`](file:///d:/Projects/Project%20Hijack/mondaymondayv2/apps/web/components/primitives/MiniTrendChart.tsx) formats `cycleStartDate` and `cycleEndDate` directly on the left and right horizontal axis bounds (for `12/2026` on Nov 22, 2026: **`27 Nov`** on the left and **`27 Dec`** on the right, with center status **`Starts 27 Nov`**; while `11/2026` is `ACTIVE` at Day 26 of 30 with **`28 Oct (Day 1)`** on the left and **`26 Nov (Day 30)`** on the right).
+
+---
+
+## 4. Multi-Device Responsive & Dialog Ergonomics (`modern-web-guidance`)
+
+- **Form-Factor Adaptation (`Mobile 375–430px` / `Tablet 768–1024px` / `Desktop 1280–1440px+`):** Navigation adapts from the sticky mobile bottom bar ([`MobileBottomNav.tsx`](file:///d:/Projects/Project%20Hijack/mondaymondayv2/apps/web/components/shell/MobileBottomNav.tsx) with centered Quick-Add action and safe-area inset padding) to the slide-over drawer (`< lg`) and collapsible desktop sidebar rail (`>= lg`). Touch targets enforce `44px` minimum height under `@media (pointer: coarse)`.
+- **Responsive Tables & Calendar Scroll Regions (`.erp-table-scroll`):** Wide multi-period matrices, diff tables, and the 7-column Cash Radar grid isolate horizontal scrolling inside `.erp-table-scroll` wrappers so viewport horizontal overflow stays strictly zero.
+- **Native Top-Layer Modals (`dialog.erp-dialog`):** Quick-Add and email preview modals use semantic `<dialog>.showModal()` with `overscroll-behavior: contain` and `prefers-reduced-motion` support without `backdrop-blur`.

@@ -2880,4 +2880,170 @@ export function optimizeTripBudgetTs(req: TripOptimizeRequest): TripOptimizeResu
   };
 }
 
+export interface StatementExtractedLine {
+  dateIso: string;
+  label: string;
+  amountRp: number;
+  chargeType: string;
+  currentSlice?: number;
+  totalTenor?: number;
+  category?: string;
+}
+
+export interface ErpExistingBillItem {
+  id: number;
+  label: string;
+  amountRp: number;
+  chargeType: string;
+  isActive: boolean;
+}
+
+export interface StatementDiffRequest {
+  statementLines: StatementExtractedLine[];
+  existingItems: ErpExistingBillItem[];
+}
+
+export interface StatementDiffEntry {
+  status: 'MATCHED' | 'AMOUNT_DIFF' | 'MISSING_IN_ERP' | 'DUPLICATE_IN_ERP';
+  statementLine?: StatementExtractedLine;
+  existingItem?: ErpExistingBillItem;
+  suggestedAction: 'NONE' | 'UPDATE_AMOUNT' | 'CREATE_ITEM' | 'DEFER_TO_NEXT_CYCLE';
+  deltaRp: number;
+}
+
+export interface StatementDiffResult {
+  statementTotalRp: number;
+  erpCurrentTotalRp: number;
+  netDeltaRp: number;
+  postApplyTotalRp: number;
+  matchedCount: number;
+  diffCount: number;
+  missingCount: number;
+  duplicateCount: number;
+  entries: StatementDiffEntry[];
+}
+
+function normalizeDiffLabelTs(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function tokenOverlapScoreTs(a: string, b: string): number {
+  const na = normalizeDiffLabelTs(a);
+  const nb = normalizeDiffLabelTs(b);
+  if (!na || !nb) return 0;
+  if (na === nb) return 1.0;
+  if (na.includes(nb) || nb.includes(na)) return 0.85;
+  const setA = new Set(na.split(' ').filter((t) => t.length >= 2));
+  const setB = new Set(nb.split(' ').filter((t) => t.length >= 2));
+  if (setA.size === 0 || setB.size === 0) return 0;
+  let inter = 0;
+  const union = new Set<string>([...setA, ...setB]);
+  for (const k of setA) {
+    if (setB.has(k)) inter++;
+  }
+  return inter / union.size;
+}
+
+export function diffStatementItemsTs(req: StatementDiffRequest): StatementDiffResult {
+  const existing = req.existingItems ?? [];
+  const usedExisting = new Array<boolean>(existing.length).fill(false);
+  let statementTotalRp = 0;
+  let erpCurrentTotalRp = 0;
+  let postApplyTotalRp = 0;
+
+  for (const e of existing) {
+    if (e.isActive) erpCurrentTotalRp += Math.trunc(e.amountRp || 0);
+  }
+
+  const entries: StatementDiffEntry[] = [];
+  let matchedCount = 0;
+  let diffCount = 0;
+  let missingCount = 0;
+  let duplicateCount = 0;
+
+  for (const stmt of req.statementLines ?? []) {
+    const stmtAmt = Math.trunc(stmt.amountRp || 0);
+    statementTotalRp += stmtAmt;
+    let bestIdx = -1;
+    let bestScore = 0;
+    let bestAmtGap = Number.MAX_SAFE_INTEGER;
+
+    for (let j = 0; j < existing.length; j++) {
+      const ex = existing[j];
+      if (usedExisting[j] || !ex.isActive) continue;
+      const score = tokenOverlapScoreTs(stmt.label, ex.label);
+      if (score < 0.45) continue;
+      const amtGap = Math.abs(stmtAmt - Math.trunc(ex.amountRp || 0));
+      if (score > bestScore || (Math.abs(score - bestScore) < 1e-6 && amtGap < bestAmtGap)) {
+        bestScore = score;
+        bestAmtGap = amtGap;
+        bestIdx = j;
+      }
+    }
+
+    postApplyTotalRp += stmtAmt;
+    if (bestIdx >= 0) {
+      usedExisting[bestIdx] = true;
+      const ex = existing[bestIdx];
+      const delta = stmtAmt - Math.trunc(ex.amountRp || 0);
+      if (Math.abs(delta) <= 10) {
+        matchedCount++;
+        entries.push({
+          status: 'MATCHED',
+          statementLine: { ...stmt },
+          existingItem: { ...ex },
+          suggestedAction: 'NONE',
+          deltaRp: 0,
+        });
+      } else {
+        diffCount++;
+        entries.push({
+          status: 'AMOUNT_DIFF',
+          statementLine: { ...stmt },
+          existingItem: { ...ex },
+          suggestedAction: 'UPDATE_AMOUNT',
+          deltaRp: delta,
+        });
+      }
+    } else {
+      missingCount++;
+      entries.push({
+        status: 'MISSING_IN_ERP',
+        statementLine: { ...stmt },
+        suggestedAction: 'CREATE_ITEM',
+        deltaRp: stmtAmt,
+      });
+    }
+  }
+
+  for (let j = 0; j < existing.length; j++) {
+    const ex = existing[j];
+    if (!usedExisting[j] && ex.isActive) {
+      duplicateCount++;
+      entries.push({
+        status: 'DUPLICATE_IN_ERP',
+        existingItem: { ...ex },
+        suggestedAction: 'DEFER_TO_NEXT_CYCLE',
+        deltaRp: -Math.trunc(ex.amountRp || 0),
+      });
+    }
+  }
+
+  return {
+    statementTotalRp,
+    erpCurrentTotalRp,
+    netDeltaRp: statementTotalRp - erpCurrentTotalRp,
+    postApplyTotalRp,
+    matchedCount,
+    diffCount,
+    missingCount,
+    duplicateCount,
+    entries,
+  };
+}
+
 export * from './formula-dsl';

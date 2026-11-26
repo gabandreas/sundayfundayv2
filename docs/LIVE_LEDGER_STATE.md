@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-11-26T11:59:20.522Z.
+Generated from Neon PostgreSQL Cloud at 2026-11-26T15:13:34.261Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -20,8 +20,8 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 09/2026 | LOCKED | NO | Rp 5.881.400 | Rp 2.985.684 | Rp 2.045.000 | Rp 500.000 | Rp 716 | Rp 0 | 2026-08-25 |
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | DRAFT | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
-| 12/2026 | DRAFT | NO | Rp 9.376.925 | Rp 4.767.021 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.809.904 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 3.169.115 | Rp 1.500.000 | Rp 736.885 | Rp 0 | Rp 0 | 2026-12-28 |
+| 12/2026 | DRAFT | NO | Rp 9.376.925 | Rp 5.017.021 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.559.904 | Rp 0 | 2026-11-27 |
+| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 2.919.115 | Rp 1.500.000 | Rp 986.885 | Rp 0 | Rp 0 | 2026-12-28 |
 | 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.965.159 | Rp 1.500.000 | Rp 1.000.000 | Rp 890.841 | Rp 0 | 2027-01-27 |
 | 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 833.996 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.022.004 | Rp 0 | 2027-02-26 |
 | 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 697.726 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.033.274 | Rp 0 | 2027-03-29 |
@@ -47,8 +47,8 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | SEP '26 (9/2026) | Rp 2.728.684 | Rp 0 | Rp 257.000 | Rp 2.985.684 |
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
-| DEC '26 (12/2026) | Rp 3.066.136 | Rp 704.196 | Rp 996.689 | Rp 4.767.021 |
-| JAN '27 (1/2027) | Rp 1.622.889 | Rp 626.256 | Rp 919.970 | Rp 3.169.115 |
+| DEC '26 (12/2026) | Rp 3.066.136 | Rp 704.196 | Rp 1.246.689 | Rp 5.017.021 |
+| JAN '27 (1/2027) | Rp 1.622.889 | Rp 626.256 | Rp 669.970 | Rp 2.919.115 |
 | FEB '27 (2/2027) | Rp 816.893 | Rp 626.256 | Rp 522.010 | Rp 1.965.159 |
 | MAR '27 (3/2027) | Rp 207.740 | Rp 626.256 | Rp 0 | Rp 833.996 |
 | APR '27 (4/2027) | Rp 88.182 | Rp 609.544 | Rp 0 | Rp 697.726 |
@@ -69,6 +69,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 7 | NOV '26 | PERSONAL_DEBT | SPinjam Legacy Installment | SPinjam | 1/2 | Rp 197.960 | YES |
 | 8 | DEC '26 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 2.024.865 | NO |
 | 9 | DEC '26 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 1/3 | Rp 159.904 | NO |
+| 15 | DEC '26 | P1_VAULT_REFUND | Hoodie P1 Vault Forward-Borrow Refund | Internal P1 Vault | 1/1 | Rp 250.000 | NO |
 | 20 | DEC '26 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 1/3 | Rp 30.667 | NO |
 | 21 | DEC '26 | PAYLATER | Haircut (Nov 14 QRIS PayLater, Due Dec 25) | SPayLater | 1/1 | Rp 75.000 | NO |
 | 23 | DEC '26 | PAYLATER | Vape Cartridge & Liquid (Nov 15 PayLater, Due Dec 25) | SPayLater | 1/1 | Rp 141.000 | NO |
@@ -91,7 +92,6 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 733 | DEC '26 | PERSONAL_DEBT | Pinjaman Teman — Nov 26 Emergency Bridge | Personal / Peer | 1/1 | Rp 100.000 | NO |
 | 12 | JAN '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 1.432.318 | NO |
 | 13 | JAN '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 2/3 | Rp 159.904 | NO |
-| 15 | JAN '27 | P1_VAULT_REFUND | Hoodie P1 Vault Forward-Borrow Refund | Internal P1 Vault | 1/1 | Rp 250.000 | NO |
 | 26 | JAN '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 2/3 | Rp 30.667 | NO |
 | 33 | JAN '27 | PERSONAL_DEBT | SPinjam Rp 200k — Oct 23 Loan (3/3) | SPinjam | 3/3 | Rp 73.387 | NO |
 | 35 | JAN '27 | PERSONAL_DEBT | SPinjam Rp 200k — Oct 24 Loan (3/3) | SPinjam | 3/3 | Rp 74.573 | NO |

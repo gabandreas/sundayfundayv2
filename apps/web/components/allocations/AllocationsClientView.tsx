@@ -32,7 +32,6 @@ import {
 import { FixedEssentialsTable } from "@/components/allocations/FixedEssentialsTable";
 import { FormulaEngineSelectorCard } from "@/components/allocations/FormulaEngineSelectorCard";
 import { DeficitAlert } from "@/components/overview/DeficitAlert";
-import { PaydayTimelineSimulator } from "@/components/finance/PaydayTimelineSimulator";
 import { PreBoundaryNotice } from "@/components/shell/PreBoundaryNotice";
 import { formatAuditCategoryLabel } from "@/lib/format-labels";
 import { formatRupiah } from "@/lib/utils";
@@ -383,7 +382,7 @@ export function AllocationsClientView({
 
           <div className="space-y-3 text-xs font-sans">
             <div className="flex gap-3 items-start">
-              <span className="font-mono text-[10px] font-bold text-delta-negative bg-[rgba(224,108,83,0.1)] px-1.5 py-0.5 rounded shrink-0">
+              <span className="font-sans text-[10px] font-bold text-delta-negative bg-[rgba(224,108,83,0.1)] px-1.5 py-0.5 rounded shrink-0">
                 UPFRONT
               </span>
               <div>
@@ -397,7 +396,7 @@ export function AllocationsClientView({
             </div>
 
             <div className="flex gap-3 items-start">
-              <span className="font-mono text-[10px] font-bold text-text-primary bg-surface-subtle px-1.5 py-0.5 rounded shrink-0 border border-border-subtle">
+              <span className="font-sans text-[10px] font-bold text-text-primary bg-surface-subtle px-1.5 py-0.5 rounded shrink-0 border border-border-subtle">
                 Step 1
               </span>
               <div>
@@ -411,7 +410,7 @@ export function AllocationsClientView({
             </div>
 
             <div className="flex gap-3 items-start">
-              <span className="font-mono text-[10px] font-bold text-caution bg-[rgba(229,155,44,0.1)] px-1.5 py-0.5 rounded shrink-0">
+              <span className="font-sans text-[10px] font-bold text-caution bg-[rgba(229,155,44,0.1)] px-1.5 py-0.5 rounded shrink-0">
                 Step 2
               </span>
               <div>
@@ -433,10 +432,10 @@ export function AllocationsClientView({
           Forward 3-Cycle Waterfall &amp; Cutoff Planner
         </div>
         <div className="rounded-lg border border-border-default bg-surface overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="erp-table-scroll">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-border-subtle bg-surface-subtle text-[10px] font-mono text-text-tertiary">
+                <tr className="border-b border-border-subtle bg-surface-subtle text-[10px] font-sans font-medium text-text-tertiary">
                   <th className="text-left py-2.5 px-4">Period</th>
                   <th className="text-right py-2.5 px-4">Income</th>
                   <th className="text-right py-2.5 px-4">Debt Bills</th>
@@ -523,16 +522,6 @@ export function AllocationsClientView({
         </div>
       </section>
 
-      <details className="rounded-lg border border-border-subtle bg-surface overflow-hidden">
-        <summary className="px-5 py-3.5 cursor-pointer flex items-center justify-between text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-subtle/40 transition-colors">
-          <span>Payday Cashflow Timeline ({month}/{year})</span>
-          <span className="font-mono text-[10px] text-text-tertiary">Expand timeline view</span>
-        </summary>
-        <div className="border-t border-border-subtle p-4">
-          <PaydayTimelineSimulator month={month} year={year} />
-        </div>
-      </details>
-
       {/* SECTION 5: Interactive Living & Routine Quota Planner */}
       <section className="rounded-lg border border-border bg-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
@@ -545,7 +534,7 @@ export function AllocationsClientView({
             </p>
           </div>
           {isLocked && (
-            <span className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded bg-surface-subtle border border-border-subtle text-[11px] font-mono text-text-tertiary">
+            <span className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded bg-surface-subtle border border-border-subtle text-[11px] font-sans text-text-tertiary">
               Period Locked (Preview Only)
             </span>
           )}

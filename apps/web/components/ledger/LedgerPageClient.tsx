@@ -14,6 +14,7 @@ import {
 import { usePeriodSlice } from "@/hooks/usePeriodSlice";
 import { LedgerSummaryStrip } from "@/components/ledger/LedgerSummaryStrip";
 import { LedgerClientView } from "@/components/ledger/LedgerClientView";
+import { ReceivablesPanel } from "@/components/ledger/ReceivablesPanel";
 import { PreBoundaryNotice } from "@/components/shell/PreBoundaryNotice";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatHumanStatus } from "@/lib/format-labels";
@@ -38,6 +39,7 @@ export function LedgerPageClient({
   embedded = false,
 }: LedgerPageClientProps) {
   const { locale } = useLanguage();
+  const [ledgerTab, setLedgerTab] = React.useState<"transactions" | "receivables">("transactions");
   const { month, year, data, isPreBoundary } =
     usePeriodSlice<LedgerPeriodData>({
       initialMonth,
@@ -110,19 +112,59 @@ export function LedgerPageClient({
         </div>
       )}
 
-      {/* Category Breakdown Summary */}
-      <LedgerSummaryStrip transactions={transactions} snapshot={snapshot} />
+      {/* Two-Sub-View Switcher: Transactions | Receivables */}
+      <div
+        role="tablist"
+        aria-label="Ledger section"
+        className="inline-flex rounded-md border border-border bg-surface p-0.5 text-xs font-sans"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ledgerTab === "transactions"}
+          onClick={() => setLedgerTab("transactions")}
+          className={`px-3.5 py-1.5 rounded transition-colors cursor-pointer ${
+            ledgerTab === "transactions"
+              ? "bg-surface-active text-text-primary font-medium"
+              : "text-text-secondary hover:text-text-primary"
+          }`}
+        >
+          Transactions
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={ledgerTab === "receivables"}
+          onClick={() => setLedgerTab("receivables")}
+          className={`px-3.5 py-1.5 rounded transition-colors cursor-pointer ${
+            ledgerTab === "receivables"
+              ? "bg-surface-active text-text-primary font-medium"
+              : "text-text-secondary hover:text-text-primary"
+          }`}
+        >
+          Receivables
+        </button>
+      </div>
 
-      {/* Interactive Table View with Filters & Excel Export */}
-      <LedgerClientView
-        transactions={transactions}
-        month={month}
-        year={year}
-        isLocked={isLocked}
-        snapshotStatus={snapshot?.status ?? "DRAFT"}
-        snapshot={snapshot}
-        pacing={pacing}
-      />
+      {ledgerTab === "receivables" ? (
+        <ReceivablesPanel />
+      ) : (
+        <>
+          {/* Category Breakdown Summary */}
+          <LedgerSummaryStrip transactions={transactions} snapshot={snapshot} />
+
+          {/* Interactive Table View with Filters & Excel Export */}
+          <LedgerClientView
+            transactions={transactions}
+            month={month}
+            year={year}
+            isLocked={isLocked}
+            snapshotStatus={snapshot?.status ?? "DRAFT"}
+            snapshot={snapshot}
+            pacing={pacing}
+          />
+        </>
+      )}
     </div>
   );
 }

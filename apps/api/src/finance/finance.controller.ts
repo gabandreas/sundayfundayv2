@@ -26,10 +26,15 @@ import {
 } from './dto/reconcile-balance.dto';
 import { getUserIdOrThrow } from '../auth/auth.utils';
 import { getPayrollPeriodForDate } from '../calculator/pacing';
+import { parseQuickAddLine } from '../calculator/quick-add-parser';
 import {
+  ApplyStatementDiffDto,
   CommitReconcilerDto,
   EvaluateFormulaSuiteDto,
+  ExtractVisualStatementDto,
   ParseReconcilerDto,
+  PaydayPlaybookDto,
+  QuickAddInputDto,
   SimulateCutoffDto,
   SimulateScenarioDto,
   SimulateTimelineDto,
@@ -352,5 +357,36 @@ export class FinanceController {
   async runStressTest(@Body() dto: StressTestScenarioDto, @Req() req?: any) {
     const userId = getUserIdOrThrow(req);
     return this.financeSelectors.runStressTestForUser(dto, userId);
+  }
+
+  @Post('payday-playbook')
+  async buildPaydayPlaybook(@Body() dto: PaydayPlaybookDto, @Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.financeSelectors.buildPaydayPlaybookForUser(dto, userId);
+  }
+
+  @Post('reconciler/extract-visual')
+  async extractVisualStatement(@Body() dto: ExtractVisualStatementDto, @Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.financeSelectors.extractVisualStatementDiff(dto, userId);
+  }
+
+  @Post('reconciler/apply-diff')
+  @UseInterceptors(IdempotencyInterceptor)
+  async applyStatementDiff(@Body() dto: ApplyStatementDiffDto, @Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.financeService.applyStatementDiff(dto, userId);
+  }
+
+  @Post('quick-add/parse')
+  parseQuickAdd(@Body() dto: QuickAddInputDto) {
+    return parseQuickAddLine(dto.input);
+  }
+
+  @Post('quick-add/commit')
+  @UseInterceptors(IdempotencyInterceptor)
+  async commitQuickAdd(@Body() dto: QuickAddInputDto, @Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.financeService.commitQuickAdd(dto, userId);
   }
 }

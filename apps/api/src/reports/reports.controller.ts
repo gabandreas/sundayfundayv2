@@ -99,4 +99,41 @@ export class ReportsController {
     const userId = getUserIdOrThrow(req);
     return this.reportsSelectors.getExecutiveHorizon(month, year, scope, userId);
   }
+
+  @Get('insights-detail')
+  async getInsightsDetail(
+    @Query('month') monthStr?: string,
+    @Query('year') yearStr?: string,
+    @Req() req?: any,
+  ) {
+    const defaultPeriod = getPayrollPeriodForDate();
+    const month = monthStr ? parseInt(monthStr, 10) : defaultPeriod.month;
+    const year = yearStr ? parseInt(yearStr, 10) : defaultPeriod.year;
+    if (
+      Number.isNaN(month) ||
+      Number.isNaN(year) ||
+      month < 1 ||
+      month > 12 ||
+      year < 2000 ||
+      year > 2100
+    ) {
+      throw new BadRequestException('Valid month (1-12) and year are required');
+    }
+    const userId = getUserIdOrThrow(req);
+    return this.reportsSelectors.getInsightsDetail(month, year, userId);
+  }
+
+  @Get('annual-summary')
+  async getAnnualSummary(
+    @Query('year') yearStr?: string,
+    @Req() req?: any,
+  ) {
+    const defaultPeriod = getPayrollPeriodForDate();
+    const year = yearStr ? parseInt(yearStr, 10) : defaultPeriod.year;
+    if (Number.isNaN(year) || year < 2000 || year > 2100) {
+      throw new BadRequestException('Valid year is required');
+    }
+    const userId = getUserIdOrThrow(req);
+    return this.reportsSelectors.getAnnualSummary(year, userId);
+  }
 }

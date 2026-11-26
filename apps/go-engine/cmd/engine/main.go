@@ -85,6 +85,10 @@ func main() {
 		var req timeline.CashRadarRequest
 		mustUnmarshal(raw, &req, cmd)
 		out = timeline.BuildCashRadar(req)
+	case "payday-playbook":
+		var req timeline.PaydayPlaybookRequest
+		mustUnmarshal(raw, &req, cmd)
+		out = timeline.BuildPaydayPlaybook(req)
 	case "wallet-guard":
 		var req timeline.WalletGuardRequest
 		mustUnmarshal(raw, &req, cmd)
@@ -137,6 +141,10 @@ func main() {
 		var req reconciler.ParseRequest
 		mustUnmarshal(raw, &req, cmd)
 		out = reconciler.ParseStatementBatch(req)
+	case "statement-diff":
+		var req reconciler.StatementDiffRequest
+		mustUnmarshal(raw, &req, cmd)
+		out = reconciler.DiffStatementItems(req)
 	case "formula-eval":
 		var req formula.FormulaSuiteRequest
 		mustUnmarshal(raw, &req, cmd)

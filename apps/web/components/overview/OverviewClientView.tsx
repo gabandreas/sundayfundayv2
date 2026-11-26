@@ -248,6 +248,19 @@ export function OverviewClientView({
       {/* Renewal Notice Alert Banner (rendered strictly when action is required) */}
       <SubscriptionKillSwitchBanner initialData={killSwitches} />
 
+      {/* Subtle Shortcut to Post-Payday Payment Strategy */}
+      <div className="rounded-lg border border-border-subtle bg-surface/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+        <span className="text-text-secondary">
+          Plan upcoming paycheck allocation before paying bills so daily operational cash stays protected.
+        </span>
+        <Link
+          href={`/payroll?sub=closing&month=${month}&year=${year}`}
+          className="font-medium text-accent hover:underline shrink-0"
+        >
+          Post-Payday Payment Strategy -&gt;
+        </Link>
+      </div>
+
       {/* Conditional Active Trip / Event Budget Strip */}
       {activeTripEvents.length > 0 && (
         <div className="rounded-lg border border-border bg-surface px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -267,7 +280,7 @@ export function OverviewClientView({
           </div>
           <Link
             href={`/allocations?sub=events&month=${month}&year=${year}`}
-            className="text-xs font-mono text-accent hover:underline"
+            className="text-xs font-sans font-medium text-accent hover:underline"
           >
             Open Event Planner -&gt;
           </Link>

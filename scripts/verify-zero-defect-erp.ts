@@ -88,10 +88,10 @@ async function main() {
 
     // Upcoming period (22 Nov 2026): 12/2026 (27 Nov – 27 Dec 2026, PRE_PAYDAY Day 0, starts in 5 days) with Natal THR H-7 Dec 18 & Nov 25 Benefit EWA (-Rp 360.500)
     assert.equal(Math.round(dec26?.finalTotalIncome ?? -1), 9376925, '12/2026 finalTotalIncome (Bank Salary 5,543,500 + Natal THR 3,833,425) must be 9,376,925');
-    assert.equal(Math.round(dec26?.totalDeductions ?? -1), 4767021, '12/2026 Total Debt (incl. Permata CC statement Rp 704,196 + Nov 26 SPinjam 200k full payoff Rp 226,719 + Friend Rp 100k) must be 4,767,021');
+    assert.equal(Math.round(dec26?.totalDeductions ?? -1), 5017021, '12/2026 Total Debt (incl. Permata CC statement Rp 704,196 + Nov 26 SPinjam 200k full payoff Rp 226,719 + Friend Rp 100k + shifted Hoodie P1 Refund Rp 250k) must be 5,017,021');
     assert.equal(Math.round(dec26?.actualDailyOperational ?? -1), 1500000, '12/2026 actualDailyOperational must be 1,500,000');
     assert.equal(Math.round(dec26?.actualSavings ?? -1), 1000000, '12/2026 P1 must be 1,000,000 funded with Natal THR');
-    assert.equal(Math.round(dec26?.selfReward ?? -1), 1809904, '12/2026 P2 must be 1,809,904');
+    assert.equal(Math.round(dec26?.selfReward ?? -1), 1559904, '12/2026 P2 must be 1,559,904');
     assert.equal(Math.round(dec26?.deficitUncovered ?? -1), 0, '12/2026 deficitUncovered must be 0 with Natal THR');
 
     const decPacing = await financeSelectors.getPacing(
@@ -107,9 +107,9 @@ async function main() {
     assert.equal(Math.round(decPacing.totalOperationalBudget), 1500000, '12/2026 pacing totalOperationalBudget must be 1,500,000');
 
     assert.equal(Math.round(jan27?.finalTotalIncome ?? -1), 5941000, '01/2027 Total Income (THR moved to 12/2026) must be 5,941,000');
-    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 3169115, '01/2027 Total Debt (with Permata SimplePay Rp 16,712) must be 3,169,115');
+    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 2919115, '01/2027 Total Debt (with Permata SimplePay Rp 16,712) must be 2,919,115');
     assert.equal(Math.round(jan27?.dailyOperational ?? -1), 1500000, '01/2027 dailyOperational must be 1,500,000');
-    assert.equal(Math.round(jan27?.actualSavings ?? -1), 736885, '01/2027 P1 must be 736,885');
+    assert.equal(Math.round(jan27?.actualSavings ?? -1), 986885, '01/2027 P1 must be 986,885');
     assert.equal(Math.round(jan27?.selfReward ?? -1), 0, '01/2027 P2 must be 0');
 
     assert.equal(Math.round(feb27?.totalDeductions ?? -1), 1965159, '02/2027 Total Debt must be 1,965,159');
@@ -284,13 +284,13 @@ async function main() {
     assert.equal(creditDec.isSafeCeilingExceeded, false, '12/2026 isSafeCeilingExceeded must be false with Natal THR & CC #31 deleted');
     assert.equal(
       creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling,
-      6580236,
-      `12/2026 Safe Ceiling must be Rp 6,580,236, got ${creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling}`,
+      6330236,
+      `12/2026 Safe Ceiling must be Rp 6,330,236, got ${creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling}`,
     );
     assert.equal(creditDec.maturityMonth, 12, '12/2026 credit usage card must map directly to 12/2026 maturity');
     assert.equal(creditDec.maturityYear, 2026, '12/2026 credit usage maturity year must be 2026');
     console.log(
-      `  PASS: 12/2026 Safe Ceiling = Rp 6,580,236, isSafeCeilingExceeded = ${creditDec.isSafeCeilingExceeded}, Maturity = 12/2026.`,
+      `  PASS: 12/2026 Safe Ceiling = Rp 6,330,236, isSafeCeilingExceeded = ${creditDec.isSafeCeilingExceeded}, Maturity = 12/2026.`,
     );
 
     // 6. Verify Debt Optimizer excludes P1_VAULT_REFUND & matches exact SPinjam unlocks
@@ -393,15 +393,15 @@ async function main() {
       (matrix.personalDebtRow.cells['2026-12']?.items ?? []).some((i: any) =>
         /hoodie|p1 vault/i.test(i.title || ''),
       ),
-      false,
-      'Hoodie P1 must NOT appear in 12/2026 personalDebtRow',
+      true,
+      'Hoodie P1 must appear in 12/2026 personalDebtRow (shifted earlier)',
     );
     assert.equal(
       (matrix.personalDebtRow.cells['2027-1']?.items ?? []).some((i: any) =>
         /hoodie|p1 vault/i.test(i.title || ''),
       ),
-      true,
-      'Hoodie P1 must appear in 01/2027 personalDebtRow',
+      false,
+      'Hoodie P1 must NOT appear in 01/2027 personalDebtRow after shift to 12/2026',
     );
     const mar27ActiveContracts = matrix.contractRows.filter(
       (c: any) => (c.totalTenor ?? 1) > 1 && (c.cells?.['2027-3']?.amount ?? 0) > 0,
@@ -430,7 +430,7 @@ async function main() {
     assert.equal(
       intelDec.networth.currentCycleDebtRp,
       4767021,
-      `12/2026 currentCycleDebtRp must be 4,767,021, got ${intelDec.networth.currentCycleDebtRp}`,
+      `12/2026 external currentCycleDebtRp must be 4,767,021 (excluding internal Hoodie P1 refund), got ${intelDec.networth.currentCycleDebtRp}`,
     );
     const p1AccountsTotal = (intelNov.effectiveAssetAccounts ?? [])
       .filter((a: any) => a.accountType === 'SAVINGS_VAULT')
@@ -440,7 +440,7 @@ async function main() {
       `User #1 11/2026 P1 vault (${p1AccountsTotal}) must exclude pre-epoch phantom backfill`,
     );
     console.log(
-      `  PASS: Zero Hoodie P1 leak, 03/2027 contracts = ${mar27ActiveContracts.length} (CC only), 11/2026 currentCycleDebtRp = Rp 4,522,976, 12/2026 currentCycleDebtRp = Rp 4,767,021, P1 vault = Rp ${p1AccountsTotal}.`,
+      `  PASS: Zero Hoodie P1 leak, 03/2027 contracts = ${mar27ActiveContracts.length} (CC only), 11/2026 currentCycleDebtRp = Rp 4,522,976, 12/2026 external currentCycleDebtRp = Rp 4,767,021, P1 vault = Rp ${p1AccountsTotal}.`,
     );
 
     // 11. Verify Two-Stage 02/2027 Payday Date (Jan 27, 2027) & Non-Double-Counted Dec 2026 Natal THR Timeline

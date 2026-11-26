@@ -39,6 +39,7 @@ import { useToast } from "@/context/ToastContext";
 import { formatRupiah } from "@/lib/utils";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { PreBoundaryNotice } from "@/components/shell/PreBoundaryNotice";
+import { PostPaydayPlaybookPanel } from "@/components/payday/PostPaydayPlaybookPanel";
 
 export interface PaydayWizardData {
   snapshot: MonthlySnapshot | null;
@@ -332,6 +333,8 @@ export function PaydayWizardClient({
           }
         />
       )}
+
+      <PostPaydayPlaybookPanel month={month} year={year} />
 
       {statusMessage && (
         <div

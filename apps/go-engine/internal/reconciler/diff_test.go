@@ -1,0 +1,42 @@
+package reconciler
+
+import "testing"
+
+func TestDiffStatementItemsDetectsExactMatchesDiffsMissingAndDuplicates(t *testing.T) {
+	res := DiffStatementItems(StatementDiffRequest{
+		StatementLines: []StatementExtractedLine{
+			{DateIso: "2026-10-25", Label: "Nike Dunk SE IB6399001", AmountRp: 122104, ChargeType: "INSTALLMENT", CurrentSlice: 3, TotalTenor: 12, Category: "Shopping"},
+			{DateIso: "2026-10-25", Label: "SP PERMATAME 03/06", AmountRp: 16712, ChargeType: "INSTALLMENT", CurrentSlice: 3, TotalTenor: 6, Category: "Subscription"},
+			{DateIso: "2026-11-12", Label: "Google One 01M", AmountRp: 34410, ChargeType: "FULL", Category: "Subscription"},
+			{DateIso: "2026-11-24", Label: "BIAYA E-BILLING", AmountRp: 5000, ChargeType: "FULL", Category: "Bank Fee"},
+		},
+		ExistingItems: []ErpExistingBillItem{
+			{Id: 4, Label: "Nike Dunk SE IB6399001", AmountRp: 122104, ChargeType: "INSTALLMENT", IsActive: true},
+			{Id: 16, Label: "SP PERMATAME 03/06", AmountRp: 18712, ChargeType: "INSTALLMENT", IsActive: true},
+			{Id: 30, Label: "Google One 01M", AmountRp: 29000, ChargeType: "FULL", IsActive: true},
+			{Id: 29, Label: "Duplicate Promo Charge", AmountRp: 85470, ChargeType: "RECURRING", IsActive: true},
+		},
+	})
+
+	if res.StatementTotalRp != 178226 {
+		t.Fatalf("expected StatementTotalRp 178226, got %d", res.StatementTotalRp)
+	}
+	if res.ErpCurrentTotalRp != 255286 {
+		t.Fatalf("expected ErpCurrentTotalRp 255286, got %d", res.ErpCurrentTotalRp)
+	}
+	if res.MatchedCount != 1 {
+		t.Fatalf("expected MatchedCount 1, got %d", res.MatchedCount)
+	}
+	if res.DiffCount != 2 {
+		t.Fatalf("expected DiffCount 2, got %d", res.DiffCount)
+	}
+	if res.MissingCount != 1 {
+		t.Fatalf("expected MissingCount 1, got %d", res.MissingCount)
+	}
+	if res.DuplicateCount != 1 {
+		t.Fatalf("expected DuplicateCount 1, got %d", res.DuplicateCount)
+	}
+	if res.PostApplyTotalRp != res.StatementTotalRp {
+		t.Fatalf("expected PostApplyTotalRp (%d) == StatementTotalRp (%d)", res.PostApplyTotalRp, res.StatementTotalRp)
+	}
+}

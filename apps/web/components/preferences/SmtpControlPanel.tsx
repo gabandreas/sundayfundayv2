@@ -9,12 +9,14 @@ import {
   fetchEmailStatus,
   previewEmailTemplate,
   sendCutoffDigestEmail,
+  sendDueReminders,
   sendLedgerBackupEmail,
   sendMonthlyStatementEmail,
   sendTestEmailDispatch,
   updateKillSwitchNotificationConfig,
   verifySmtpConnection,
 } from "@/lib/api";
+import { usePerspective } from "@/context/PerspectiveContext";
 import { useAuth } from "@/context/AuthContext";
 import { usePeriod } from "@/context/PeriodContext";
 import { useToast } from "@/context/ToastContext";
@@ -55,6 +57,7 @@ export function SmtpControlPanel({
   activeYear,
 }: SmtpControlPanelProps) {
   const { user, openProfileModal } = useAuth();
+  const { studioConfig, updateStudioConfig } = usePerspective();
   const { month: periodMonth, year: periodYear } = usePeriod();
   const targetMonth = periodMonth || activeMonth;
   const targetYear = periodYear || activeYear;
@@ -684,6 +687,48 @@ export function SmtpControlPanel({
             <Send className="w-3.5 h-3.5 text-accent" />
             {busyAction === "test" ? "Dispatching..." : "Send Test Email"}
           </button>
+
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={async () => {
+              const res = await sendDueReminders({
+                month: targetMonth,
+                year: targetYear,
+                locale: previewLocale,
+                dryRun: true,
+              });
+              toast({
+                title: "Due-Date Reminders",
+                description: res.success
+                  ? `${res.upcomingCount ?? 0} upcoming unpaid items (Rp ${(res.totalUpcomingRp ?? 0).toLocaleString("en-US")}).`
+                  : res.error || "Unable to preview reminders.",
+                variant: res.success ? "success" : "error",
+              });
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-surface-subtle hover:bg-surface-elevated text-text-primary border border-border transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            <Mail className="w-3.5 h-3.5 text-accent" />
+            <span>Send Reminder Preview</span>
+          </button>
+
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border-subtle text-xs font-sans text-text-secondary cursor-pointer">
+            <input
+              type="checkbox"
+              checked={studioConfig?.dueReminderConfig?.enabled ?? true}
+              onChange={(e) =>
+                updateStudioConfig({
+                  dueReminderConfig: {
+                    enabled: e.target.checked,
+                    daysBeforeList: studioConfig?.dueReminderConfig?.daysBeforeList ?? [3, 1],
+                    includeCashSufficiencyCheck:
+                      studioConfig?.dueReminderConfig?.includeCashSufficiencyCheck ?? true,
+                  },
+                })
+              }
+            />
+            <span>Due-Date Reminders (H-3 / H-1)</span>
+          </label>
 
           <button
             type="button"

@@ -426,4 +426,37 @@ describe('EmailService (Trilingual Templates, Dry-Run Fallback, 4-Sheet Workbook
       '[Action Required] Subscription Cancellation Notice: Gemini AI Pro (Deadline 2027-01-27)',
     );
   });
+
+  it('builds H-3 / H-1 due-date reminder digests with cash sufficiency check (TDD)', async () => {
+    mockGetLiabilityMatrix.mockResolvedValueOnce({
+      lineItemsPerMonth: {
+        '2026-11': [
+          {
+            id: 501,
+            title: 'SPinjam Installment (1/3)',
+            category: 'PERSONAL_DEBT',
+            monthlyAmount: 335_578,
+            dueDay: 8,
+            dueDateIso: '2026-12-08',
+            isSettled: false,
+          },
+        ],
+      },
+      creditCardRow: { cells: { '2026-11': { amount: 704_196 } } },
+      payLaterRow: { cells: { '2026-11': { amount: 0 } } },
+    });
+
+    const reminder = await (service as any).sendDueReminders({
+      userId: 1,
+      month: 11,
+      year: 2026,
+      locale: 'ID',
+      dryRun: true,
+      leadDays: 30,
+    });
+
+    expect(reminder.status).toBe('DRY_RUN_PREVIEW');
+    expect(reminder.upcomingCount).toBeGreaterThanOrEqual(1);
+    expect(reminder.htmlPreview).toContain('SPinjam');
+  });
 });

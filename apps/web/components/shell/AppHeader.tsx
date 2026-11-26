@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { Menu, Plus } from "lucide-react";
 import { MonthYearSwitcher } from "./MonthYearSwitcher";
 import { GlobalSearchModal } from "./GlobalSearchModal";
 import { AccountHeaderBadge } from "./AccountHeaderBadge";
@@ -35,7 +35,9 @@ const ROUTE_TITLE_KEYS: Record<string, { titleKey: TranslationKey; catKey: Trans
 
 export function AppHeader({ onToggleMobileDrawer }: { onToggleMobileDrawer?: () => void }) {
   const pathname = usePathname();
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
+  const quickEntryLabel =
+    locale === "id" ? "Catat" : locale === "zh" ? "记账" : "Quick Entry";
 
   const keys = ROUTE_TITLE_KEYS[pathname];
   const category = keys ? t(keys.catKey) : t("cat.view");
@@ -78,8 +80,18 @@ export function AppHeader({ onToggleMobileDrawer }: { onToggleMobileDrawer?: () 
         <GlobalSearchModal />
       </div>
 
-      {/* Right Zone: Period Switcher · Compact Locale Popover · Monogram Account Menu */}
+      {/* Right Zone: Quick-Add · Period Switcher · Compact Locale Popover · Monogram Account Menu */}
       <div className="flex items-center gap-2 justify-end min-w-0 shrink-0">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("erp:quick-add-open"))}
+          className="hidden sm:inline-flex items-center gap-1 px-2.5 h-8 rounded-md border border-border bg-surface text-xs font-sans font-medium text-text-primary hover:bg-surface-hover transition-colors cursor-pointer shrink-0"
+          title="Quick Entry (Ctrl+Shift+Space)"
+        >
+          <Plus className="w-3.5 h-3.5 text-accent" />
+          <span className="hidden xl:inline">{quickEntryLabel}</span>
+        </button>
+
         <Suspense
           fallback={
             <div className="h-8 w-28 sm:w-36 rounded-md bg-surface animate-pulse" />

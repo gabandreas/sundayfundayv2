@@ -6,6 +6,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { usePeriod } from "@/context/PeriodContext";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { BulkStatementReconcilerPanel } from "@/components/finance/ModuleGoPanels";
+import { VisualStatementReconcilerPanel } from "@/components/import/VisualStatementReconcilerPanel";
 import { useToast } from "@/context/ToastContext";
 
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
@@ -216,6 +217,15 @@ export function StatementImportClient({ embedded = false }: { embedded?: boolean
           {uploadNote}
         </div>
       )}
+
+      <VisualStatementReconcilerPanel
+        month={month}
+        year={year}
+        onApplied={() => {
+          window.dispatchEvent(new Event("erp:data-mutated"));
+          refreshPeriod();
+        }}
+      />
 
       <BulkStatementReconcilerPanel
         externalText={presetState.text}

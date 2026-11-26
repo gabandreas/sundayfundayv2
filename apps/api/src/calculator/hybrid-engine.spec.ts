@@ -3,10 +3,12 @@ import { resolveStudioConfig } from '../config/studio.defaults';
 import { optimizeTripBudgetTs } from './erp-engines';
 import {
   buildExecutiveHorizonTs,
+  buildPaydayPlaybookTs,
   computeLifeEnergyTs,
   computeLosslessSlices,
   computeNetWorthTs,
   computePaycycleHorizonTs,
+  diffStatementItemsTs,
   evaluateAnomaliesTs,
   evaluateConfiguredWaterfallTs,
   evaluateEnvelopesTs,
@@ -748,5 +750,78 @@ describe('Hybrid Engine (Go <-> TypeScript Parity & Financial Precision)', () =>
     expect(tbSrc).toBe('GO_BINARY');
     expect(tbGo.availableHeadroomRp).toBe(141367);
     expect(tbGo).toEqual(optimizeTripBudgetTs(tbReq));
+
+    // 10. payday-playbook parity across MULTI_WAVE, TIGHT_DEFICIT, HEALTHY_SURPLUS
+    for (const pbReq of [
+      {
+        month: 12,
+        year: 2026,
+        cycleDays: 31,
+        wave1DateIso: '2026-11-27',
+        wave1InflowRp: 5543500,
+        wave2DateIso: '2026-12-18',
+        wave2InflowRp: 3833425,
+        routineBillsTotalRp: 300000,
+        plannedDailyLivingRp: 1500000,
+        minimumSurvivalDailyRp: 35000,
+        coreSavingsTargetRp: 1000000,
+        spaylaterEarlyPayAmountRp: 1200000,
+        bills: [
+          { id: 733, title: 'Pinjaman Teman', category: 'PERSONAL_DEBT', dueDay: 1, dueDateIso: '2026-12-01', amountRp: 100000, isSettled: false },
+          { id: 901, title: 'Permata CC', category: 'CREDIT_CARD', dueDay: 11, dueDateIso: '2026-12-11', amountRp: 704196, isSettled: false },
+          { id: 8, title: 'SPayLater', category: 'PAYLATER', dueDay: 25, dueDateIso: '2026-12-25', amountRp: 3066136, isSettled: false },
+        ],
+      },
+      {
+        month: 11,
+        year: 2026,
+        cycleDays: 30,
+        wave1DateIso: '2026-10-28',
+        wave1InflowRp: 5891000,
+        routineBillsTotalRp: 400000,
+        plannedDailyLivingRp: 1720316,
+        minimumSurvivalDailyRp: 35000,
+        coreSavingsTargetRp: 1000000,
+        bills: [
+          { id: 10, title: 'Permata CC', category: 'CREDIT_CARD', dueDay: 11, dueDateIso: '2026-11-11', amountRp: 1060900, isSettled: false },
+          { id: 12, title: 'SPayLater', category: 'PAYLATER', dueDay: 25, dueDateIso: '2026-11-25', amountRp: 3264116, isSettled: false },
+        ],
+      },
+      {
+        month: 3,
+        year: 2027,
+        cycleDays: 31,
+        wave1DateIso: '2027-02-26',
+        wave1InflowRp: 5891000,
+        routineBillsTotalRp: 300000,
+        plannedDailyLivingRp: 1500000,
+        minimumSurvivalDailyRp: 35000,
+        coreSavingsTargetRp: 1000000,
+        bills: [
+          { id: 20, title: 'Permata CC', category: 'CREDIT_CARD', dueDay: 11, dueDateIso: '2027-03-11', amountRp: 626256, isSettled: false },
+        ],
+      },
+    ]) {
+      const { engineSource: pbSrc, ...pbGo } = await bridge.buildPaydayPlaybook(pbReq);
+      expect(pbSrc).toBe('GO_BINARY');
+      expect(pbGo).toEqual(buildPaydayPlaybookTs(pbReq));
+    }
+
+    // 11. statement-diff parity (Matched, Amount Diff, Missing, Duplicate)
+    const sdReq = {
+      statementLines: [
+        { dateIso: '2026-10-25', label: 'Nike Dunk SE IB6399001', amountRp: 122104, chargeType: 'INSTALLMENT', currentSlice: 3, totalTenor: 12, category: 'Shopping' },
+        { dateIso: '2026-11-12', label: 'Google One 01M', amountRp: 34410, chargeType: 'FULL', category: 'Subscription' },
+        { dateIso: '2026-11-24', label: 'BIAYA E-BILLING', amountRp: 5000, chargeType: 'FULL', category: 'Bank Fee' },
+      ],
+      existingItems: [
+        { id: 4, label: 'Nike Dunk SE IB6399001', amountRp: 122104, chargeType: 'INSTALLMENT', isActive: true },
+        { id: 30, label: 'Google One 01M', amountRp: 29000, chargeType: 'FULL', isActive: true },
+        { id: 29, label: 'Duplicate Promo Charge', amountRp: 85470, chargeType: 'RECURRING', isActive: true },
+      ],
+    };
+    const { engineSource: sdSrc, ...sdGo } = await bridge.diffStatementItems(sdReq);
+    expect(sdSrc).toBe('GO_BINARY');
+    expect(sdGo).toEqual(diffStatementItemsTs(sdReq));
   });
 });

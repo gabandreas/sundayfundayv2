@@ -823,7 +823,8 @@ export function CashRadarCalendarClient({
           {isLoading ? (
             <div className="p-8 text-center text-xs text-text-secondary font-sans">{t.loading}</div>
           ) : (
-            <>
+            <div className="erp-table-scroll">
+              <div className="min-w-[680px]">
               <div className="grid grid-cols-7 border-b border-border bg-surface-subtle/50">
                 {t.weekdays.map((wd) => (
                   <div
@@ -901,7 +902,7 @@ export function CashRadarCalendarClient({
                               return (
                                 <div
                                   key={ev.id}
-                                  className={`px-1.5 py-0.5 rounded-sm text-[9px] font-mono truncate flex items-center justify-between gap-1 ${tone.pill}`}
+                                  className={`px-1.5 py-0.5 rounded-sm text-[9px] font-sans truncate flex items-center justify-between gap-1 ${tone.pill}`}
                                   title={ev.label}
                                 >
                                   <span className="truncate">
@@ -916,7 +917,7 @@ export function CashRadarCalendarClient({
                                             : ev.label.split("—")[0].trim()}
                                   </span>
                                   {ev.signedAmountRp !== 0 && (
-                                    <span className="shrink-0">
+                                    <span className="shrink-0 font-mono tabular-nums">
                                       {isAmountsMasked ? "•••••" : formatCompactRp(ev.signedAmountRp)}
                                     </span>
                                   )}
@@ -953,7 +954,8 @@ export function CashRadarCalendarClient({
                   </div>
                 ))}
               </div>
-            </>
+              </div>
+            </div>
           )}
         </div>
 
@@ -1032,7 +1034,7 @@ export function CashRadarCalendarClient({
                       <span className="text-xs font-medium text-text-primary leading-snug">
                         {ev.label}
                       </span>
-                      <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-mono shrink-0 ${tone.pill}`}>
+                      <span className={`px-1.5 py-0.5 rounded-sm text-[9px] font-sans font-medium shrink-0 ${tone.pill}`}>
                         {tone.badgeText}
                       </span>
                     </div>
@@ -1051,17 +1053,17 @@ export function CashRadarCalendarClient({
                     {(ev.sliceLabel || ev.isFinalSlice || ev.isBusinessDayShifted) && (
                       <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {ev.sliceLabel && (
-                          <span className="px-1.5 py-0.5 rounded-sm bg-surface text-[10px] font-mono text-text-secondary border border-border-subtle">
-                            Slice {ev.sliceLabel}
+                          <span className="px-1.5 py-0.5 rounded-sm bg-surface text-[10px] font-sans text-text-secondary border border-border-subtle">
+                            Slice <span className="font-mono tabular-nums">{ev.sliceLabel}</span>
                           </span>
                         )}
                         {ev.isFinalSlice && (
-                          <span className="px-1.5 py-0.5 rounded-sm bg-positive/10 text-[10px] font-mono text-positive">
+                          <span className="px-1.5 py-0.5 rounded-sm bg-positive/10 text-[10px] font-sans font-medium text-positive">
                             {t.finalSlice}
                           </span>
                         )}
                         {ev.isBusinessDayShifted && (
-                          <span className="px-1.5 py-0.5 rounded-sm bg-caution/10 text-[10px] font-mono text-caution inline-flex items-center gap-1">
+                          <span className="px-1.5 py-0.5 rounded-sm bg-caution/10 text-[10px] font-sans font-medium text-caution inline-flex items-center gap-1">
                             <ShieldAlert className="w-3 h-3" />
                             <span>{t.shiftedH1}</span>
                           </span>

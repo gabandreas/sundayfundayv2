@@ -1339,4 +1339,35 @@ describe('System-Wide Anti-AI-Slop Visual Design, Temporal Chart Axis & Human Co
     expect(wishlistPageSrc).toContain('/allocations');
     expect(wishlistPageSrc).toContain('wishlist');
   });
+
+  it('enforces Phase 5 modular components Privacy Mask, zero tech-jargon, and responsive shell guardrails', () => {
+    const phase5MaskComponents = [
+      'components/payday/PostPaydayPlaybookPanel.tsx',
+      'components/import/VisualStatementReconcilerPanel.tsx',
+      'components/ledger/ReceivablesPanel.tsx',
+      'components/reports/ReportsInsightsPhase5Panel.tsx',
+      'components/reports/AnnualSptSummaryCard.tsx',
+      'components/savings/PortfolioHoldingsCard.tsx',
+      'components/savings/MultiWalletMirrorCard.tsx',
+      'components/shell/QuickAddExpenseModal.tsx',
+    ];
+    for (const relPath of phase5MaskComponents) {
+      const content = fs.readFileSync(path.join(WEB_DIR, relPath), 'utf8');
+      expect({ relPath, hasMask: content.includes('usePrivacyMask') }).toEqual({
+        relPath,
+        hasMask: true,
+      });
+      expect({
+        relPath,
+        hit: content.match(/\b(Go Engine|GO_BINARY|TS_MIRROR|Monte Carlo|Pareto|NestJS|PostgreSQL|Sparkles|Wand2|Bot)\b/i)?.[0] ?? null,
+      }).toEqual({ relPath, hit: null });
+    }
+
+    const mobileNavSrc = fs.readFileSync(
+      path.join(WEB_DIR, 'components', 'shell', 'MobileBottomNav.tsx'),
+      'utf8',
+    );
+    expect(mobileNavSrc).toContain('erp:quick-add-open');
+    expect(mobileNavSrc).not.toContain('backdrop-blur');
+  });
 });
