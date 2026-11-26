@@ -55,8 +55,9 @@ export class RecordReceivablePaymentDto {
   @Min(100)
   amountRp!: number;
 
+  @IsOptional()
   @IsDateString()
-  paidDate!: string;
+  paidDate?: string;
 
   @IsOptional()
   @IsString()

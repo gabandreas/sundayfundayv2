@@ -8728,13 +8728,16 @@ export async function createReceivable(payload: {
 
 export async function recordReceivablePayment(
   id: number,
-  payload: { amountRp: number; paidAt?: string; note?: string }
+  payload: { amountRp: number; paidDate?: string; note?: string }
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const res = await fetch(`${API_URL}/api/receivables/${id}/payments`, {
       method: "POST",
       headers: await getAuthHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        paidDate: payload.paidDate || new Date().toISOString().slice(0, 10),
+      }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return { success: false, error: body?.message || "Failed to record payment" };

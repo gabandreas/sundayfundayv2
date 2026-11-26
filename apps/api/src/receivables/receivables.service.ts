@@ -75,7 +75,7 @@ export class ReceivablesService {
       );
     }
 
-    const paidDate = new Date(dto.paidDate);
+    const paidDate = dto.paidDate ? new Date(dto.paidDate) : new Date();
     if (Number.isNaN(paidDate.getTime())) {
       throw new BadRequestException('Invalid paidDate');
     }
