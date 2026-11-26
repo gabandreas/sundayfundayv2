@@ -45,9 +45,9 @@ export function AppHeader({ onToggleMobileDrawer }: { onToggleMobileDrawer?: () 
   const showParentBreadcrumb = pathname !== "/";
 
   return (
-    <header className="print-hidden relative z-30 h-12 border-b border-border-subtle bg-canvas px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0 select-none">
+    <header className="print-hidden relative z-30 h-12 border-b border-border-subtle bg-canvas px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 lg:gap-4 shrink-0 select-none">
       {/* Left Zone: Clean Route Context */}
-      <div className="flex items-center gap-2 text-xs font-sans min-w-0 shrink pr-2">
+      <div className="flex items-center gap-1.5 sm:gap-2 text-xs font-sans min-w-0 flex-1 md:flex-none pr-1">
         {onToggleMobileDrawer && (
           <button
             type="button"
@@ -59,7 +59,7 @@ export function AppHeader({ onToggleMobileDrawer }: { onToggleMobileDrawer?: () 
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <span className="lg:hidden shrink-0 inline-flex items-center">
+        <span className="hidden sm:inline-flex lg:hidden shrink-0 items-center">
           <BrandMark size={20} />
         </span>
         {showParentBreadcrumb && (
@@ -81,7 +81,7 @@ export function AppHeader({ onToggleMobileDrawer }: { onToggleMobileDrawer?: () 
       </div>
 
       {/* Right Zone: Quick-Add · Period Switcher · Compact Locale Popover · Monogram Account Menu */}
-      <div className="flex items-center gap-2 justify-end min-w-0 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 justify-end min-w-0 shrink-0">
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event("erp:quick-add-open"))}

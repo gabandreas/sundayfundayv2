@@ -27,7 +27,13 @@ export function ReportsInsightsPhase5Panel({ month, year }: ReportsInsightsPhase
     };
   }, [month, year]);
 
-  if (!detail) return null;
+  if (!detail) {
+    return (
+      <div className="rounded-lg border border-border bg-surface p-4 text-xs font-sans text-text-tertiary">
+        Analyzing cycle spending breakdown and cost of debt...
+      </div>
+    );
+  }
 
   const maxLeakRp = Math.max(1, ...(detail.spendingLeaks.map((s) => s.amountRp) || [1]));
   const maxDayRp = Math.max(1, ...(detail.weekdayBurn.map((w) => w.totalRp) || [1]));
