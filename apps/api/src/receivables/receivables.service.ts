@@ -58,21 +58,9 @@ export class ReceivablesService {
   }
 
   async recordPayment(id: number, dto: RecordReceivablePaymentDto, userId: number) {
-    const existing = await this.prisma.receivable.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException(`Receivable #${id} not found`);
-    if (existing.userId !== userId) {
-      throw new ForbiddenException('Cannot record payment on another workspace receivable');
-    }
-    if (existing.status === 'WRITTEN_OFF' || existing.status === 'SETTLED') {
-      throw new BadRequestException(`Receivable #${id} is already ${existing.status}`);
-    }
-
     const payAmount = Math.round(dto.amountRp);
-    const remaining = Math.round(existing.principalRp) - Math.round(existing.paidAmountRp);
-    if (payAmount <= 0 || payAmount > remaining) {
-      throw new BadRequestException(
-        `Repayment Rp ${payAmount.toLocaleString('en-US')} exceeds remaining receivable Rp ${remaining.toLocaleString('en-US')}`,
-      );
+    if (!Number.isFinite(payAmount) || payAmount <= 0) {
+      throw new BadRequestException('Repayment amount must be a positive number');
     }
 
     const paidDate = dto.paidDate ? new Date(dto.paidDate) : new Date();
@@ -80,32 +68,60 @@ export class ReceivablesService {
       throw new BadRequestException('Invalid paidDate');
     }
 
-    await this.prisma.receivablePayment.create({
-      data: {
-        userId,
-        receivableId: id,
-        amountRp: payAmount,
-        paidDate,
-        note: dto.note?.trim() || null,
-      },
-    });
+    const executeRecord = async (db: any) => {
+      if (typeof db?.$executeRaw === 'function') {
+        await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`receivable:${id}`}))`;
+      }
+      const existing = await db.receivable.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException(`Receivable #${id} not found`);
+      if (existing.userId !== userId) {
+        throw new ForbiddenException('Cannot record payment on another workspace receivable');
+      }
+      if (existing.status === 'WRITTEN_OFF' || existing.status === 'SETTLED') {
+        throw new BadRequestException(`Receivable #${id} is already ${existing.status}`);
+      }
 
-    const nextPaid = Math.round(existing.paidAmountRp) + payAmount;
-    const nextStatus = nextPaid >= Math.round(existing.principalRp) ? 'SETTLED' : 'PARTIAL';
+      const remaining = Math.round(existing.principalRp) - Math.round(existing.paidAmountRp);
+      if (payAmount > remaining) {
+        throw new BadRequestException(
+          `Repayment Rp ${payAmount.toLocaleString('en-US')} exceeds remaining receivable Rp ${remaining.toLocaleString('en-US')}`,
+        );
+      }
 
-    const updated = await this.prisma.receivable.update({
-      where: { id },
-      data: {
-        paidAmountRp: nextPaid,
-        status: nextStatus,
-      },
-    });
+      await db.receivablePayment.create({
+        data: {
+          userId,
+          receivableId: id,
+          amountRp: payAmount,
+          paidDate,
+          note: dto.note?.trim() || null,
+        },
+      });
+
+      const nextPaid = Math.round(existing.paidAmountRp) + payAmount;
+      const nextStatus = nextPaid >= Math.round(existing.principalRp) ? 'SETTLED' : 'PARTIAL';
+
+      const updated = await db.receivable.update({
+        where: { id },
+        data: {
+          paidAmountRp: nextPaid,
+          status: nextStatus,
+        },
+      });
+
+      return { updated, counterparty: existing.counterparty, nextStatus };
+    };
+
+    const { updated, counterparty, nextStatus } =
+      typeof (this.prisma as any).$transaction === 'function'
+        ? await (this.prisma as any).$transaction((tx: any) => executeRecord(tx))
+        : await executeRecord(this.prisma);
 
     await this.auditLogService.record({
       category: AuditCategory.TRANSACTIONS,
       action: 'RECORD_RECEIVABLE_PAYMENT',
       severity: AuditSeverity.INFO,
-      summary: `Received Rp ${payAmount.toLocaleString('en-US')} from ${existing.counterparty} (${nextStatus})`,
+      summary: `Received Rp ${payAmount.toLocaleString('en-US')} from ${counterparty} (${nextStatus})`,
     });
 
     return updated;

@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -29,6 +30,7 @@ export class CreateReceivableDto {
   @Type(() => Number)
   @IsNumber()
   @Min(100)
+  @Max(10_000_000_000)
   principalRp!: number;
 
   @IsOptional()
@@ -53,6 +55,7 @@ export class RecordReceivablePaymentDto {
   @Type(() => Number)
   @IsNumber()
   @Min(100)
+  @Max(10_000_000_000)
   amountRp!: number;
 
   @IsOptional()

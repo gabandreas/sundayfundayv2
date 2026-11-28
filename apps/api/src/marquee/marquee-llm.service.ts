@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MarqueeParsedIntent, MarqueeToolName } from './marquee-nlu';
+import { assertSafeExternalUrlWithDns } from '../common/ssrf-guard.util';
 
 export type MarqueeAiProvider =
   | 'TIER1_ONLY'
@@ -707,13 +708,16 @@ export class MarqueeLlmService {
       { role: 'user', content: message },
     ];
 
-    const sendChat = async (url: string, targetModel: string, includeTools: boolean) =>
-      fetch(url, {
+    const sendChat = async (url: string, targetModel: string, includeTools: boolean) => {
+      const safeUrl = await assertSafeExternalUrlWithDns(url, { skipDnsInTest: true });
+      return fetch(safeUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
+        redirect: 'error',
+        signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({
           model: targetModel,
           temperature: 0.2,
@@ -733,6 +737,7 @@ export class MarqueeLlmService {
             : {}),
         }),
       });
+    };
 
     let effectiveUrl = endpointUrl;
     let effectiveModel = model;
@@ -947,13 +952,16 @@ export class MarqueeLlmService {
       'Use ONLY exact verified numbers and dates from the tool JSON result below. Do not invent numbers. Write naturally in the same language as the user (EN, ID, or ZH), cleanly formatted with concise Markdown. Never output emojis anywhere.',
     ].join('\n');
 
-    const runTurn2 = async (useToolMessages: boolean) =>
-      fetch(endpointUrl, {
+    const runTurn2 = async (useToolMessages: boolean) => {
+      const safeUrl = await assertSafeExternalUrlWithDns(endpointUrl, { skipDnsInTest: true });
+      return fetch(safeUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
+        redirect: 'error',
+        signal: AbortSignal.timeout(30_000),
         body: JSON.stringify(
           useToolMessages
             ? {
@@ -1004,6 +1012,7 @@ export class MarqueeLlmService {
               },
         ),
       });
+    };
 
     try {
       let res = await runTurn2(true);

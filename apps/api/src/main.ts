@@ -29,11 +29,28 @@ if (!process.env.DATABASE_URL) {
   }
 }
 
-export function isAllowedCorsOrigin(origin: string | undefined, extraOrigins: string[] = []): boolean {
+const ALLOWED_PROD_ORIGINS = new Set([
+  'https://sundayfunday-erp.vercel.app',
+  'https://sundayfunday-api.vercel.app',
+]);
+
+export function isAllowedCorsOrigin(
+  origin: string | undefined,
+  extraOrigins: string[] = [],
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): boolean {
   if (!origin) return true;
   if (extraOrigins.includes(origin)) return true;
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
-  if (/^https:\/\/sundayfunday(?:-[a-z0-9-]+)?\.vercel\.app$/.test(origin)) return true;
+  if (ALLOWED_PROD_ORIGINS.has(origin)) return true;
+  if (/^https:\/\/sundayfunday-[a-z0-9-]+-sundayfunday-org\.vercel\.app$/.test(origin)) {
+    return true;
+  }
+  if (
+    nodeEnv !== 'production' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -42,7 +59,9 @@ export function applySecurityMiddleware(app: {
   useGlobalPipes: (...args: any[]) => any;
   useGlobalFilters: (...args: any[]) => any;
   enableCors: (...args: any[]) => any;
+  getHttpAdapter?: () => { getInstance?: () => { disable?: (s: string) => void } };
 }) {
+  app.getHttpAdapter?.()?.getInstance?.()?.disable?.('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
@@ -58,7 +77,8 @@ export function applySecurityMiddleware(app: {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     next();
   });
 

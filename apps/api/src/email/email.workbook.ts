@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { ExecutiveReportPayload } from '../calculator/reports';
+import { neutralizeSpreadsheetCell } from '../common/ssrf-guard.util';
 
 const IDR_FMT = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
 const PCT_FMT = '0.0%';
@@ -659,6 +660,16 @@ export async function generateExecutiveWorkbookBuffer(
     ]);
     styleDataRow(r, gIdx++, 5, { idrCols: [4], leftCols: [1, 2, 3, 5] });
   }
+
+  wb.eachSheet((ws) => {
+    ws.eachRow((row) => {
+      row.eachCell((cell) => {
+        if (typeof cell.value === 'string') {
+          cell.value = neutralizeSpreadsheetCell(cell.value);
+        }
+      });
+    });
+  });
 
   const out = await wb.xlsx.writeBuffer();
   return Buffer.isBuffer(out) ? out : Buffer.from(out);

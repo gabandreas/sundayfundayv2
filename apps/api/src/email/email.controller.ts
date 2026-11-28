@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { EmailService } from './email.service';
 import { getUserIdOrThrow } from '../auth/auth.utils';
+import { constantTimeSecretEquals } from '../common/ssrf-guard.util';
 import {
   SendDigestOrBackupEmailDto,
   SendDueRemindersDto,
@@ -147,7 +148,7 @@ export class EmailController {
     @Body() body?: { dryRun?: boolean },
   ) {
     const expected = process.env.CRON_SECRET?.trim();
-    if (!expected || cronSecret !== expected) {
+    if (!constantTimeSecretEquals(cronSecret, expected)) {
       throw new UnauthorizedException('Valid X-Cron-Secret header is required');
     }
     return this.emailService.runScheduledDueRemindersCron(Boolean(body?.dryRun));

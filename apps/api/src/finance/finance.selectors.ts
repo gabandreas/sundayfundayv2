@@ -2846,6 +2846,22 @@ export class FinanceSelectors {
 
     if (dto.imageBase64?.trim()) {
       sourceMode = 'SCREENSHOT_VISION';
+      const rawImg = dto.imageBase64.trim();
+      const mimeMatch = rawImg.match(/^data:([^;]+);base64,/i);
+      const mimeType = String(dto.mimeType || mimeMatch?.[1] || 'image/jpeg')
+        .trim()
+        .toLowerCase();
+      const ALLOWED_VISION_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+      if (!ALLOWED_VISION_MIMES.has(mimeType)) {
+        throw new BadRequestException(
+          'Only PNG, JPEG, or WebP statement screenshots are permitted.',
+        );
+      }
+      const base64Data = rawImg.replace(/^data:[^;]+;base64,/i, '');
+      if (base64Data.length > 6_000_000) {
+        throw new BadRequestException('Uploaded statement screenshot exceeds maximum size (4.5 MB).');
+      }
+
       const policy = (config?.financialPolicyJson as any) ?? {};
       const encKey = policy?.marqueeAi?.geminiApiKeyEnc;
       let geminiApiKey = '';
@@ -2864,11 +2880,6 @@ export class FinanceSelectors {
           'Configure your Gemini API key in Preferences -> AI Assistant to scan statement screenshots, or paste text instead.',
         );
       }
-
-      const rawImg = dto.imageBase64.trim();
-      const mimeMatch = rawImg.match(/^data:([^;]+);base64,/);
-      const mimeType = dto.mimeType || mimeMatch?.[1] || 'image/jpeg';
-      const base64Data = rawImg.replace(/^data:[^;]+;base64,/, '');
 
       const prompt = [
         'Extract all billed debits, fees, subscriptions, and installments from this statement image as strict JSON.',

@@ -22,8 +22,16 @@ function isJwtUnexpired(rawCookie: string | undefined): boolean {
   }
 }
 
+const STATIC_ASSET_EXT_RE =
+  /\.(?:ico|png|jpg|jpeg|gif|svg|webp|woff2?|ttf|eot|css|js|map|txt|xml|json|webmanifest)$/i;
+
 function buildSafeNextParam(pathname: string, search: string): string | null {
-  if (!pathname.startsWith("/") || pathname.startsWith("//")) return null;
+  if (!pathname.startsWith("/") || pathname.startsWith("//") || pathname.startsWith("/\\")) {
+    return null;
+  }
+  if (/[\x00-\x1f\x7f\\]/.test(pathname) || /^\/?[a-z]+:/i.test(pathname)) {
+    return null;
+  }
   if (PUBLIC_AUTH_ROUTES.has(pathname) || pathname === "/change-password") return null;
   return search ? `${pathname}${search}` : pathname;
 }
@@ -35,7 +43,7 @@ export function middleware(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/manifest") ||
-    pathname.includes(".")
+    STATIC_ASSET_EXT_RE.test(pathname)
   ) {
     return NextResponse.next();
   }

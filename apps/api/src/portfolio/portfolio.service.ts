@@ -58,6 +58,12 @@ export class PortfolioService {
     if (existing.userId !== userId) {
       throw new ForbiddenException('Cannot modify holding belonging to another workspace');
     }
+    if (
+      (dto.costBasisRp !== undefined && Math.round(dto.costBasisRp) < 0) ||
+      (dto.currentValueRp !== undefined && Math.round(dto.currentValueRp) < 0)
+    ) {
+      throw new BadRequestException('Holding amounts cannot be negative');
+    }
 
     const updated = await this.prisma.portfolioHolding.update({
       where: { id },

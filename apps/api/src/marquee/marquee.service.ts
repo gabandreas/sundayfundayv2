@@ -1,5 +1,6 @@
 import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertSafeExternalUrl } from '../common/ssrf-guard.util';
 import {
   decryptSecret,
   encryptSecret,
@@ -286,7 +287,9 @@ export class MarqueeService {
     }
     if (dto.opencodeBaseUrl !== undefined) {
       const cleanUrl = String(dto.opencodeBaseUrl ?? '').trim();
-      nextStored.opencodeBaseUrl = cleanUrl || 'https://api.opencode.ai/v1';
+      nextStored.opencodeBaseUrl = cleanUrl
+        ? assertSafeExternalUrl(cleanUrl).replace(/\/+$/, '')
+        : 'https://api.opencode.ai/v1';
     }
     if (dto.opencodeModel !== undefined) {
       const cleanModel = String(dto.opencodeModel ?? '').trim();

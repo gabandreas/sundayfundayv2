@@ -5,11 +5,11 @@ Read this before writing or modifying any code. This is the source of truth for 
 ## MANDATORY PRE-FLIGHT PROTOCOL (READ & OBEY ON EVERY PROMPT)
 
 Before making ANY enhancement, bug fix, ledger edit, or UI adjustment, you MUST follow all 5 gates without skipping:
-1. **Read Docs First:** Read `AGENTS.md`, `CLAUDE.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, and `docs/TDD_AND_ERROR_CATALOG.md` before changing financial logic, schedules, or UI modules.
+1. **Read Docs First:** Read `AGENTS.md`, `CLAUDE.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, `docs/TDD_AND_ERROR_CATALOG.md`, and `docs/SECURITY_HARDENING_AND_AUDIT_PLAYBOOK.md` before changing financial logic, schedules, API endpoints, or UI modules.
 2. **Strict TDD (`Red -> Green -> Refactor`):** Follow `.agent/skills/test-driven-development/SKILL.md`. Never write production code before writing and observing a failing test (`RED`), implementing minimal code to pass (`GREEN`), and keeping full suites passing (`REFACTOR`).
 3. **Human Copywriting & Zero AI-Slop:** Every UI label, tooltip, error, and AI reply must sound like a direct, capable human engineer (`docs/COPYWRITING_AND_DESIGN_SYSTEM.md`). Zero sugar-coating, zero emojis, zero generic jargon (`Vault`, `Reservoirs`, `Forward-Borrow`, `Outlook`)—use plain ERP financial words (`Emergency Fund`, `Savings & Reserve`, `Temporary Savings Advance`).
 4. **End-to-End Trilingual Parity (`EN` / `ID` / `ZH`):** Every visible UI text, status badge, modal, drawer, and table column must translate cleanly across English (`EN`), natural Indonesian (`ID`), and Simplified Chinese (`ZH`) with zero hardcoded English leaks.
-5. **Run All 5 Verification Layers Before Done:** Always run Go tests (`npm run erp:go:test`), API Jest (`cd apps/api && npx jest --no-cache`), `verify-zero-defect-erp.ts`, live API/UX E2E suites (`erp-bug-bounty.ts --live`, `erp-pentest.ts --live`, `erp-email-e2e.ts --live`, `erp-ux-flow-e2e.ts --live`), and Layer 5 visual screenshot inspection before reporting completion.
+5. **Run All Verification Layers Before Done:** Always run Go tests (`npm run erp:go:test`), API Jest (`cd apps/api && npx jest --no-cache`), `verify-zero-defect-erp.ts`, static + live security audits (`npm run erp:security:audit`, `npm run erp:security:audit -- --live`), live API/UX E2E suites (`erp-bug-bounty.ts --live`, `erp-pentest.ts --live`, `erp-email-e2e.ts --live`, `erp-ux-flow-e2e.ts --live`), and Layer 5 visual screenshot inspection before reporting completion.
 
 ---
 
@@ -166,7 +166,7 @@ Read `.agent/skills/test-driven-development/SKILL.md` and `docs/TDD_AND_ERROR_CA
 
 ## AI Context & CLI Operations Index
 
-- Read `CLAUDE.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/MARQUEE_AI_COPILOT.md`, `docs/GO_ENGINE_ARCHITECTURE.md`, `docs/FORMULA_DSL_AND_RESERVED_WORDS.md`, `docs/MODULAR_PREFERENCES_AND_NAVIGATION.md`, `docs/SUBMODULE_UX_AND_COPY_STANDARDS.md`, and `docs/AI_CONTEXT_MAP.md` before modifying financial logic, navigation, or liabilities.
+- Read `CLAUDE.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/SECURITY_HARDENING_AND_AUDIT_PLAYBOOK.md`, `docs/MARQUEE_AI_COPILOT.md`, `docs/GO_ENGINE_ARCHITECTURE.md`, `docs/FORMULA_DSL_AND_RESERVED_WORDS.md`, `docs/MODULAR_PREFERENCES_AND_NAVIGATION.md`, `docs/SUBMODULE_UX_AND_COPY_STANDARDS.md`, and `docs/AI_CONTEXT_MAP.md` before modifying financial logic, security controls, navigation, or liabilities.
 - Read `docs/USER1_GOLDEN_LEDGER_LOCK.md` and `docs/LIVE_LEDGER_STATE.md` (or run `npm run erp:report -- --write`) instead of running ad-hoc database queries to inspect `userId = 1` live balances.
 - Standard CLI tooling (`scripts/erp-cli.ts`):
   - `npm run erp:go:test` / `npm run erp:go:build` — Run Go engine tests and rebuild native Go engine binaries (`apps/go-engine/bin/`).
@@ -174,5 +174,6 @@ Read `.agent/skills/test-driven-development/SKILL.md` and `docs/TDD_AND_ERROR_CA
   - `npm run erp:sync` — Mirror `userId = 1` records from Neon Cloud -> Local PostgreSQL (`127.0.0.1:5433`).
   - `npm run erp:doctor` — Assert `0` Rp engine drift across snapshots, 100% `LiabilityLineItem` <-> `MonthlyBulkBill` parity, and Neon/Local sync.
   - `npx tsx scripts/verify-zero-defect-erp.ts` — Assert Go unit tests, API Jest parity, User #1 Golden Ledger baselines, formula-driven ceilings, lock-safe reconciler, and milestone progression.
+  - `npm run erp:security:audit [-- --live]` — Run 6-layer static security control audit and live red-team probes (SSRF, CORS, CSP, headers, IDOR, concurrency race, input bounds, open-redirect, AI prompt-injection non-leakage).
   - `npx tsx scripts/erp-bug-bounty.ts [--live]` — Run the 5-layer bug bounty harness (Go 620+ vector adversarial fuzz & Go-TS parity, Demo Sandbox `userId = 2` mutation conservation & IDOR isolation, and User #1 read-only cross-route parity).
   - `npm run erp:item:add` / `npm run erp:item:shift` — Add or shift/split `LiabilityLineItem` records atomically across both databases.

@@ -1,4 +1,5 @@
 import { buildEmailMastheadRowHtml } from '../email/smtp-transport.util';
+import { sanitizeSafeHrefUrl } from '../common/ssrf-guard.util';
 
 export const DEFAULT_KILL_SWITCH_MESSAGE_TEMPLATE =
   'Notice: Promotional pricing for {{name}} expires on {{deadline}} ({{daysLeft}} remaining). To avoid automatic renewal at the standard rate of Rp {{normalPrice}}/month, cancel through your provider portal prior to cutoff: {{cancelUrl}}';
@@ -78,11 +79,12 @@ export function buildKillSwitchEmailHtml(params: {
         ? 'Due today'
         : `${params.daysLeft} day(s) remaining`;
 
-  const actionButtonHtml = params.cancelUrl
+  const safeCancelUrl = sanitizeSafeHrefUrl(params.cancelUrl);
+  const actionButtonHtml = safeCancelUrl
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 4px 0;">
         <tr>
           <td align="center" style="border-radius:6px;background-color:#0F172A;">
-            <a href="${escapeHtml(params.cancelUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:6px;">Open Provider Portal</a>
+            <a href="${escapeHtml(safeCancelUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:6px;">Open Provider Portal</a>
           </td>
         </tr>
       </table>`

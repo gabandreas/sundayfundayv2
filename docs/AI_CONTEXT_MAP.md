@@ -17,6 +17,7 @@ Exact module and symbol locations to minimize redundant search reads. See also:
 - `docs/MODULAR_PREFERENCES_AND_NAVIGATION.md`
 - `docs/SUBMODULE_UX_AND_COPY_STANDARDS.md`
 - `docs/FORMULA_DSL_AND_RESERVED_WORDS.md`
+- `docs/SECURITY_HARDENING_AND_AUDIT_PLAYBOOK.md` (Mandatory preventive security standards, SSRF/CORS/CSP/race/XSS controls, and `npm run erp:security:audit`)
 
 ## Backend (`apps/api/src/` & `apps/go-engine/`)
 
@@ -54,7 +55,8 @@ Exact module and symbol locations to minimize redundant search reads. See also:
 - `kill-switch-message.ts`: `DEFAULT_KILL_SWITCH_MESSAGE_TEMPLATE`, `formatKillSwitchEmailSubject`, `buildKillSwitchEmailHtml` (formal English cancellation correspondence).
 
 ### Email Delivery, Profile Auth & Security Hardening (`apps/api/src/email/`, `apps/api/src/auth/`, `apps/api/src/main.ts`)
-- `main.ts`: Strict `isAllowedCorsOrigin` permitting Sunday Funday domains (`/^https:\/\/sundayfunday(?:-[a-z0-9-]+)?\.vercel\.app$/`) and explicit localhost origins (`CORS` wildcard `*.vercel.app` removed), security headers (`HSTS`, `X-Content-Type-Options`, `Referrer-Policy`).
+- `main.ts`: Strict `isAllowedCorsOrigin` permitting exact production domains (`sundayfunday-erp.vercel.app`, `sundayfunday-api.vercel.app`), `sundayfunday-*-sundayfunday-org.vercel.app` previews, and non-production `localhost`, `x-powered-by` disabled, and API security headers (`CSP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`).
+- `common/ssrf-guard.util.ts`: `assertSafeExternalUrl`, `assertSafeExternalUrlWithDns`, `sanitizeSafeHrefUrl`, `constantTimeSecretEquals`, and `neutralizeSpreadsheetCell` wired across outbound webhooks, Marquee custom LLM URLs, cron secrets, email links, and Excel workbooks.
 - `auth/rate-limiter.service.ts`: `RateLimiterService` providing synchronous checks plus Postgres-backed `AuthRateLimit` persistence (`checkAsync`, `recordFailureAsync`, `recordSuccessAsync`) for serverless multi-isolate brute-force protection.
 - `auth/sso.service.ts`: `SsoService` & `listConfiguredSsoProviders` verifying cryptographic `RS256`/`ES256` JWKS tokens for `GOOGLE`, `APPLE`, and `OIDC`.
 - `auth/auth.controller.ts`, `auth/auth.service.ts`, `auth/auth.middleware.ts`, `auth/auth.utils.ts` (`/api/auth`): `POST /login`, `POST /refresh` (opaque `sf_rt_*` token rotation + family reuse theft revocation), `POST /forgot-password`, `GET /reset-password/validate`, `POST /reset-password` (CSPRNG SHA-256 `PasswordResetToken`), `POST /complete-first-login-password` (`mustChangePassword` 2x confirmation), `GET|DELETE /sessions`, `POST /logout`, `POST /logout-all` (`tokenVersion` increment), `POST /pin/setup`, `POST /pin/verify`, `POST /biometric/enroll`, `DELETE /biometric/:deviceId`, `POST /biometric/challenge`, `POST /biometric/verify`, `GET /sso/providers`, `POST /sso/exchange`, `POST /sso/link`, `DELETE /sso/:id`, `POST /demo-login`, `POST /demo-reset`, `PATCH /profile`, `POST /change-password` (`scryptv2`, revoking open sessions) paired with `AuthMiddleware` JWT `sid`/`tv`/`mustChangePassword`/`SUSPENDED` enforcement.

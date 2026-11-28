@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -30,22 +31,26 @@ export class CreatePortfolioHoldingDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(10_000_000_000)
   units?: number;
 
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(10_000_000_000)
   costBasisRp!: number;
 
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(10_000_000_000)
   currentValueRp!: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(1000)
   annualYieldPct?: number;
 
   @IsOptional()
@@ -78,24 +83,28 @@ export class UpdatePortfolioHoldingDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(10_000_000_000)
   units?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(10_000_000_000)
   costBasisRp?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(10_000_000_000)
   currentValueRp?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(1000)
   annualYieldPct?: number;
 
   @IsOptional()

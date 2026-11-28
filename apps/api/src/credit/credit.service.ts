@@ -58,6 +58,10 @@ import {
   verifySmtpConnection,
 } from '../email/smtp-transport.util';
 import { CreditSelectors } from './credit.selectors';
+import {
+  assertSafeExternalUrl,
+  assertSafeExternalUrlWithDns,
+} from '../common/ssrf-guard.util';
 import { CreditLimitCalculationResult } from '../calculator/credit-limit';
 import {
   calculateCardDueAmountForMonth,
@@ -1550,14 +1554,25 @@ export class CreditService {
         ? { killSwitchWaApiKey: trimmedWaKey }
         : {};
 
+    const trimmedWebhook =
+      dto.killSwitchWebhookUrl !== undefined
+        ? dto.killSwitchWebhookUrl.trim()
+        : undefined;
+    const safeWebhookUrl =
+      trimmedWebhook !== undefined
+        ? trimmedWebhook.length > 0
+          ? assertSafeExternalUrl(trimmedWebhook)
+          : null
+        : undefined;
+
     const updateData = {
       ...(dto.killSwitchNotifyEmail !== undefined
         ? { killSwitchNotifyEmail: dto.killSwitchNotifyEmail.trim() || null }
         : {}),
       ...smtpUserUpdate,
       ...smtpPasswordUpdate,
-      ...(dto.killSwitchWebhookUrl !== undefined
-        ? { killSwitchWebhookUrl: dto.killSwitchWebhookUrl.trim() || null }
+      ...(safeWebhookUrl !== undefined
+        ? { killSwitchWebhookUrl: safeWebhookUrl }
         : {}),
       ...(dto.killSwitchWaPhone !== undefined
         ? { killSwitchWaPhone: dto.killSwitchWaPhone.trim() || null }
@@ -1739,9 +1754,13 @@ export class CreditService {
       }
     }
 
-    // 2. WhatsApp / Gateway Webhook Delivery
+    // 2. WhatsApp / Gateway Webhook Delivery (SSRF-guarded)
     if (config?.killSwitchWebhookUrl) {
       try {
+        const verifiedWebhookUrl = await assertSafeExternalUrlWithDns(
+          config.killSwitchWebhookUrl,
+          { skipDnsInTest: true },
+        );
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
         };
@@ -1760,17 +1779,18 @@ export class CreditService {
           cancelUrl: item.providerCancelUrl,
         };
 
-        const response = await fetch(config.killSwitchWebhookUrl, {
+        const response = await fetch(verifiedWebhookUrl, {
           method: 'POST',
           headers,
           body: JSON.stringify(bodyData),
+          redirect: 'error',
+          signal: AbortSignal.timeout(10_000),
         });
 
         if (response.ok) {
           webhookSent = true;
         } else {
-          const errText = await response.text();
-          webhookError = `Webhook responded ${response.status}: ${errText.slice(0, 100)}`;
+          webhookError = `Webhook responded HTTP ${response.status}`;
         }
       } catch (err: any) {
         webhookError = err.message || 'Failed to trigger webhook';
