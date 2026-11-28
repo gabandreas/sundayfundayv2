@@ -7,6 +7,24 @@ import {
 } from '../calculator/pacing';
 
 export const MANUAL_UNPAID_MARKER = '[MANUAL_UNPAID]';
+export const MANUAL_PAID_MARKER = '[MANUAL_PAID]';
+
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripSettlementToken(
+  notes: string | null | undefined,
+  tokenName: string,
+  periodScope?: string,
+): string | null {
+  if (!notes) return null;
+  const pattern = periodScope
+    ? new RegExp(`\\[${tokenName}:${escapeRegexLiteral(periodScope)}\\]`, 'g')
+    : new RegExp(`\\[${tokenName}(?::\\d{4}-\\d{1,2})?\\]`, 'g');
+  const cleaned = notes.replace(pattern, '').replace(/\s{2,}/g, ' ').trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
 
 export interface ObligationSettlementResult {
   isSettled: boolean;
@@ -31,10 +49,11 @@ export function getDefaultDueDayForCategory(
   return SPAYLATER_DUE_DAY;
 }
 
-export function stripManualUnpaidMarker(notes?: string | null): string | null {
-  if (!notes) return null;
-  const cleaned = notes.replace(/\[MANUAL_UNPAID(?::\d{4}-\d{1,2})?\]/g, '').trim();
-  return cleaned.length > 0 ? cleaned : null;
+export function stripManualUnpaidMarker(
+  notes?: string | null,
+  periodScope?: string,
+): string | null {
+  return stripSettlementToken(notes, 'MANUAL_UNPAID', periodScope);
 }
 
 export function setManualUnpaidMarker(
@@ -42,18 +61,53 @@ export function setManualUnpaidMarker(
   manualUnpaid: boolean,
   periodScope?: string,
 ): string | null {
-  const cleaned = stripManualUnpaidMarker(notes);
+  let cleaned = stripManualUnpaidMarker(notes, periodScope);
   if (!manualUnpaid) {
     return cleaned;
   }
+  cleaned = stripManualPaidMarker(cleaned, periodScope);
+  cleaned = stripReservedMarker(cleaned, periodScope);
   const tag = periodScope ? `[MANUAL_UNPAID:${periodScope}]` : MANUAL_UNPAID_MARKER;
+  return cleaned ? `${cleaned} ${tag}` : tag;
+}
+
+export function hasManualPaidMarker(
+  notes: string | null | undefined,
+  periodScope?: string,
+): boolean {
+  if (!notes) return false;
+  if (periodScope && notes.includes(`[MANUAL_PAID:${periodScope}]`)) {
+    return true;
+  }
+  return notes.includes(MANUAL_PAID_MARKER);
+}
+
+export function stripManualPaidMarker(
+  notes?: string | null,
+  periodScope?: string,
+): string | null {
+  return stripSettlementToken(notes, 'MANUAL_PAID', periodScope);
+}
+
+export function setManualPaidMarker(
+  notes: string | null | undefined,
+  manualPaid: boolean,
+  periodScope?: string,
+): string | null {
+  let cleaned = stripManualPaidMarker(notes, periodScope);
+  if (!manualPaid) {
+    return cleaned;
+  }
+  cleaned = stripManualUnpaidMarker(cleaned, periodScope);
+  cleaned = stripReservedMarker(cleaned, periodScope);
+  const tag = periodScope ? `[MANUAL_PAID:${periodScope}]` : MANUAL_PAID_MARKER;
   return cleaned ? `${cleaned} ${tag}` : tag;
 }
 
 /**
  * Evaluates settlement status deterministically without mutating DB state on read.
  * Under the payday-to-bill cycle convention, obligations for period M/YYYY are due
- * on `dueDay` of calendar month M+1 in Asia/Jakarta (WIB). Once Jakarta wall-clock
+ * on `dueDay` of calendar month M in Asia/Jakarta (WIB). Once Jakarta wall-clock
  * date >= dueDate, items are surfaced as Auto-Paid unless explicitly overridden Unpaid.
  */
 export function evaluateObligationSettlement(params: {
@@ -79,7 +133,8 @@ export function evaluateObligationSettlement(params: {
       (jkt.month > dueMonth || (jkt.month === dueMonth && jkt.day >= clampedDueDay)));
 
   const hasManualUnpaid = params.periodScope
-    ? Boolean(params.notes?.includes(`[MANUAL_UNPAID:${params.periodScope}]`))
+    ? Boolean(params.notes?.includes(`[MANUAL_UNPAID:${params.periodScope}]`)) ||
+      Boolean(params.notes?.includes(MANUAL_UNPAID_MARKER))
     : Boolean(params.notes?.includes(MANUAL_UNPAID_MARKER));
 
   if (hasManualUnpaid) {
@@ -94,8 +149,9 @@ export function evaluateObligationSettlement(params: {
     };
   }
 
-  const isSettled = Boolean(params.dbIsSettled) || isPastDueDate;
-  const isAutoSettled = !params.dbIsSettled && isPastDueDate;
+  const hasManualPaid = hasManualPaidMarker(params.notes, params.periodScope);
+  const isSettled = Boolean(params.dbIsSettled) || hasManualPaid || isPastDueDate;
+  const isAutoSettled = !params.dbIsSettled && !hasManualPaid && isPastDueDate;
 
   return {
     isSettled,
@@ -339,10 +395,11 @@ export function hasReservedMarker(
   return notes.includes(RESERVED_MARKER);
 }
 
-export function stripReservedMarker(notes: string | null | undefined): string | null {
-  if (!notes) return null;
-  const cleaned = notes.replace(/\[RESERVED(?::\d{4}-\d{1,2})?\]/g, '').trim();
-  return cleaned.length > 0 ? cleaned : null;
+export function stripReservedMarker(
+  notes: string | null | undefined,
+  periodScope?: string,
+): string | null {
+  return stripSettlementToken(notes, 'RESERVED', periodScope);
 }
 
 export function setReservedMarker(
@@ -350,8 +407,10 @@ export function setReservedMarker(
   reserved: boolean,
   periodScope?: string,
 ): string | null {
-  const base = stripReservedMarker(notes);
+  let base = stripReservedMarker(notes, periodScope);
   if (!reserved) return base;
+  base = stripManualPaidMarker(base, periodScope);
+  base = stripManualUnpaidMarker(base, periodScope);
   const tag = periodScope ? `[RESERVED:${periodScope}]` : RESERVED_MARKER;
   return base ? `${base} ${tag}` : tag;
 }
@@ -362,7 +421,9 @@ export function stripAllSettlementMarkers(
   if (!notes) return null;
   const cleaned = notes
     .replace(/\[MANUAL_UNPAID(?::\d{4}-\d{1,2})?\]/g, '')
+    .replace(/\[MANUAL_PAID(?::\d{4}-\d{1,2})?\]/g, '')
     .replace(/\[RESERVED(?::\d{4}-\d{1,2})?\]/g, '')
+    .replace(/\s{2,}/g, ' ')
     .trim();
   return cleaned.length > 0 ? cleaned : null;
 }

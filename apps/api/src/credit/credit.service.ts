@@ -65,8 +65,12 @@ import {
   DerivedBillSettlementState,
   evaluateObligationSettlement,
   getDefaultDueDayForCategory,
+  setManualPaidMarker,
   setManualUnpaidMarker,
   setReservedMarker,
+  stripManualPaidMarker,
+  stripManualUnpaidMarker,
+  stripReservedMarker,
 } from './credit.utils';
 import {
   computeLosslessSlices,
@@ -2935,9 +2939,39 @@ export class CreditService {
     );
   }
 
+  private computeNextCardCycleNotes(params: {
+    card: CreditCardTransaction;
+    month: number;
+    year: number;
+    ccDueDay: number;
+    targetState: DerivedBillSettlementState;
+  }): string | null {
+    const periodScope = `${params.year}-${params.month}`;
+    const evalCheck = evaluateObligationSettlement({
+      periodMonth: params.month,
+      periodYear: params.year,
+      dueDay: params.ccDueDay,
+      dbIsSettled: params.card.status === CreditCardStatus.SETTLED,
+      notes: null,
+      periodScope,
+    });
+
+    let nextNotes = stripManualPaidMarker(params.card.notes, periodScope);
+    nextNotes = stripManualUnpaidMarker(nextNotes, periodScope);
+    nextNotes = stripReservedMarker(nextNotes, periodScope);
+
+    if (params.targetState === 'PAID') {
+      return setManualPaidMarker(nextNotes, true, periodScope);
+    }
+    if (params.targetState === 'RESERVED') {
+      return setReservedMarker(nextNotes, true, periodScope);
+    }
+    return setManualUnpaidMarker(nextNotes, evalCheck.isPastDueDate, periodScope);
+  }
+
   /**
-   * Atomically settles or resets all LiabilityLineItem entries matching a billing
-   * period (and optional bucket category) inside one transaction.
+   * Atomically settles or resets all LiabilityLineItem (and billed CreditCardTransaction
+   * rows per period scope) matching a billing period and optional category inside one transaction.
    * When PERSONAL_DEBT is specified, also includes paired P1_VAULT_REFUND entries
    * grouped under the Personal Debt drawer.
    */
@@ -2957,25 +2991,50 @@ export class CreditService {
     isSettled: boolean;
     settlementState: DerivedBillSettlementState;
   }> {
+    const targetState: DerivedBillSettlementState =
+      dto.settlementState ?? (dto.isSettled ? 'PAID' : 'UNPAID');
+    const markSettled = targetState === 'PAID';
+
+    const includeLineItems = dto.category !== LiabilityCategory.CREDIT_CARD;
+    const includeCreditCards =
+      dto.category === LiabilityCategory.CREDIT_CARD || !dto.category;
+
     const categoryFilter =
       dto.category === LiabilityCategory.PERSONAL_DEBT
         ? { in: [LiabilityCategory.PERSONAL_DEBT, LiabilityCategory.P1_VAULT_REFUND] }
         : dto.category;
 
-    const items = await this.prisma.liabilityLineItem.findMany({
-      where: {
-        userId,
-        month: dto.month,
-        year: dto.year,
-        ...(categoryFilter ? { category: categoryFilter } : {}),
-      },
-    });
+    const [items, config, rawCards] = await Promise.all([
+      includeLineItems
+        ? this.prisma.liabilityLineItem.findMany({
+            where: {
+              userId,
+              month: dto.month,
+              year: dto.year,
+              ...(categoryFilter ? { category: categoryFilter } : {}),
+            },
+          })
+        : Promise.resolve([]),
+      includeCreditCards
+        ? this.prisma.globalConfig.findFirst({ where: { userId } })
+        : Promise.resolve(null),
+      includeCreditCards
+        ? this.prisma.creditCardTransaction.findMany({
+            where: {
+              userId,
+              status: { in: [CreditCardStatus.ACTIVE, CreditCardStatus.SETTLED] },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
 
-    const targetState: DerivedBillSettlementState =
-      dto.settlementState ?? (dto.isSettled ? 'PAID' : 'UNPAID');
-    const markSettled = targetState === 'PAID';
+    const ccDueDay = config?.creditDueDay ?? 11;
+    const matchedCards = rawCards.filter(
+      (card) => calculateCardDueAmountForMonth(card, dto.month, dto.year) > 0,
+    );
 
-    if (items.length === 0) {
+    const totalCount = items.length + matchedCards.length;
+    if (totalCount === 0) {
       return {
         updatedCount: 0,
         month: dto.month,
@@ -2985,15 +3044,31 @@ export class CreditService {
       };
     }
 
-    await this.prisma.$transaction(
-      items.map((item) => {
+    const txOps = [
+      ...items.map((item) => {
         const writeData = this.computeNextSettlementWriteData(item, targetState);
         return this.prisma.liabilityLineItem.update({
           where: { id: item.id },
           data: writeData,
         });
       }),
-    );
+      ...matchedCards.map((card) =>
+        this.prisma.creditCardTransaction.update({
+          where: { id: card.id },
+          data: {
+            notes: this.computeNextCardCycleNotes({
+              card,
+              month: dto.month,
+              year: dto.year,
+              ccDueDay,
+              targetState,
+            }),
+          },
+        }),
+      ),
+    ];
+
+    await this.prisma.$transaction(txOps);
 
     await this.auditLogService.record({
       category: AuditCategory.LIABILITIES,
@@ -3003,19 +3078,21 @@ export class CreditService {
       severity: AuditSeverity.INFO,
       month: dto.month,
       year: dto.year,
-      summary: `Set ${items.length} liability item(s) to ${targetState} for ${dto.month}/${dto.year}${dto.category ? ` (${dto.category})` : ''}`,
+      summary: `Set ${totalCount} liability item(s) to ${targetState} for ${dto.month}/${dto.year}${dto.category ? ` (${dto.category})` : ''}`,
       details: JSON.stringify({
         month: dto.month,
         year: dto.year,
         category: dto.category ?? 'ALL',
         isSettled: markSettled,
         settlementState: targetState,
-        count: items.length,
+        lineItemCount: items.length,
+        creditCardCount: matchedCards.length,
+        count: totalCount,
       }),
     });
 
     return {
-      updatedCount: items.length,
+      updatedCount: totalCount,
       month: dto.month,
       year: dto.year,
       isSettled: markSettled,

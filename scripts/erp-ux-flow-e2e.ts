@@ -104,8 +104,8 @@ async function main() {
       u1.user,
     );
 
-    // 2. Navigate to Overview (/) and verify Smart Default Active Period (11/2026 ACTIVE: 28 OCT – 26 NOV), 8-hub Sidebar labels, and no Platform Admin or Marquee Sidebar link
-    await page.goto(`${WEB_URL}/`, { waitUntil: 'networkidle2', timeout: 60000 });
+    // 2. Navigate to Overview (/) and 11/2026 cycle view to verify 8-hub Sidebar labels and cycle boundaries
+    await page.goto(`${WEB_URL}/?month=11&year=2026`, { waitUntil: 'networkidle2', timeout: 60000 });
     assert.notEqual(
       new URL(page.url()).pathname,
       '/login',

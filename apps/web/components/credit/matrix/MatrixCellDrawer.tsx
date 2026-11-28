@@ -85,6 +85,7 @@ export function MatrixCellDrawer({
   >({});
   const inFlightItemIdsRef = useRef<Set<number>>(new Set());
   const bulkLockRef = useRef<boolean>(false);
+  const [ccOptimisticState, setCcOptimisticState] = useState<BillSettlementState | null>(null);
 
   // Split state
   const [splittingItemId, setSplittingItemId] = useState<number | null>(null);
@@ -129,6 +130,7 @@ export function MatrixCellDrawer({
     setShowAddForm(false);
     setSplittingItemId(null);
     setOptimisticOverrides({});
+    setCcOptimisticState(null);
   }, [category, column?.key, matrix]);
 
   useEffect(() => {
@@ -288,12 +290,37 @@ export function MatrixCellDrawer({
   };
 
   const handleBulkSettle = async (targetState: BillSettlementState) => {
-    if (
-      isLocked ||
-      category === "CREDIT_CARD" ||
-      bulkLockRef.current ||
-      lineItems.length === 0
-    ) {
+    if (isLocked || bulkLockRef.current) {
+      return;
+    }
+
+    if (category === "CREDIT_CARD") {
+      if (ccItems.length === 0) return;
+      bulkLockRef.current = true;
+      setErrorMsg(null);
+      setBusyAction("bulk-settle");
+      setCcOptimisticState(targetState);
+      try {
+        const res = await settleBulkLineItems({
+          month: column.month,
+          year: column.year,
+          category: "CREDIT_CARD",
+          isSettled: targetState === "PAID",
+          settlementState: targetState,
+        });
+        if (!res.success) {
+          setCcOptimisticState(null);
+          setErrorMsg(res.error || "Failed to update card cycle status.");
+          return;
+        }
+      } finally {
+        bulkLockRef.current = false;
+        setBusyAction(null);
+      }
+      return;
+    }
+
+    if (lineItems.length === 0) {
       return;
     }
     bulkLockRef.current = true;
@@ -1032,11 +1059,58 @@ export function MatrixCellDrawer({
             </div>
           )}
 
-          {/* Read-only CC Breakdown */}
+          {/* Credit Card Cycle Breakdown & Per-Period Settlement */}
           {category === "CREDIT_CARD" && (
             <div className="space-y-2.5">
-              <div className="text-[11px] font-mono text-text-tertiary">
-                Billed Card Charges ({ccItems.length})
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-mono text-text-tertiary">
+                  Billed Card Charges ({ccItems.length})
+                </div>
+                {!isLocked && ccItems.length > 0 && (() => {
+                  const cycleState: BillSettlementState =
+                    ccOptimisticState ??
+                    (ccItems.every((c) => (c.settlementState ?? (c.isSettled ? "PAID" : "UNPAID")) === "PAID")
+                      ? "PAID"
+                      : ccItems.every((c) => (c.settlementState ?? (c.isSettled ? "PAID" : "UNPAID")) === "RESERVED")
+                        ? "RESERVED"
+                        : "UNPAID");
+                  return (
+                    <div
+                      className="inline-flex items-center rounded border border-border bg-canvas p-0.5 text-[10px] font-sans"
+                      role="group"
+                      aria-label="Credit card cycle payment status"
+                    >
+                      {(["UNPAID", "RESERVED", "PAID"] as BillSettlementState[]).map((stateOpt) => {
+                        const isActiveState = cycleState === stateOpt;
+                        const activeClasses =
+                          stateOpt === "PAID"
+                            ? "bg-delta-positive/15 text-delta-positive font-semibold"
+                            : stateOpt === "RESERVED"
+                              ? "bg-caution/15 text-caution font-semibold"
+                              : "bg-surface-active text-text-primary font-semibold";
+                        return (
+                          <button
+                            key={stateOpt}
+                            type="button"
+                            disabled={busyAction === "bulk-settle"}
+                            onClick={() => handleBulkSettle(stateOpt)}
+                            className={`px-2 py-0.5 rounded-sm transition-colors cursor-pointer disabled:opacity-40 ${
+                              isActiveState
+                                ? activeClasses
+                                : "text-text-tertiary hover:text-text-primary"
+                            }`}
+                          >
+                            {stateOpt === "PAID"
+                              ? "Paid"
+                              : stateOpt === "RESERVED"
+                                ? "Reserved"
+                                : "Unpaid"}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
               {ccItems.length === 0 ? (
                 <div className="p-4 rounded border border-dashed border-border text-xs font-sans text-text-tertiary">
@@ -1044,44 +1118,56 @@ export function MatrixCellDrawer({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {ccItems.map((cc) => (
-                    <div
-                      key={cc.id}
-                      className="p-3 rounded-lg border border-border bg-surface flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="text-xs font-medium font-sans text-text-primary">
-                          {cc.label}
+                  {ccItems.map((cc) => {
+                    const effectiveState: BillSettlementState =
+                      ccOptimisticState ??
+                      cc.settlementState ??
+                      (cc.isSettled ? "PAID" : "UNPAID");
+                    const stateClass =
+                      effectiveState === "PAID"
+                        ? "text-delta-positive"
+                        : effectiveState === "RESERVED"
+                          ? "text-caution"
+                          : "text-text-tertiary";
+                    const stateLabel =
+                      effectiveState === "PAID"
+                        ? cc.isAutoSettled && !ccOptimisticState
+                          ? "Auto-Paid"
+                          : "Paid"
+                        : effectiveState === "RESERVED"
+                          ? "Reserved"
+                          : "Scheduled";
+                    return (
+                      <div
+                        key={cc.id}
+                        className="p-3 rounded-lg border border-border bg-surface flex items-center justify-between"
+                      >
+                        <div>
+                          <div className="text-xs font-medium font-sans text-text-primary">
+                            {cc.label}
+                          </div>
+                          <div className="text-[10px] font-mono text-text-tertiary mt-0.5">
+                            {cc.chargeType}
+                            {cc.sliceBadge ? ` · ${cc.sliceBadge}` : ""}
+                            {cc.endedAtLabel ? ` · Ended ${cc.endedAtLabel}` : ""}
+                            {` · Due ${cc.dueDateIso ?? `${DOMAIN_CONSTANTS.CC_DUE_DAY}th`}`}
+                          </div>
                         </div>
-                        <div className="text-[10px] font-mono text-text-tertiary mt-0.5">
-                          {cc.chargeType}
-                          {cc.sliceBadge ? ` · ${cc.sliceBadge}` : ""}
-                          {cc.endedAtLabel ? ` · Ended ${cc.endedAtLabel}` : ""}
-                          {` · Due ${cc.dueDateIso ?? `${DOMAIN_CONSTANTS.CC_DUE_DAY}th`}`}
+                        <div className="text-right shrink-0">
+                          <div className="font-mono text-xs font-semibold tabular-nums text-text-primary">
+                            {formatRp(cc.amount)}
+                          </div>
+                          <div className={`text-[10px] font-sans mt-0.5 ${stateClass}`}>
+                            {stateLabel}
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="font-mono text-xs font-semibold tabular-nums text-text-primary">
-                          {formatRp(cc.amount)}
-                        </div>
-                        <div
-                          className={`text-[10px] font-mono mt-0.5 ${
-                            cc.isSettled ? "text-delta-positive" : "text-text-tertiary"
-                          }`}
-                        >
-                          {cc.isSettled
-                            ? cc.isAutoSettled
-                              ? "Auto-Paid"
-                              : "Settled"
-                            : "Scheduled"}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
               <p className="text-[11px] font-sans text-text-tertiary">
-                To modify card charges or record early settlement, use the Credit Cards tab.
+                To add card charges or record early installment payoff, use the Credit Cards tab.
               </p>
             </div>
           )}

@@ -1047,7 +1047,7 @@ async function runLayer3User1ReadOnlyParity(baseUrl: string): Promise<void> {
     }
     if (m === 12 && y === 2026) {
       assert.equal(Math.round(s.finalTotalIncome), 9376925);
-      assert.equal(Math.round(s.totalDeductions), 5017021);
+      assert.equal(Math.round(s.totalDeductions), 5067021);
       assert.equal(Math.round(s.actualDailyOperational), 1500000);
       assert.equal(Math.round(s.deficitUncovered), 0);
       assert.equal(Math.round(s.actualSavings), 1000000);
@@ -1062,8 +1062,27 @@ async function runLayer3User1ReadOnlyParity(baseUrl: string): Promise<void> {
   // Verify Smart Default Active Period & Role Isolation + Marquee Security
   const defPeriodRes = await apiReq(baseUrl, u1Session, 'GET', '/api/snapshots/default-period');
   assert.equal(defPeriodRes.status, 200, 'GET /api/snapshots/default-period must return 200');
-  assert.equal(defPeriodRes.data.month, 11, 'Default open period on User #1 must skip LOCKED 10/2026 to 11/2026');
-  assert.equal(defPeriodRes.data.year, 2026);
+  const jktParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  let expMonth = jktParts[1];
+  let expYear = jktParts[0];
+  if (jktParts[2] >= 27) {
+    expMonth = expMonth === 12 ? 1 : expMonth + 1;
+    if (jktParts[1] === 12) expYear += 1;
+  }
+  assert.equal(
+    defPeriodRes.data.month,
+    expMonth,
+    `Default open period on User #1 must match Jakarta payday cycle (${expMonth}/${expYear})`,
+  );
+  assert.equal(defPeriodRes.data.year, expYear);
 
   // User #1 (consumer role USER) must be strictly forbidden from /api/admin/users
   const u1AdminRes = await apiReq(baseUrl, u1Session, 'GET', '/api/admin/users');

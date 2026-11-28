@@ -2,6 +2,11 @@ import {
   calculateCardDueAmountForMonth,
   calculateCardInstallmentProgress,
   evaluateObligationSettlement,
+  hasManualPaidMarker,
+  setManualPaidMarker,
+  setManualUnpaidMarker,
+  setReservedMarker,
+  stripAllSettlementMarkers,
 } from './credit.utils';
 
 describe('credit.utils calculator', () => {
@@ -29,6 +34,64 @@ describe('credit.utils calculator', () => {
       expect(decBill.dueMonth).toBe(12);
       expect(decBill.dueYear).toBe(2026);
       expect(decBill.dueDateIso).toBe('2026-12-11');
+    });
+
+    it('supports scoped [MANUAL_PAID:YYYY-M] for early credit card settlement without affecting future cycles', () => {
+      const tagged = setManualPaidMarker('Permata 12x installment', true, '2026-12');
+      expect(tagged).toBe('Permata 12x installment [MANUAL_PAID:2026-12]');
+      expect(hasManualPaidMarker(tagged, '2026-12')).toBe(true);
+      expect(hasManualPaidMarker(tagged, '2027-1')).toBe(false);
+
+      const decEval = evaluateObligationSettlement({
+        periodMonth: 12,
+        periodYear: 2026,
+        dueDay: 11,
+        dbIsSettled: false,
+        notes: tagged,
+        periodScope: '2026-12',
+        now: new Date('2026-11-28T05:00:00.000Z'),
+      });
+      expect(decEval.isSettled).toBe(true);
+      expect(decEval.isAutoSettled).toBe(false);
+
+      const janEval = evaluateObligationSettlement({
+        periodMonth: 1,
+        periodYear: 2027,
+        dueDay: 11,
+        dbIsSettled: false,
+        notes: tagged,
+        periodScope: '2027-1',
+        now: new Date('2026-11-28T05:00:00.000Z'),
+      });
+      expect(janEval.isSettled).toBe(false);
+      expect(janEval.isAutoSettled).toBe(false);
+    });
+
+    it('preserves markers from other periods when toggling a different periodScope', () => {
+      let notes = setManualPaidMarker('Original note', true, '2026-12');
+      notes = setReservedMarker(notes, true, '2027-1');
+      expect(hasManualPaidMarker(notes, '2026-12')).toBe(true);
+      expect(notes).toContain('[RESERVED:2027-1]');
+
+      notes = setManualPaidMarker(notes, false, '2027-1');
+      expect(hasManualPaidMarker(notes, '2026-12')).toBe(true);
+
+      const withUnpaid = setManualUnpaidMarker(notes, true, '2026-12');
+      const unpaidEval = evaluateObligationSettlement({
+        periodMonth: 12,
+        periodYear: 2026,
+        dueDay: 11,
+        dbIsSettled: false,
+        notes: withUnpaid,
+        periodScope: '2026-12',
+        now: new Date('2026-11-28T05:00:00.000Z'),
+      });
+      expect(unpaidEval.isSettled).toBe(false);
+
+      const rePaid = setManualPaidMarker(withUnpaid, true, '2026-12');
+      expect(rePaid).not.toContain('[MANUAL_UNPAID:2026-12]');
+      expect(hasManualPaidMarker(rePaid, '2026-12')).toBe(true);
+      expect(stripAllSettlementMarkers(rePaid)).toBe('Original note');
     });
   });
 
