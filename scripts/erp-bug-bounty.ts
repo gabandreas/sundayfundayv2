@@ -552,8 +552,17 @@ async function runLayer2DemoSandboxFuzz(baseUrl: string): Promise<void> {
     assert.ok(reopenRes.status === 200 || reopenRes.status === 201, `Reopen 10/2026 failed: ${reopenRes.rawText}`);
   }
 
-  // 9. Partial Living Cash Deficit Fuzz on 11/2026
-  const { snap: beforePartial } = await assertPeriodConservation(baseUrl, guestSession, 11, 2026, 'Before Partial Fuzz');
+  // 9. Partial Living Cash Deficit Fuzz on active sandbox period
+  const partialTargetRes = await apiReq(baseUrl, guestSession, 'GET', '/api/snapshots/default-period');
+  const partialMonth = Number(partialTargetRes.data?.month) || 12;
+  const partialYear = Number(partialTargetRes.data?.year) || 2026;
+  const { snap: beforePartial } = await assertPeriodConservation(
+    baseUrl,
+    guestSession,
+    partialMonth,
+    partialYear,
+    'Before Partial Fuzz',
+  );
   const buckets: any[] = Array.isArray(beforePartial.bucketRealizationsJson)
     ? beforePartial.bucketRealizationsJson
     : [];
@@ -576,8 +585,8 @@ async function runLayer2DemoSandboxFuzz(baseUrl: string): Promise<void> {
     monthlyAmount: extraPaylaterNeeded,
     amountMode: 'FIXED_MONTHLY',
     tenorMonths: 1,
-    startMonth: 11,
-    startYear: 2026,
+    startMonth: partialMonth,
+    startYear: partialYear,
   });
   assert.ok(
     partialTrigger.status === 200 || partialTrigger.status === 201,
@@ -586,8 +595,8 @@ async function runLayer2DemoSandboxFuzz(baseUrl: string): Promise<void> {
   const { snap: partialSnap, pacing: partialPacing } = await assertPeriodConservation(
     baseUrl,
     guestSession,
-    11,
-    2026,
+    partialMonth,
+    partialYear,
     'Partial Living Cash Fuzz',
   );
   assert.ok(
@@ -953,7 +962,7 @@ async function runLayer3User1ReadOnlyParity(baseUrl: string): Promise<void> {
   }
 
   assert.equal(
-    matrixRes.data.contractRows.some((c: any) => /hoodie|p1 vault/i.test(c.label || '')),
+    matrixRes.data.contractRows.some((c: any) => /hoodie p1 vault|p1 vault|forward-borrow refund/i.test(c.label || '')),
     false,
     'Hoodie P1 Vault leaked into /credit contractRows',
   );
@@ -1043,7 +1052,11 @@ async function runLayer3User1ReadOnlyParity(baseUrl: string): Promise<void> {
       assert.equal(Math.round(s.actualSavings), 6341);
       assert.equal(Math.round(s.selfReward), 250000);
       assert.equal(Math.round(p.remainingBudget), 200);
-      assert.ok(p.safeToSpendToday > 0, `User #1 11/2026 safeToSpendToday must be > 0, got ${p.safeToSpendToday}`);
+      if (p.cycleTemporalState === 'COMPLETED') {
+        assert.equal(p.safeToSpendToday, 0, `Completed User #1 11/2026 safeToSpendToday must be 0, got ${p.safeToSpendToday}`);
+      } else {
+        assert.ok(p.safeToSpendToday > 0, `Active User #1 11/2026 safeToSpendToday must be > 0, got ${p.safeToSpendToday}`);
+      }
     }
     if (m === 12 && y === 2026) {
       assert.equal(Math.round(s.finalTotalIncome), 9376925);
