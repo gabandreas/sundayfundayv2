@@ -293,21 +293,30 @@ async function runLiveRedTeamAudit() {
     console.log('  [PASS] 2.5a SSRF payloads blocked (400) across webhook & LLM config endpoints');
 
     // b) IDOR / Cross-tenant & Privilege Escalation
-    const [adminPriv, crossSnap, crossRec] = await Promise.all([
+    const u1Login = await apiJson(`${API_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'cheeseburger',
+        password: process.env.USER1_PASSWORD || 'Djakarta2026Nov!@#',
+      }),
+    });
+    assert.equal(u1Login.status, 200, 'Read-only User #1 login for IDOR boundary check failed');
+    const u1Headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${u1Login.data.accessToken}`,
+    };
+
+    const [adminPriv, crossSnap, crossLineItem] = await Promise.all([
       apiJson(`${API_URL}/api/admin/users`, { headers: demoHeaders }),
       apiJson(`${API_URL}/api/snapshots/1/recalculate`, { method: 'POST', headers: demoHeaders, body: '{}' }),
-      apiJson(`${API_URL}/api/receivables/1/payments`, {
-        method: 'POST',
-        headers: demoHeaders,
-        body: JSON.stringify({ amountRp: 1000 }),
-      }),
+      apiJson(`${API_URL}/api/credit/line-items/48`, { method: 'DELETE', headers: demoHeaders }),
     ]);
     assert.equal(adminPriv.status, 403, `Sandbox accessed /api/admin/users (${adminPriv.status})`);
     assert.ok(crossSnap.status === 403 || crossSnap.status === 404, `Sandbox touched User #1 snapshot (${crossSnap.status})`);
-    assert.ok(crossRec.status === 403 || crossRec.status === 404, `Sandbox paid User #1 receivable (${crossRec.status})`);
-    console.log('  [PASS] 2.5b Privilege escalation & cross-tenant IDOR strictly blocked (403/404)');
+    assert.ok(crossLineItem.status === 403 || crossLineItem.status === 404, `Sandbox deleted User #1 line item (${crossLineItem.status})`);
 
-    // c) Concurrency Double-Spend Race Condition on Receivables
+    // c) Concurrency Double-Spend Race Condition & Cross-Tenant IDOR on Receivables & Portfolio (Sandbox-owned rows)
     const createRec = await apiJson(`${API_URL}/api/receivables`, {
       method: 'POST',
       headers: demoHeaders,
@@ -321,6 +330,35 @@ async function runLiveRedTeamAudit() {
     });
     assert.ok(createRec.status === 200 || createRec.status === 201, `Create receivable failed: ${createRec.text}`);
     const recId = createRec.data.id;
+
+    const createPort = await apiJson(`${API_URL}/api/portfolio`, {
+      method: 'POST',
+      headers: demoHeaders,
+      body: JSON.stringify({
+        name: 'SandboxIdorProbe',
+        assetClass: 'CASH',
+        costBasisRp: 50_000,
+        currentValueRp: 50_000,
+      }),
+    });
+    assert.ok(createPort.status === 200 || createPort.status === 201, `Create portfolio failed: ${createPort.text}`);
+    const portId = createPort.data.id;
+
+    const [crossRecPay, crossPortPatch] = await Promise.all([
+      apiJson(`${API_URL}/api/receivables/${recId}/payments`, {
+        method: 'POST',
+        headers: u1Headers,
+        body: JSON.stringify({ amountRp: 1000 }),
+      }),
+      apiJson(`${API_URL}/api/portfolio/${portId}`, {
+        method: 'PATCH',
+        headers: u1Headers,
+        body: JSON.stringify({ currentValueRp: 999 }),
+      }),
+    ]);
+    assert.equal(crossRecPay.status, 403, `Cross-tenant receivable payment returned ${crossRecPay.status}`);
+    assert.equal(crossPortPatch.status, 403, `Cross-tenant portfolio patch returned ${crossPortPatch.status}`);
+    console.log('  [PASS] 2.5b Privilege escalation & cross-tenant IDOR across Core & Phase 5 strictly blocked (403/404)');
 
     const raceResults = await Promise.all(
       Array.from({ length: 5 }, () =>
@@ -336,6 +374,12 @@ async function runLiveRedTeamAudit() {
     assert.equal(successes.length, 1, `Concurrency race allowed ${successes.length} full repayments instead of 1`);
     assert.equal(rejected.length, 4, `Expected 4 rejected concurrent repayments, got ${rejected.length}`);
     console.log('  [PASS] 2.5c 5-way concurrent double-repayment race atomically serialized (1 paid, 4 blocked)');
+
+    // Clean up temporary sandbox probes
+    await Promise.all([
+      apiJson(`${API_URL}/api/receivables/${recId}`, { method: 'DELETE', headers: demoHeaders }),
+      apiJson(`${API_URL}/api/portfolio/${portId}`, { method: 'DELETE', headers: demoHeaders }),
+    ]).catch(() => {});
 
     // d) MIME Upload Abuse, Numeric Overflow & Negative Guards
     const [svgUpload, negPortfolio, overflowRec] = await Promise.all([
