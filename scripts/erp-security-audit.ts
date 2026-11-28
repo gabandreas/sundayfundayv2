@@ -140,7 +140,13 @@ function runStaticSecurityAudit() {
     finSelectors.includes('ALLOWED_VISION_MIMES') && finSelectors.includes('image/webp'),
     'extractVisualStatementDiff must restrict image uploads to PNG/JPEG/WebP allowlist',
   );
-  console.log('  [PASS] 1.6 Concurrency lock, numeric @Max bounds & vision MIME allowlist verified');
+
+  const authMw = readRepoFile('apps/api/src/auth/auth.middleware.ts');
+  assert.ok(
+    authMw.includes('PUBLIC_UNAUTH_API_ROUTES') && authMw.includes("res.status(401)"),
+    'auth.middleware.ts must enforce fail-closed pre-validation auth before ValidationPipe executes',
+  );
+  console.log('  [PASS] 1.6 Concurrency lock, @Max bounds, vision MIME allowlist & pre-validation fail-closed auth verified');
 
   const prodSources = [
     ...collectSourceFiles(path.join(ROOT_DIR, 'apps/api/src'), ['.ts']),

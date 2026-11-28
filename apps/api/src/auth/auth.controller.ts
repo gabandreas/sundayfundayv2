@@ -231,7 +231,8 @@ export class AuthController {
 
   @Post('reset-demo')
   @HttpCode(HttpStatus.OK)
-  async resetDemo() {
+  async resetDemo(@Req() req: any) {
+    getUserIdOrThrow(req);
     return this.authService.resetDemoSandbox();
   }
 

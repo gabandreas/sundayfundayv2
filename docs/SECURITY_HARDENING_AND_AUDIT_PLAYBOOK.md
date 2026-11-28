@@ -69,6 +69,7 @@
 | Unfiltered vision MIME types (`image/svg+xml` risk) in `extractVisualStatementDiff` | Medium | Enforced strict PNG/JPEG/WebP allowlist & 6M char base64 cap in [`finance.selectors.ts`](../apps/api/src/finance/finance.selectors.ts) |
 | Next.js middleware `pathname.includes(".")` route bypass risk & backslash `next` redirect risk | Medium | Replaced dot-check with explicit static extension regex & hardened `buildSafeNextParam` in [`middleware.ts`](../apps/web/middleware.ts) |
 | Unneutralized user strings in Excel workbook exports | Low-Medium | Applied `neutralizeSpreadsheetCell` across string cells in [`email.workbook.ts`](../apps/api/src/email/email.workbook.ts) |
+| Pre-auth DTO schema enumeration (`400` before `401` when NestJS `ValidationPipe` executes prior to handler-level `getUserIdOrThrow`) & unauthenticated `/api/auth/reset-demo` | Medium | Enforced fail-closed pre-validation auth in [`auth.middleware.ts`](../apps/api/src/auth/auth.middleware.ts) via explicit `PUBLIC_UNAUTH_API_ROUTES` allowlist and gated `resetDemo` behind `getUserIdOrThrow` |
 
 ---
 

@@ -17,6 +17,25 @@ const MUST_CHANGE_PASSWORD_ALLOWLIST = new Set([
   '/api/auth/complete-first-login-password',
 ]);
 
+const PUBLIC_UNAUTH_API_ROUTES = new Set([
+  '/api/auth/login',
+  '/api/auth/refresh',
+  '/api/auth/session',
+  '/api/auth/demo-login',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+  '/api/auth/reset-password/validate',
+  '/api/auth/logout',
+  '/api/auth/pin/verify',
+  '/api/auth/biometric/challenge',
+  '/api/auth/biometric/verify',
+  '/api/auth/sso/providers',
+  '/api/auth/sso/exchange',
+  '/api/marquee/webhook',
+  '/api/marquee/mcp',
+  '/api/email/due-reminders/cron',
+]);
+
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
   constructor(private readonly prisma: PrismaService) {}
@@ -101,13 +120,12 @@ export class AuthMiddleware implements NestMiddleware {
             typeof user.tokenVersion === 'number' &&
             tokenPayload.tv !== user.tokenVersion
           ) {
+            tokenValid = false;
             (req as any).isAuthenticated = false;
             req.userId = undefined;
             req.sessionId = undefined;
             req.user = undefined;
-            next();
-            return;
-          }
+          } else {
 
           if (tokenValid && user.status === 'SUSPENDED') {
             res.status(403).json({
@@ -133,10 +151,30 @@ export class AuthMiddleware implements NestMiddleware {
           }
 
           req.user = user;
+          }
         }
       } catch {
         // Leave req.user undefined rather than synthesizing fallback privileges
       }
+    }
+
+    const rawUrl =
+      String((req as any).originalUrl || req.path || '')
+        .split('?')[0]
+        .replace(/\/+$/, '') || '/';
+
+    if (
+      !tokenValid &&
+      req.method !== 'OPTIONS' &&
+      rawUrl.startsWith('/api/') &&
+      !PUBLIC_UNAUTH_API_ROUTES.has(rawUrl) &&
+      (process.env.NODE_ENV !== 'test' || Boolean(authHeader))
+    ) {
+      res.status(401).json({
+        statusCode: 401,
+        message: 'Authentication required.',
+      });
+      return;
     }
 
     (req as any).isAuthenticated = tokenValid;

@@ -2,6 +2,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { isAllowedCorsOrigin } from '../main';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { AuthMiddleware } from './auth.middleware';
 import { PlatformOwnerGuard } from './roles.guard';
 import { RateLimiterService } from './rate-limiter.service';
 import { hashPassword } from './auth.utils';
@@ -147,6 +148,74 @@ describe('Production Security & CORS Hardening', () => {
 
       await controller.resumeRecurringSubscription(55, { isAuthenticated: true, userId: 4 } as any);
       expect(creditServiceMock.resumeRecurringSubscription).toHaveBeenCalledWith(55, 4);
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
+  });
+
+  it('rejects unauthenticated protected /api/* requests with 401 in AuthMiddleware before DTO ValidationPipe executes', async () => {
+    const middleware = new AuthMiddleware({ user: { findUnique: jest.fn() } } as any);
+    const prevEnv = process.env.NODE_ENV;
+    const makeRes = () => {
+      const res: any = { statusCode: 200, body: null };
+      res.status = jest.fn((code: number) => {
+        res.statusCode = code;
+        return res;
+      });
+      res.json = jest.fn((payload: any) => {
+        res.body = payload;
+        return res;
+      });
+      return res;
+    };
+
+    try {
+      process.env.NODE_ENV = 'production';
+
+      // Protected POST with empty body -> must return 401 before ValidationPipe runs
+      const res1 = makeRes();
+      const next1 = jest.fn();
+      await middleware.use(
+        { method: 'POST', originalUrl: '/api/finance/reconciler/extract-visual', headers: {} } as any,
+        res1,
+        next1,
+      );
+      expect(next1).not.toHaveBeenCalled();
+      expect(res1.statusCode).toBe(401);
+
+      // /api/auth/reset-demo without auth -> must return 401
+      const res2 = makeRes();
+      const next2 = jest.fn();
+      await middleware.use(
+        { method: 'POST', originalUrl: '/api/auth/reset-demo', headers: {} } as any,
+        res2,
+        next2,
+      );
+      expect(next2).not.toHaveBeenCalled();
+      expect(res2.statusCode).toBe(401);
+
+      // OPTIONS preflight -> must call next()
+      const resOpt = makeRes();
+      const nextOpt = jest.fn();
+      await middleware.use(
+        { method: 'OPTIONS', originalUrl: '/api/finance/reconciler/extract-visual', headers: {} } as any,
+        resOpt,
+        nextOpt,
+      );
+      expect(nextOpt).toHaveBeenCalled();
+
+      // Explicit public / token-authed endpoints -> must reach handlers
+      for (const publicPath of [
+        '/api/auth/login',
+        '/api/auth/session',
+        '/api/marquee/mcp',
+        '/api/email/due-reminders/cron',
+      ]) {
+        const r = makeRes();
+        const n = jest.fn();
+        await middleware.use({ method: 'POST', originalUrl: publicPath, headers: {} } as any, r, n);
+        expect(n).toHaveBeenCalled();
+      }
     } finally {
       process.env.NODE_ENV = prevEnv;
     }
