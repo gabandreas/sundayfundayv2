@@ -79,7 +79,7 @@ func RunAudit(req AuditRequest) AuditResult {
 		bulkMap[key{b.Year, b.Month}] = b
 	}
 
-	var findings []PeriodDriftFinding
+	findings := []PeriodDriftFinding{}
 	var totalSub, totalDed, totalWat int64
 
 	for _, b := range req.BulkBills {

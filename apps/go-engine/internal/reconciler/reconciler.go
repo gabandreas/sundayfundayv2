@@ -61,7 +61,8 @@ type ParseResult struct {
 
 var (
 	isoDateRx         = regexp.MustCompile(`\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b`)
-	dmyDateRx         = regexp.MustCompile(`\b(\d{1,2})[-/](\d{1,2})(?:[-/](20\d{2}))?\b`)
+	dmyDateRx         = regexp.MustCompile(`\b(\d{1,2})[-/](\d{1,2})(?:[-/](20\d{2}|\d{2}))?\b`)
+	dMonYRx           = regexp.MustCompile(`(?i)\b(\d{1,2})[-\s]+(jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)(?:[-\s]+(20\d{2}|\d{2}))?\b`)
 	amountRx          = regexp.MustCompile(`(?:Rp\.?\s*|IDR\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,9}(?:[.,]\d{2})?)\b(?:\s*(?:DB|CR))?`)
 	rpPrefixRx        = regexp.MustCompile(`(?i)\b(?:rp|idr)\.?\s*[\d.,]+`)
 	creditMarkerRx    = regexp.MustCompile(`(?i)(?:^\s*(?:rp\.?\s*|idr\s*)?\d[\d.,]*\s*(?:CR|KREDIT|CREDIT)\s*$|\d\s*CR\b|\bCR\s*$|\bTRSF E-BANKING CR\b|\bBI-FAST CR\b|\bMUTASI KREDIT\b)`)
@@ -70,6 +71,12 @@ var (
 	trailingCentsRx   = regexp.MustCompile(`[.,]\d{2}$`)
 	branchCodeZeroRx  = regexp.MustCompile(`^\d{4}$`)
 )
+
+var monthAbbrMap = map[string]int{
+	"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "mei": 5,
+	"jun": 6, "jul": 7, "aug": 8, "agu": 8, "sep": 9,
+	"oct": 10, "okt": 10, "nov": 11, "dec": 12, "des": 12,
+}
 
 const maxReconcilerRows = 500
 
@@ -108,7 +115,8 @@ func parseAmountRp(token string) int64 {
 }
 
 func splitLogicalRecords(rawText string) []string {
-	normalized := strings.ReplaceAll(strings.ReplaceAll(rawText, "\r\n", "\n"), "\r", "\n")
+	stripped := strings.TrimPrefix(rawText, "\xef\xbb\xbf")
+	normalized := strings.ReplaceAll(strings.ReplaceAll(stripped, "\r\n", "\n"), "\r", "\n")
 	var records []string
 	var cur strings.Builder
 	inQuotes := false
@@ -137,7 +145,7 @@ func splitLogicalRecords(rawText string) []string {
 	return records
 }
 
-func parseCsvCells(line string) []string {
+func parseDelimitedCells(line string, delim byte) []string {
 	var cells []string
 	var cur strings.Builder
 	inQuotes := false
@@ -153,7 +161,7 @@ func parseCsvCells(line string) []string {
 			}
 			continue
 		}
-		if ch == ',' && !inQuotes {
+		if ch == delim && !inQuotes {
 			cells = append(cells, strings.TrimSpace(cur.String()))
 			cur.Reset()
 			continue
@@ -181,13 +189,57 @@ func splitRowCells(line string) ([]string, string) {
 		}
 		return cells, "TSV"
 	}
+	if strings.Contains(line, ";") {
+		cells := parseDelimitedCells(line, ';')
+		if len(cells) >= 2 {
+			return cells, "SEMICOLON"
+		}
+	}
 	if strings.Contains(line, ",") {
-		cells := parseCsvCells(line)
+		cells := parseDelimitedCells(line, ',')
 		if len(cells) >= 2 {
 			return cells, "CSV"
 		}
 	}
 	return nil, "PLAIN"
+}
+
+type columnMap struct {
+	active    bool
+	dateCol   int
+	debitCol  int
+	creditCol int
+	saldoCol  int
+}
+
+func detectHeaderColumnMap(cells []string) (columnMap, bool) {
+	if len(cells) < 3 {
+		return columnMap{}, false
+	}
+	cm := columnMap{dateCol: -1, debitCol: -1, creditCol: -1, saldoCol: -1}
+	foundAny := false
+	for idx, raw := range cells {
+		h := strings.ToLower(strings.Trim(strings.TrimSpace(raw), `"'`))
+		switch {
+		case h == "tanggal" || h == "tgl" || h == "date" || h == "tanggal transaksi":
+			cm.dateCol = idx
+			foundAny = true
+		case h == "debit" || h == "debet" || h == "keluar" || h == "withdrawal":
+			cm.debitCol = idx
+			foundAny = true
+		case h == "kredit" || h == "credit" || h == "masuk" || h == "deposit":
+			cm.creditCol = idx
+			foundAny = true
+		case h == "saldo" || h == "balance" || h == "ending balance":
+			cm.saldoCol = idx
+			foundAny = true
+		}
+	}
+	if foundAny && (cm.debitCol >= 0 || cm.creditCol >= 0) {
+		cm.active = true
+		return cm, true
+	}
+	return columnMap{}, false
 }
 
 func isMetadataOrFooterRow(line string, cells []string) bool {
@@ -236,12 +288,31 @@ func extractDateIso(text string, defYear int) (string, string) {
 		dy, _ := strconv.Atoi(m[3])
 		return fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy), m[0]
 	}
+	if m := dMonYRx.FindStringSubmatch(cleaned); len(m) >= 3 {
+		dy, _ := strconv.Atoi(m[1])
+		mo := monthAbbrMap[strings.ToLower(m[2])]
+		yr := defYear
+		if len(m) >= 4 && m[3] != "" {
+			parsedYr, _ := strconv.Atoi(m[3])
+			if parsedYr < 100 {
+				parsedYr += 2000
+			}
+			yr = parsedYr
+		}
+		if mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
+			return fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy), m[0]
+		}
+	}
 	if m := dmyDateRx.FindStringSubmatch(cleaned); len(m) >= 3 {
 		dy, _ := strconv.Atoi(m[1])
 		mo, _ := strconv.Atoi(m[2])
 		yr := defYear
 		if len(m) == 4 && m[3] != "" {
-			yr, _ = strconv.Atoi(m[3])
+			parsedYr, _ := strconv.Atoi(m[3])
+			if parsedYr < 100 {
+				parsedYr += 2000
+			}
+			yr = parsedYr
 		}
 		if mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			return fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy), m[0]
@@ -327,6 +398,7 @@ func ParseStatementBatch(req ParseRequest) ParseResult {
 	rows := make([]ParsedRow, 0, len(lines))
 	var totalAmt int64
 	var newCount, dupCount, skippedCreditCount int
+	var colMap columnMap
 
 	for idx, raw := range lines {
 		if len(rows) >= maxReconcilerRows {
@@ -338,6 +410,12 @@ func ParseStatementBatch(req ParseRequest) ParseResult {
 		}
 
 		cells, formatKind := splitRowCells(line)
+		if formatKind != "PLAIN" {
+			if detectedMap, ok := detectHeaderColumnMap(cells); ok {
+				colMap = detectedMap
+				continue
+			}
+		}
 		if isMetadataOrFooterRow(line, cells) {
 			continue
 		}
@@ -350,44 +428,74 @@ func ParseStatementBatch(req ParseRequest) ParseResult {
 
 		if formatKind != "PLAIN" && len(cells) >= 2 {
 			dateColIdx := -1
-			for ci, c := range cells {
-				cClean := strings.TrimLeft(strings.TrimSpace(c), "'")
-				if strings.EqualFold(cClean, "PEND") {
-					dateColIdx = ci
-					dateIso = time.Now().Format("2006-01-02")
-					break
-				}
+			if colMap.active && colMap.dateCol >= 0 && colMap.dateCol < len(cells) {
+				cClean := strings.TrimLeft(strings.TrimSpace(cells[colMap.dateCol]), "'")
 				if d, tok := extractDateIso(cClean, defYear); tok != "" {
-					dateColIdx = ci
+					dateColIdx = colMap.dateCol
 					dateIso = d
 					dateMatchStr = tok
-					break
+				}
+			}
+			if dateColIdx == -1 {
+				for ci, c := range cells {
+					cClean := strings.TrimLeft(strings.TrimSpace(c), "'")
+					if strings.EqualFold(cClean, "PEND") {
+						dateColIdx = ci
+						dateIso = time.Now().Format("2006-01-02")
+						break
+					}
+					if d, tok := extractDateIso(cClean, defYear); tok != "" {
+						dateColIdx = ci
+						dateIso = d
+						dateMatchStr = tok
+						break
+					}
 				}
 			}
 			if dateColIdx == -1 {
 				dateIso = time.Now().Format("2006-01-02")
 			}
 
-			// Locate the true transaction amount column, preferring an explicit DB/CR amount cell
-			// and ignoring trailing Saldo columns (like KlikBCA col 5 after DB/CR col 4).
+			// Locate the true transaction amount column, preferring header-mapped Debit/Credit columns
+			// or explicit DB/CR amount cells, and ignoring trailing Saldo columns.
 			amountColIdx := -1
-			for ci := 0; ci < len(cells); ci++ {
-				if ci == dateColIdx {
+			if colMap.active && (colMap.debitCol >= 0 || colMap.creditCol >= 0) {
+				var debitAmt, creditAmt int64
+				if colMap.debitCol >= 0 && colMap.debitCol < len(cells) {
+					debitAmt = parseAmountRp(cells[colMap.debitCol])
+				}
+				if colMap.creditCol >= 0 && colMap.creditCol < len(cells) {
+					creditAmt = parseAmountRp(cells[colMap.creditCol])
+				}
+				if debitAmt <= 0 && creditAmt > 0 {
+					skippedCreditCount++
 					continue
 				}
-				cellTrim := strings.TrimSpace(cells[ci])
-				if creditMarkerRx.MatchString(cellTrim) {
-					isCreditInflow = true
-					amountColIdx = ci
-					break
+				if debitAmt > 0 {
+					amountRp = debitAmt
+					amountColIdx = colMap.debitCol
 				}
-				if debitCellRx.MatchString(cellTrim) && amountRx.MatchString(cellTrim) {
-					if m := amountRx.FindAllStringSubmatch(cellTrim, -1); len(m) > 0 {
-						last := m[len(m)-1]
-						if parsed := parseAmountRp(last[1]); parsed > 0 {
-							amountRp = parsed
-							amountColIdx = ci
-							break
+			}
+
+			if amountColIdx == -1 {
+				for ci := 0; ci < len(cells); ci++ {
+					if ci == dateColIdx {
+						continue
+					}
+					cellTrim := strings.TrimSpace(cells[ci])
+					if creditMarkerRx.MatchString(cellTrim) {
+						isCreditInflow = true
+						amountColIdx = ci
+						break
+					}
+					if debitCellRx.MatchString(cellTrim) && amountRx.MatchString(cellTrim) {
+						if m := amountRx.FindAllStringSubmatch(cellTrim, -1); len(m) > 0 {
+							last := m[len(m)-1]
+							if parsed := parseAmountRp(last[1]); parsed > 0 {
+								amountRp = parsed
+								amountColIdx = ci
+								break
+							}
 						}
 					}
 				}
@@ -401,7 +509,7 @@ func ParseStatementBatch(req ParseRequest) ParseResult {
 			// Fallback scan for standard CSV / TSV / PIPE without explicit DB/CR marker
 			if amountColIdx == -1 {
 				for ci := len(cells) - 1; ci >= 0; ci-- {
-					if ci == dateColIdx {
+					if ci == dateColIdx || (colMap.active && (ci == colMap.saldoCol || ci == colMap.creditCol)) {
 						continue
 					}
 					cellTrim := strings.TrimSpace(cells[ci])
@@ -426,6 +534,9 @@ func ParseStatementBatch(req ParseRequest) ParseResult {
 			var descParts []string
 			for ci, c := range cells {
 				if ci == dateColIdx || ci == amountColIdx {
+					continue
+				}
+				if colMap.active && (ci == colMap.saldoCol || ci == colMap.creditCol) {
 					continue
 				}
 				// Skip trailing Saldo column immediately after KlikBCA DB/CR column

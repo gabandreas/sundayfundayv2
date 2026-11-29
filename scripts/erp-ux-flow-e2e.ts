@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
+import { getSuperAdminPassword, getUser1Password } from './_env-auth';
 
 const isLive = process.argv.includes('--live');
 const urlArg = process.argv.find((a) => a.startsWith('--url='))?.slice(6);
@@ -46,11 +47,12 @@ async function main() {
   console.log(`=== SUNDAY FUNDAY ERP — HEADLESS DOM & UX FLOW E2E (${WEB_URL}) ===`);
 
   // 1. Verify API Auth & Role Separation first
-  const u1 = await loginApi('cheeseburger', 'Djakarta2026Nov!@#');
+  const u1Password = getUser1Password();
+  const u1 = await loginApi('cheeseburger', u1Password);
   assert.equal(u1.user.role, 'USER', `User #1 role must be USER, got ${u1.user.role}`);
   assert.equal(u1.user.blueprintType, 'SUPERADMIN_BESPOKE');
 
-  const superAdmin = await loginApi('superadmin', process.env.SYS_ADMIN_PASSWORD || 'SuperAdmin#2026!');
+  const superAdmin = await loginApi('superadmin', getSuperAdminPassword());
   assert.equal(superAdmin.user.role, 'SUPERADMIN', `superadmin role must be SUPERADMIN`);
 
   const executablePath = resolveBrowserExecutable();
@@ -339,6 +341,12 @@ async function main() {
       '/login',
       '/admin check must stay authenticated as consumer USER',
     );
+    await page.waitForFunction(
+      () =>
+        document.body.innerText.includes('Access Restricted') ||
+        document.body.innerText.includes('SUPERADMIN'),
+      { timeout: 15000 },
+    );
     const adminText = await page.evaluate(() => document.body.innerText);
     assert.ok(
       adminText.includes('Access Restricted') || adminText.includes('SUPERADMIN'),
@@ -467,7 +475,7 @@ async function main() {
       secBtn?.click();
     });
     await page.waitForFunction(
-      () => document.body.innerText.includes('Security & Admin Audit Log'),
+      () => document.body.innerText.includes('Security & System Logs'),
       { timeout: 10000 },
     );
     console.log(
@@ -568,7 +576,7 @@ async function main() {
     assert.equal(guardAudit.hasModal, false, 'Masked edit must block opening Budget Revision Modal');
     await page.click('.erp-toast-viewport button:not([aria-label="Dismiss notification"])');
     await page.waitForSelector('input[type="password"][placeholder="Enter password"]', { timeout: 5000 });
-    await page.type('input[type="password"][placeholder="Enter password"]', 'Djakarta2026Nov!@#');
+    await page.type('input[type="password"][placeholder="Enter password"]', u1Password);
     await page.click('form:has(input[placeholder="Enter password"]) button[type="submit"]');
     await page.waitForFunction(() => !document.body.innerText.includes('Rp •••••'), { timeout: 15000 });
 

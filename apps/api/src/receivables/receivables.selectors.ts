@@ -61,8 +61,42 @@ export class ReceivablesSelectors {
       };
     });
 
+    const byPerson = new Map<
+      string,
+      {
+        counterparty: string;
+        openRp: number;
+        collectedRp: number;
+        openCount: number;
+        overdueCount: number;
+      }
+    >();
+
+    for (const item of mapped) {
+      const personKey = String(item.counterparty || 'Unknown').trim();
+      const entry = byPerson.get(personKey) ?? {
+        counterparty: personKey,
+        openRp: 0,
+        collectedRp: 0,
+        openCount: 0,
+        overdueCount: 0,
+      };
+      entry.collectedRp += item.paidAmountRp;
+      if (item.status !== 'SETTLED' && item.status !== 'WRITTEN_OFF' && item.remainingRp > 0) {
+        entry.openRp += item.remainingRp;
+        entry.openCount += 1;
+        if (item.isOverdue) entry.overdueCount += 1;
+      }
+      byPerson.set(personKey, entry);
+    }
+
+    const perPersonSummary = Array.from(byPerson.values()).sort(
+      (a, b) => b.openRp - a.openRp || b.collectedRp - a.collectedRp,
+    );
+
     return {
       items: mapped,
+      perPersonSummary,
       summary: {
         totalOpenRp,
         collectedTotalRp,

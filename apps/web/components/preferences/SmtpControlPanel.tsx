@@ -512,7 +512,7 @@ export function SmtpControlPanel({
               <button
                 type="button"
                 onClick={() => setShowAppPassword((v) => !v)}
-                className="text-[11px] text-text-tertiary hover:text-text-primary font-mono cursor-pointer"
+                className="text-[11px] text-text-tertiary hover:text-text-primary font-sans cursor-pointer"
               >
                 {showAppPassword ? "Hide" : "Show"}
               </button>
@@ -591,7 +591,7 @@ export function SmtpControlPanel({
               <button
                 type="button"
                 onClick={() => setShowApiKey((v) => !v)}
-                className="text-[11px] text-text-tertiary hover:text-text-primary font-mono cursor-pointer"
+                className="text-[11px] text-text-tertiary hover:text-text-primary font-sans cursor-pointer"
               >
                 {showApiKey ? "Hide" : "Show"}
               </button>
@@ -635,14 +635,14 @@ export function SmtpControlPanel({
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="smtp-preview-locale" className="text-[11px] font-mono text-text-tertiary">
+            <label htmlFor="smtp-preview-locale" className="text-[11px] font-sans text-text-tertiary">
               Locale
             </label>
             <select
               id="smtp-preview-locale"
               value={previewLocale}
               onChange={(e) => setPreviewLocale(e.target.value as "EN" | "ID" | "ZH")}
-              className="px-2 py-1 rounded bg-canvas border border-border text-xs font-mono text-text-primary"
+              className="px-2 py-1 rounded bg-canvas border border-border text-xs font-sans text-text-primary"
             >
               <option value="EN">EN (English)</option>
               <option value="ID">ID (Indonesia)</option>

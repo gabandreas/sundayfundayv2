@@ -34,6 +34,9 @@ const PUBLIC_UNAUTH_API_ROUTES = new Set([
   '/api/marquee/webhook',
   '/api/marquee/mcp',
   '/api/email/due-reminders/cron',
+  '/api/cron/daily-digest',
+  '/api/cron/weekly-digest',
+  '/api/cron/housekeeping',
 ]);
 
 @Injectable()
@@ -168,6 +171,7 @@ export class AuthMiddleware implements NestMiddleware {
       req.method !== 'OPTIONS' &&
       rawUrl.startsWith('/api/') &&
       !PUBLIC_UNAUTH_API_ROUTES.has(rawUrl) &&
+      !rawUrl.startsWith('/api/telegram/webhook/') &&
       (process.env.NODE_ENV !== 'test' || Boolean(authHeader))
     ) {
       res.status(401).json({

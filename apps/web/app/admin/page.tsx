@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 import {
   AdminUserSummary,
   AdminAuditLogItem,
@@ -27,6 +29,7 @@ import {
   revokeAdminUserSessions,
   deleteAdminClient,
   fetchAdminAuditLogs,
+  fetchAdminHygieneStatus,
   fetchAdminUserConfig,
   updateAdminUserConfig,
   fetchAdminFeatureRequests,
@@ -37,6 +40,8 @@ import {
   updateAdminSecuritySettings,
   getAdminBackupDownloadUrl,
   restoreAdminBackup,
+  runAdminHygieneSweep,
+  updateAdminHygienePolicy,
   updateAdminCredentials,
   RestoreDryRunSummary,
 } from "@/lib/api";
@@ -116,6 +121,7 @@ type AdminTab = "ACCOUNTS" | "BLUEPRINT" | "REQUESTS" | "SECURITY";
 
 export default function AdminConsolePage() {
   const { user } = useAuth();
+  const { locale } = useLanguage();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<AdminTab>("ACCOUNTS");
   const [isLoading, setIsLoading] = useState(false);
@@ -140,6 +146,19 @@ export default function AdminConsolePage() {
   const [featureRequests, setFeatureRequests] = useState<CustomFeatureRequest[]>([]);
   const [securitySettings, setSecuritySettings] = useState<SecuritySettings | null>(null);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
+  const [hygieneStatus, setHygieneStatus] = useState<{
+    policy: { sessionIdleRevokeDays: number; sessionMaxAgeDays: number; expiredTokenPurgeDays?: number; auditLogRetentionDays: number; notificationRetentionDays: number };
+    lastSweepAtIso?: string | null;
+    tableCounts?: { refreshTokens: number; auditLogs: number; notifications: number };
+    eligibleForSweep: { staleActiveSessions: number; oldAuditLogs: number; oldNotifications: number };
+  } | null>(null);
+  const [hygieneBusy, setHygieneBusy] = useState(false);
+  const [policySaving, setPolicySaving] = useState(false);
+  const [policyDraft, setPolicyDraft] = useState({
+    sessionIdleRevokeDays: 7,
+    auditLogRetentionDays: 180,
+    notificationRetentionDays: 90,
+  });
 
   // Modals & form states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -211,16 +230,25 @@ export default function AdminConsolePage() {
     setIsLoading(true);
     setStatusMessage(null);
     try {
-      const [usersList, requestsList, sec, logsList] = await Promise.all([
+      const [usersList, requestsList, sec, logsList, hygiene] = await Promise.all([
         fetchAdminUsers(),
         fetchAdminFeatureRequests(),
         fetchAdminSecuritySettings(),
         fetchAdminAuditLogs(60).catch(() => []),
+        fetchAdminHygieneStatus().catch(() => null),
       ]);
       setUsers(usersList);
       setFeatureRequests(requestsList);
       setSecuritySettings(sec);
       setAuditLogs(logsList);
+      setHygieneStatus(hygiene);
+      if (hygiene?.policy) {
+        setPolicyDraft({
+          sessionIdleRevokeDays: hygiene.policy.sessionIdleRevokeDays ?? 7,
+          auditLogRetentionDays: hygiene.policy.auditLogRetentionDays ?? 180,
+          notificationRetentionDays: hygiene.policy.notificationRetentionDays ?? 90,
+        });
+      }
       if (usersList.length > 0 && !selectedUserId) {
         setSelectedUserId(usersList[0].id);
       }
@@ -657,7 +685,7 @@ export default function AdminConsolePage() {
           <div className="text-[11px] font-mono text-text-tertiary">
             System Administration
           </div>
-          <h1 className="text-2xl font-serif text-text-primary tracking-tight mt-1">
+          <h1 className="text-2xl font-display font-semibold text-text-primary tracking-tight mt-1">
             Platform Admin Console
           </h1>
           <p className="text-xs text-text-secondary mt-1">
@@ -707,10 +735,10 @@ export default function AdminConsolePage() {
       )}
 
       {/* Metric Cards Strip */}
-      <div className="rounded-lg border border-border bg-surface grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border-subtle">
+      <div className="rounded-xl erp-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border-subtle">
         <div className="p-4 min-w-0">
           <div className="text-[11px] font-sans text-text-tertiary">Total Accounts</div>
-          <div className="text-2xl font-serif font-medium text-text-primary mt-1 tabular-nums">
+          <div className="text-2xl font-display font-semibold tracking-tight text-text-primary mt-1 tabular-nums">
             {users.length}
           </div>
           <div className="text-[11px] text-text-secondary mt-1">
@@ -720,7 +748,7 @@ export default function AdminConsolePage() {
 
         <div className="p-4 min-w-0">
           <div className="text-[11px] font-sans text-text-tertiary">Active Snapshots</div>
-          <div className="text-2xl font-serif font-medium text-text-primary mt-1 tabular-nums">
+          <div className="text-2xl font-display font-semibold tracking-tight text-text-primary mt-1 tabular-nums">
             {users.reduce((sum, u) => sum + (u.snapshotCount || 0), 0)}
           </div>
           <div className="text-[11px] text-text-secondary mt-1">Stored across all tenants</div>
@@ -728,7 +756,7 @@ export default function AdminConsolePage() {
 
         <div className="p-4 min-w-0">
           <div className="text-[11px] font-sans text-text-tertiary">Pending Requests</div>
-          <div className="text-2xl font-serif font-medium text-text-primary mt-1 tabular-nums">
+          <div className="text-2xl font-display font-semibold tracking-tight text-text-primary mt-1 tabular-nums">
             {featureRequests.filter((r) => r.status === "SUBMITTED" || r.status === "IN_REVIEW").length}
           </div>
           <div className="text-[11px] text-text-secondary mt-1">Awaiting review or quotation</div>
@@ -754,7 +782,7 @@ export default function AdminConsolePage() {
           <button
             type="button"
             onClick={() => setActiveTab("ACCOUNTS")}
-            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-all duration-150 flex items-center gap-2 cursor-pointer ${
+            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
               activeTab === "ACCOUNTS"
                 ? "bg-slate-800/90 text-white shadow-sm border border-slate-700/60"
                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent"
@@ -767,7 +795,7 @@ export default function AdminConsolePage() {
           <button
             type="button"
             onClick={() => setActiveTab("BLUEPRINT")}
-            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-all duration-150 flex items-center gap-2 cursor-pointer ${
+            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
               activeTab === "BLUEPRINT"
                 ? "bg-slate-800/90 text-white shadow-sm border border-slate-700/60"
                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent"
@@ -780,7 +808,7 @@ export default function AdminConsolePage() {
           <button
             type="button"
             onClick={() => setActiveTab("REQUESTS")}
-            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-all duration-150 flex items-center gap-2 cursor-pointer ${
+            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
               activeTab === "REQUESTS"
                 ? "bg-slate-800/90 text-white shadow-sm border border-slate-700/60"
                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent"
@@ -793,7 +821,7 @@ export default function AdminConsolePage() {
           <button
             type="button"
             onClick={() => setActiveTab("SECURITY")}
-            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-all duration-150 flex items-center gap-2 cursor-pointer ${
+            className={`whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-colors duration-150 flex items-center gap-2 cursor-pointer ${
               activeTab === "SECURITY"
                 ? "bg-slate-800/90 text-white shadow-sm border border-slate-700/60"
                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent"
@@ -805,7 +833,7 @@ export default function AdminConsolePage() {
 
           <Link
             href="/admin/sql"
-            className="whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-all duration-150 flex items-center gap-2 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40 border border-emerald-500/30"
+            className="whitespace-nowrap text-xs font-medium px-3.5 py-2 rounded-md transition-colors duration-150 flex items-center gap-2 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40 border border-emerald-500/30"
           >
             <Terminal className="w-3.5 h-3.5 text-emerald-400" />
             <span>SQL Query Studio &rarr;</span>
@@ -962,7 +990,7 @@ export default function AdminConsolePage() {
               <select
                 value={selectedUserId || ""}
                 onChange={(e) => setSelectedUserId(parseInt(e.target.value, 10))}
-                className="px-3 py-1.5 text-xs rounded border border-border bg-surface text-text-primary font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
+                className="px-3 py-1.5 text-xs rounded border border-border bg-surface text-text-primary font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
               >
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -997,7 +1025,7 @@ export default function AdminConsolePage() {
                           : {}),
                       });
                     }}
-                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                   >
                     <option value="SUPERADMIN_BESPOKE">Bespoke Owner ERP</option>
                     {LIFE_STAGE_PRESET_CATALOG.map((p) => (
@@ -1020,7 +1048,7 @@ export default function AdminConsolePage() {
                         formulaEngineType: e.target.value as FormulaEngineType,
                       })
                     }
-                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                   >
                     <option value="DEBT_FIRST_WATERFALL">Debt-First Waterfall (Debt &amp; Living First)</option>
                     <option value="SAVINGS_FIRST_LOCK">Savings-First Lock (Pay Yourself First)</option>
@@ -1041,7 +1069,7 @@ export default function AdminConsolePage() {
                         uiDensityMode: e.target.value as UiDensityMode,
                       })
                     }
-                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                   >
                     <option value="COMMAND_COCKPIT">COMMAND_COCKPIT (Full 3-Col ERP)</option>
                     <option value="SIMPLE_CLARITY">SIMPLE_CLARITY (Minimalist / Senior 4-Card)</option>
@@ -1062,7 +1090,7 @@ export default function AdminConsolePage() {
                         payrollMode: e.target.value as any,
                       })
                     }
-                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                   >
                     <option value="SIMPLE_FIXED_SALARY">SIMPLE_FIXED_SALARY (Fixed Net Salary)</option>
                     <option value="BESPOKE_ATTENDANCE">BESPOKE_ATTENDANCE (Attendance & Allowances)</option>
@@ -1082,7 +1110,7 @@ export default function AdminConsolePage() {
                         profileMode: e.target.value as any,
                       })
                     }
-                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                   >
                     <option value="STANDARD_GENERAL">Standard Edition (Commercial)</option>
                     <option value="SUPERADMIN_BESPOKE">Bespoke Owner ERP</option>
@@ -1715,26 +1743,266 @@ export default function AdminConsolePage() {
 
           {/* SECTION 4: SECURITY & ADMIN AUDIT LOG */}
           <div className="p-6 rounded-lg border border-border bg-surface space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-text-secondary" />
                 <div>
                   <h3 className="text-sm font-medium text-text-primary">
-                    Security & Admin Audit Log
+                    {locale === "id"
+                      ? "Keamanan & Log Sistem"
+                      : locale === "zh"
+                        ? "安全与系统日志"
+                        : "Security & System Logs"}
                   </h3>
                   <p className="text-xs text-text-secondary mt-0.5">
-                    Recent account provisioning, password resets, session revocations, and configuration changes.
+                    {locale === "id"
+                      ? `Pencatatan akun, pencabutan sesi, dan pembersihan DB otomatis. Cabut sesi idle (${hygieneStatus?.policy.sessionIdleRevokeDays ?? 7} hari / maks ${hygieneStatus?.policy.sessionMaxAgeDays ?? 30} hari), hapus token kedaluwarsa (${hygieneStatus?.policy.expiredTokenPurgeDays ?? 7} hari), dan bersihkan log sistem >${hygieneStatus?.policy.auditLogRetentionDays ?? 180} hari.`
+                      : locale === "zh"
+                        ? `账号操作、会话吊销与数据库自动清理。空闲会话超过 ${hygieneStatus?.policy.sessionIdleRevokeDays ?? 7} 天自动吊销（最长 ${hygieneStatus?.policy.sessionMaxAgeDays ?? 30} 天），过期令牌 ${hygieneStatus?.policy.expiredTokenPurgeDays ?? 7} 天清理，系统日志保留 ${hygieneStatus?.policy.auditLogRetentionDays ?? 180} 天。`
+                        : `Account provisioning, session revocations, and automated DB hygiene. Auto-revokes idle sessions (${hygieneStatus?.policy.sessionIdleRevokeDays ?? 7}d idle / ${hygieneStatus?.policy.sessionMaxAgeDays ?? 30}d max), deletes expired tokens (${hygieneStatus?.policy.expiredTokenPurgeDays ?? 7}d), and auto-purges system logs older than ${hygieneStatus?.policy.auditLogRetentionDays ?? 180}d.`}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={loadData}
-                className="px-2.5 py-1 text-xs rounded border border-border hover:bg-surface-subtle text-text-secondary cursor-pointer"
-              >
-                Refresh
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={hygieneBusy}
+                  onClick={async () => {
+                    setHygieneBusy(true);
+                    const res = await runAdminHygieneSweep(false);
+                    setHygieneBusy(false);
+                    if (res.success) {
+                      setStatusMessage({
+                        type: "success",
+                        text: `Hygiene sweep completed: revoked ${res.revokedSessions ?? 0} idle sessions, purged ${res.purgedAuditLogs ?? 0} aged logs.`,
+                      });
+                      loadData();
+                    }
+                  }}
+                  className="px-2.5 py-1 text-xs rounded border border-border hover:bg-surface-subtle text-text-primary cursor-pointer disabled:opacity-50"
+                >
+                  {hygieneBusy
+                    ? locale === "id"
+                      ? "Memproses..."
+                      : locale === "zh"
+                        ? "清理中..."
+                        : "Running..."
+                    : locale === "id"
+                      ? "Jalankan Pembersihan"
+                      : locale === "zh"
+                        ? "立即执行清理"
+                        : "Run Hygiene Cleanup"}
+                </button>
+                <button
+                  type="button"
+                  onClick={loadData}
+                  className="px-2.5 py-1 text-xs rounded border border-border hover:bg-surface-subtle text-text-secondary cursor-pointer"
+                >
+                  {locale === "id" ? "Muat Ulang" : locale === "zh" ? "刷新" : "Refresh"}
+                </button>
+              </div>
             </div>
+
+            {hygieneStatus && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="px-3 py-2.5 rounded-lg border border-border bg-surface-subtle space-y-0.5">
+                    <div className="text-text-tertiary font-sans">
+                      {locale === "id"
+                        ? `Sesi Idle Siap Dicabut (>${hygieneStatus.policy.sessionIdleRevokeDays}h)`
+                        : locale === "zh"
+                          ? `待吊销空闲会话 (>${hygieneStatus.policy.sessionIdleRevokeDays}天)`
+                          : `Idle Sessions Eligible (>${hygieneStatus.policy.sessionIdleRevokeDays}d)`}
+                    </div>
+                    <div className="flex items-baseline justify-between">
+                      <span className="font-mono tabular-nums text-sm font-semibold text-text-primary">
+                        {hygieneStatus.eligibleForSweep.staleActiveSessions}
+                      </span>
+                      {hygieneStatus.tableCounts && (
+                        <span className="text-[11px] font-mono tabular-nums text-text-tertiary">
+                          {hygieneStatus.tableCounts.refreshTokens} total
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="px-3 py-2.5 rounded-lg border border-border bg-surface-subtle space-y-0.5">
+                    <div className="text-text-tertiary font-sans">
+                      {locale === "id"
+                        ? `Log Sistem Siap Dihapus (>${hygieneStatus.policy.auditLogRetentionDays}h)`
+                        : locale === "zh"
+                          ? `待清理历史日志 (>${hygieneStatus.policy.auditLogRetentionDays}天)`
+                          : `System Logs Eligible (>${hygieneStatus.policy.auditLogRetentionDays}d)`}
+                    </div>
+                    <div className="flex items-baseline justify-between">
+                      <span className="font-mono tabular-nums text-sm font-semibold text-text-primary">
+                        {hygieneStatus.eligibleForSweep.oldAuditLogs}
+                      </span>
+                      {hygieneStatus.tableCounts && (
+                        <span className="text-[11px] font-mono tabular-nums text-text-tertiary">
+                          {hygieneStatus.tableCounts.auditLogs} total
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="px-3 py-2.5 rounded-lg border border-border bg-surface-subtle space-y-0.5">
+                    <div className="text-text-tertiary font-sans">
+                      {locale === "id"
+                        ? `Notifikasi Lama (>${hygieneStatus.policy.notificationRetentionDays}h)`
+                        : locale === "zh"
+                          ? `待清理旧通知 (>${hygieneStatus.policy.notificationRetentionDays}天)`
+                          : `Notifications Eligible (>${hygieneStatus.policy.notificationRetentionDays}d)`}
+                    </div>
+                    <div className="flex items-baseline justify-between">
+                      <span className="font-mono tabular-nums text-sm font-semibold text-text-primary">
+                        {hygieneStatus.eligibleForSweep.oldNotifications}
+                      </span>
+                      {hygieneStatus.tableCounts && (
+                        <span className="text-[11px] font-mono tabular-nums text-text-tertiary">
+                          {hygieneStatus.tableCounts.notifications} total
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-border-subtle bg-canvas/60 p-3.5 flex flex-wrap items-end justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div>
+                      <label className="block text-[11px] font-sans text-text-tertiary mb-1">
+                        {locale === "id"
+                          ? "Cabut Otomatis Sesi Idle"
+                          : locale === "zh"
+                            ? "空闲会话自动吊销"
+                            : "Idle Session Auto-Revoke"}
+                      </label>
+                      <select
+                        value={policyDraft.sessionIdleRevokeDays}
+                        onChange={(e) =>
+                          setPolicyDraft((prev) => ({
+                            ...prev,
+                            sessionIdleRevokeDays: Number(e.target.value),
+                          }))
+                        }
+                        className="px-2.5 py-1.5 rounded border border-border bg-surface text-xs font-sans text-text-primary"
+                      >
+                        <option value={7}>
+                          {locale === "id" ? "7 hari (Disarankan)" : locale === "zh" ? "7 天（推荐）" : "7 days (Recommended)"}
+                        </option>
+                        <option value={14}>
+                          {locale === "id" ? "14 hari" : locale === "zh" ? "14 天" : "14 days"}
+                        </option>
+                        <option value={30}>
+                          {locale === "id" ? "30 hari" : locale === "zh" ? "30 天" : "30 days"}
+                        </option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-sans text-text-tertiary mb-1">
+                        {locale === "id"
+                          ? "Auto-Purge Log Sistem"
+                          : locale === "zh"
+                            ? "系统日志自动清理"
+                            : "System Log Auto-Purge"}
+                      </label>
+                      <select
+                        value={policyDraft.auditLogRetentionDays}
+                        onChange={(e) =>
+                          setPolicyDraft((prev) => ({
+                            ...prev,
+                            auditLogRetentionDays: Number(e.target.value),
+                          }))
+                        }
+                        className="px-2.5 py-1.5 rounded border border-border bg-surface text-xs font-sans text-text-primary"
+                      >
+                        <option value={90}>
+                          {locale === "id" ? "90 hari (3 bulan)" : locale === "zh" ? "90 天（3 个月）" : "90 days (3 months)"}
+                        </option>
+                        <option value={180}>
+                          {locale === "id" ? "180 hari (6 bulan)" : locale === "zh" ? "180 天（6 个月）" : "180 days (6 months)"}
+                        </option>
+                        <option value={365}>
+                          {locale === "id" ? "365 hari (12 bulan)" : locale === "zh" ? "365 天（12 个月）" : "365 days (12 months)"}
+                        </option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-sans text-text-tertiary mb-1">
+                        {locale === "id"
+                          ? "Retensi Notifikasi"
+                          : locale === "zh"
+                            ? "通知保留时长"
+                            : "Notification Retention"}
+                      </label>
+                      <select
+                        value={policyDraft.notificationRetentionDays}
+                        onChange={(e) =>
+                          setPolicyDraft((prev) => ({
+                            ...prev,
+                            notificationRetentionDays: Number(e.target.value),
+                          }))
+                        }
+                        className="px-2.5 py-1.5 rounded border border-border bg-surface text-xs font-sans text-text-primary"
+                      >
+                        <option value={60}>
+                          {locale === "id" ? "60 hari" : locale === "zh" ? "60 天" : "60 days"}
+                        </option>
+                        <option value={90}>
+                          {locale === "id" ? "90 hari (Disarankan)" : locale === "zh" ? "90 天（推荐）" : "90 days (Recommended)"}
+                        </option>
+                        <option value={180}>
+                          {locale === "id" ? "180 hari" : locale === "zh" ? "180 天" : "180 days"}
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {hygieneStatus.lastSweepAtIso && (
+                      <span className="text-[11px] font-sans text-text-tertiary">
+                        {locale === "id" ? "Pembersihan terakhir" : locale === "zh" ? "上次清理" : "Last sweep"}:{" "}
+                        <span className="font-mono tabular-nums text-text-secondary">
+                          {new Date(hygieneStatus.lastSweepAtIso).toLocaleString()}
+                        </span>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={policySaving}
+                      onClick={async () => {
+                        setPolicySaving(true);
+                        const res = await updateAdminHygienePolicy(policyDraft);
+                        setPolicySaving(false);
+                        if (res.success) {
+                          setStatusMessage({
+                            type: "success",
+                            text: `Retention policy saved (${policyDraft.sessionIdleRevokeDays}d idle revoke, ${policyDraft.auditLogRetentionDays}d log purge, ${policyDraft.notificationRetentionDays}d notifications).`,
+                          });
+                          loadData();
+                        } else {
+                          setStatusMessage({
+                            type: "error",
+                            text: res.error || "Failed to update retention policy.",
+                          });
+                        }
+                      }}
+                      className="erp-btn-primary px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      {policySaving
+                        ? locale === "id"
+                          ? "Menyimpan..."
+                          : locale === "zh"
+                            ? "保存中..."
+                            : "Saving..."
+                        : locale === "id"
+                          ? "Simpan Kebijakan Retensi"
+                          : locale === "zh"
+                            ? "保存保留策略"
+                            : "Save Retention Policy"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {auditLogs.length === 0 ? (
               <div className="text-xs text-text-tertiary font-sans py-3">
@@ -1783,11 +2051,12 @@ export default function AdminConsolePage() {
 
       {/* PROVISION CLIENT ACCOUNT MODAL */}
       {isCreateModalOpen && (
+        <OverlayPortal>
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Provision Client Account"
-          className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-50 p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-[60] p-4 animate-in fade-in duration-150"
         >
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-surface p-6 shadow-2xl animate-in zoom-in-95 duration-150">
             <h3 className="text-base font-medium text-text-primary">Provision Client Account</h3>
@@ -1860,10 +2129,10 @@ export default function AdminConsolePage() {
                     onChange={(e) =>
                       setCreateForm({ ...createForm, role: e.target.value as UserRole })
                     }
-                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                   >
-                    <option value="STANDARD_MEMBER">STANDARD_MEMBER</option>
-                    <option value="BESPOKE_CLIENT">BESPOKE_CLIENT</option>
+                    <option value="STANDARD_MEMBER">Standard Member</option>
+                    <option value="BESPOKE_CLIENT">Bespoke Client</option>
                   </select>
                 </div>
                 <div>
@@ -1882,7 +2151,7 @@ export default function AdminConsolePage() {
                             : [...SUNDAY_FUNDAY_STANDARD_MODULES],
                       })
                     }
-                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                    className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                   >
                     <option value="STANDARD_GENERAL">Sunday Funday Standard</option>
                     <option value="SUPERADMIN_BESPOKE">Bespoke Full ERP</option>
@@ -1937,7 +2206,7 @@ export default function AdminConsolePage() {
                         tempPassword: generateClientTempPassword(14),
                       })
                     }
-                    className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                    className="text-[11px] font-sans text-emerald-400 hover:text-emerald-300 cursor-pointer"
                   >
                     Generate Password
                   </button>
@@ -2060,11 +2329,13 @@ export default function AdminConsolePage() {
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
 
       {/* ONE-TIME CREDENTIALS HANDOFF DIALOG */}
       {credentialsDialog && (
-        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-50 p-4">
+        <OverlayPortal>
+        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-[60] p-4">
           <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between">
               <div>
@@ -2143,11 +2414,13 @@ export default function AdminConsolePage() {
             </div>
           </div>
         </div>
+        </OverlayPortal>
       )}
 
       {/* RESET CLIENT PASSWORD MODAL */}
       {resetTargetUser && (
-        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-50 p-4">
+        <OverlayPortal>
+        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-[60] p-4">
           <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-2xl">
             <h3 className="text-base font-medium text-text-primary">
               Reset Temporary Password
@@ -2212,11 +2485,13 @@ export default function AdminConsolePage() {
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
 
       {/* DELETE CLIENT CONFIRMATION MODAL */}
       {deleteTargetUser && (
-        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-50 p-4">
+        <OverlayPortal>
+        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-[60] p-4">
           <div className="w-full max-w-md rounded-xl border border-negative/40 bg-surface p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-medium text-text-primary">
               Delete Client Workspace
@@ -2243,11 +2518,13 @@ export default function AdminConsolePage() {
             </div>
           </div>
         </div>
+        </OverlayPortal>
       )}
 
       {/* REVIEW & QUOTE FEATURE REQUEST DRAWER */}
       {editingRequest && (
-        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-50 p-4 animate-in fade-in duration-150">
+        <OverlayPortal>
+        <div className="fixed inset-0 bg-canvas/85 flex items-center justify-center z-[60] p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-lg rounded-xl border border-border bg-surface p-6 shadow-2xl animate-in zoom-in-95 duration-150">
             <h3 className="text-base font-medium text-text-primary">
               Review Request #{editingRequest.id}
@@ -2264,13 +2541,13 @@ export default function AdminConsolePage() {
                   onChange={(e) =>
                     setRequestUpdateForm({ ...requestUpdateForm, status: e.target.value as any })
                   }
-                  className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-mono"
+                  className="w-full px-3 py-2 text-xs rounded border border-border bg-surface-subtle text-text-primary font-sans"
                 >
-                  <option value="SUBMITTED">SUBMITTED</option>
-                  <option value="IN_REVIEW">IN_REVIEW</option>
-                  <option value="APPROVED_QUOTED">APPROVED_QUOTED</option>
-                  <option value="IMPLEMENTED">IMPLEMENTED</option>
-                  <option value="REJECTED">REJECTED</option>
+                  <option value="SUBMITTED">Submitted</option>
+                  <option value="IN_REVIEW">In Review</option>
+                  <option value="APPROVED_QUOTED">Approved / Quoted</option>
+                  <option value="IMPLEMENTED">Implemented</option>
+                  <option value="REJECTED">Rejected</option>
                 </select>
               </div>
 
@@ -2326,6 +2603,7 @@ export default function AdminConsolePage() {
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

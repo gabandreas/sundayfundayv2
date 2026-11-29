@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import type ExcelJS from "exceljs";
 import { Transaction } from "./api";
 import { formatTransactionType, formatSourceType, formatDate } from "./utils";
 
@@ -9,64 +9,108 @@ export interface LedgerExportOptions {
   transactions: Transaction[];
 }
 
-export function exportLedgerToExcel({
+function neutralizeSpreadsheetCell(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+function autoFitSheetColumns(ws: ExcelJS.Worksheet, minWidth = 10, maxWidth = 44) {
+  ws.columns.forEach((col) => {
+    let maxLen = minWidth;
+    col.eachCell?.({ includeEmpty: true }, (cell) => {
+      const raw = cell.value === null || cell.value === undefined ? "" : String(cell.value);
+      if (raw.length + 3 > maxLen) {
+        maxLen = Math.min(maxWidth, raw.length + 3);
+      }
+    });
+    col.width = maxLen;
+  });
+}
+
+export async function exportLedgerToExcel({
   month,
   year,
   snapshotStatus = "DRAFT",
   transactions,
 }: LedgerExportOptions) {
-  // 1. Prepare Transactions Sheet Data
-  const txRows = transactions.map((t) => ({
-    ID: t.id,
-    Date: formatDate(t.date),
-    Description: t.label,
-    Type: formatTransactionType(t.type),
-    Source: formatSourceType(t.sourceType) || "Manual",
-    "Amount (IDR)": t.amount,
-  }));
+  const ExcelJSImport = await import("exceljs");
+  const ExcelJSRuntime =
+    (ExcelJSImport as unknown as { default?: typeof ExcelJS }).default ?? ExcelJSImport;
+  const wb = new ExcelJSRuntime.Workbook();
+  wb.creator = "Sunday Funday ERP";
+  wb.created = new Date();
 
-  const wsTransactions = XLSX.utils.json_to_sheet(txRows);
+  const wsTransactions = wb.addWorksheet("Transactions", {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  wsTransactions.addRow(["ID", "Date", "Description", "Type", "Source", "Amount (IDR)"]);
+  const headerRow = wsTransactions.getRow(1);
+  headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  headerRow.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF16202A" },
+  };
 
-  // Auto-fit column widths
-  wsTransactions["!cols"] = [
-    { wch: 8 },  // ID
-    { wch: 15 }, // Date
-    { wch: 35 }, // Description
-    { wch: 15 }, // Type
-    { wch: 18 }, // Source
-    { wch: 18 }, // Amount
-  ];
+  for (const t of transactions) {
+    const row = wsTransactions.addRow([
+      t.id,
+      neutralizeSpreadsheetCell(formatDate(t.date)),
+      neutralizeSpreadsheetCell(t.label),
+      neutralizeSpreadsheetCell(formatTransactionType(t.type)),
+      neutralizeSpreadsheetCell(formatSourceType(t.sourceType) || "Manual"),
+      Math.round(Number(t.amount) || 0),
+    ]);
+    row.getCell(6).numFmt = "#,##0";
+  }
+  autoFitSheetColumns(wsTransactions, 8, 42);
 
-  // 2. Prepare Summary Sheet Data
   const totalInflow = transactions
     .filter((t) => t.type === "INCOME")
     .reduce((sum, t) => sum + t.amount, 0);
-
   const totalOutflow = transactions
     .filter((t) => t.type === "DEDUCTION" || t.type === "CREDIT_BILL")
     .reduce((sum, t) => sum + t.amount, 0);
-
   const netCashflow = totalInflow - totalOutflow;
 
-  const summaryRows = [
-    { Metric: "Period", Value: `${month.toString().padStart(2, "0")}/${year}` },
-    { Metric: "Snapshot Status", Value: snapshotStatus },
-    { Metric: "Total Transactions", Value: transactions.length },
-    { Metric: "Total Inflow (Income)", Value: totalInflow },
-    { Metric: "Total Outflow (Deductions & Debt)", Value: totalOutflow },
-    { Metric: "Net Cashflow", Value: netCashflow },
-    { Metric: "Exported At", Value: new Date().toISOString().replace("T", " ").substring(0, 19) },
+  const wsSummary = wb.addWorksheet("Summary", {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  wsSummary.addRow(["Metric", "Value"]);
+  const sumHeader = wsSummary.getRow(1);
+  sumHeader.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  sumHeader.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF16202A" },
+  };
+
+  const summaryRows: Array<[string, string | number]> = [
+    ["Period", `${month.toString().padStart(2, "0")}/${year}`],
+    ["Snapshot Status", neutralizeSpreadsheetCell(snapshotStatus)],
+    ["Total Transactions", transactions.length],
+    ["Total Inflow (Income)", Math.round(totalInflow)],
+    ["Total Outflow (Deductions & Debt)", Math.round(totalOutflow)],
+    ["Net Cashflow", Math.round(netCashflow)],
+    ["Exported At", new Date().toISOString().replace("T", " ").substring(0, 19)],
   ];
+  for (const [metric, val] of summaryRows) {
+    const r = wsSummary.addRow([metric, typeof val === "string" ? neutralizeSpreadsheetCell(val) : val]);
+    if (typeof val === "number") {
+      r.getCell(2).numFmt = "#,##0";
+    }
+  }
+  autoFitSheetColumns(wsSummary, 16, 36);
 
-  const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-  wsSummary["!cols"] = [{ wch: 32 }, { wch: 25 }];
-
-  // 3. Create Workbook & Append Sheets
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, wsTransactions, "Transactions");
-  XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
-
-  // 4. Download file
-  const fileName = `Ledger_${year}_${month.toString().padStart(2, "0")}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Ledger_${year}_${month.toString().padStart(2, "0")}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }

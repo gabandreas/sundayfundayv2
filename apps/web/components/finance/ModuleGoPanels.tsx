@@ -28,6 +28,7 @@ export function TrueHourlyLifeEnergyPanel({
   intel: IntelligenceBundleResponse | null;
 }) {
   const { isAmountsMasked } = usePrivacyMask();
+  const { locale } = useLanguage();
   const { t } = useLanguage();
   const [probeAmount, setProbeAmount] = useState<number>(350000);
 
@@ -54,7 +55,7 @@ export function TrueHourlyLifeEnergyPanel({
           <div className="text-[11px] font-sans text-text-tertiary">
             {t("intel.trueHourlyWage")}
           </div>
-          <div className="font-serif text-2xl text-delta-positive mt-1 erp-tabular-currency">
+          <div className="font-display text-2xl font-semibold tracking-tight text-delta-positive mt-1 erp-tabular-currency">
             {formatRupiah(trueWage, isAmountsMasked)}/hr
           </div>
           <div className="text-[11px] text-text-tertiary mt-1">
@@ -162,6 +163,7 @@ export function EnvelopesAndSinkingPanel({
   intel: IntelligenceBundleResponse | null;
 }) {
   const { isAmountsMasked } = usePrivacyMask();
+  const { locale } = useLanguage();
   const { updateStudioConfig } = usePerspective();
   const [savingPolicyId, setSavingPolicyId] = useState<string | null>(null);
   const [policyMsg, setPolicyMsg] = useState<string | null>(null);
@@ -191,7 +193,7 @@ export function EnvelopesAndSinkingPanel({
       <div className="rounded-lg border border-border bg-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-border-subtle">
         <div className="p-4 min-w-0">
           <div className="text-[11px] font-sans text-text-tertiary">Savings Runway</div>
-          <div className="font-serif text-2xl text-text-primary mt-1 tabular-nums">
+          <div className="font-display text-2xl font-semibold tracking-tight text-text-primary mt-1 tabular-nums">
             {env.ageOfMoneyDays} Days
           </div>
           <div className="text-[11px] text-text-tertiary mt-1">Cash &amp; savings buffer at current pace</div>
@@ -308,6 +310,7 @@ export function DebtPayoffOptimizerPanel({
   initialIntel: IntelligenceBundleResponse | null;
 }) {
   const { isAmountsMasked } = usePrivacyMask();
+  const { locale } = useLanguage();
   const [lumpSum, setLumpSum] = useState<number>(1000000);
   const [customIntel, setCustomIntel] = useState<IntelligenceBundleResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -398,6 +401,7 @@ export function BulkStatementReconcilerPanel({
   externalVersion?: number;
 }) {
   const { isAmountsMasked } = usePrivacyMask();
+  const { locale } = useLanguage();
   const [rawText, setRawText] = useState(
     "2026-11-16, Coffee Shop QRIS, Rp 34.200\n2026-11-18, Commuter Ride, Rp 28.500\n2026-11-21, Cloud Hosting Credit Card, Rp 145.000",
   );
@@ -463,10 +467,20 @@ export function BulkStatementReconcilerPanel({
         <div>
           <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
             <FileSpreadsheet className="w-4 h-4 text-text-tertiary" />
-            <span>Statement &amp; Bank Mutation Bulk Parser &amp; Reconciler</span>
+            <span>
+              {locale === "id"
+                ? "Parser Massal Mutasi & Tagihan"
+                : locale === "zh"
+                  ? "批量流水与账单解析器"
+                  : "Statement & Bank Mutation Bulk Parser"}
+            </span>
           </h3>
           <p className="text-xs text-text-tertiary mt-0.5">
-            Paste raw CSV or bank/QRIS/e-wallet statement lines to auto-detect paycycle cutoffs and duplicates.
+            {locale === "id"
+              ? "Tempel baris CSV atau mutasi bank/QRIS/e-wallet untuk deteksi cutoff siklus dan duplikat otomatis."
+              : locale === "zh"
+                ? "粘贴 CSV 或银行/二维码/电子钱包流水，自动识别账单截账日并去重。"
+                : "Paste raw CSV or bank/QRIS/e-wallet statement lines to auto-detect paycycle cutoffs and duplicates."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -475,9 +489,27 @@ export function BulkStatementReconcilerPanel({
             onChange={(e) => setDefaultMethod(e.target.value as any)}
             className="bg-canvas border border-border rounded px-2.5 py-1.5 text-xs text-text-secondary"
           >
-            <option value="CASH">Default: Cash / Bank / QRIS</option>
-            <option value="PAYLATER">Default: PayLater (Cutoff Auto-Route)</option>
-            <option value="CREDIT_CARD">Default: Credit Card (Statement Cutoff)</option>
+            <option value="CASH">
+              {locale === "id"
+                ? "Default: Tunai / Bank / QRIS"
+                : locale === "zh"
+                  ? "默认：现金 / 银行 / 二维码"
+                  : "Default: Cash / Bank / QRIS"}
+            </option>
+            <option value="PAYLATER">
+              {locale === "id"
+                ? "Default: PayLater (Otomatis Cutoff)"
+                : locale === "zh"
+                  ? "默认：PayLater（自动匹配账期）"
+                  : "Default: PayLater (Cutoff Auto-Route)"}
+            </option>
+            <option value="CREDIT_CARD">
+              {locale === "id"
+                ? "Default: Kartu Kredit (Cutoff Tagihan)"
+                : locale === "zh"
+                  ? "默认：信用卡（按账单日匹配）"
+                  : "Default: Credit Card (Statement Cutoff)"}
+            </option>
           </select>
           <button
             type="button"
@@ -603,6 +635,7 @@ export function NetWorthReservoirsPanel({
   intel: IntelligenceBundleResponse | null;
 }) {
   const { isAmountsMasked } = usePrivacyMask();
+  const { locale } = useLanguage();
   if (!intel) return null;
   const nw = intel.networth;
   const accounts = intel.effectiveAssetAccounts ?? intel.studioConfig.assetAccountsTable;
@@ -612,7 +645,7 @@ export function NetWorthReservoirsPanel({
       <div className="rounded-lg border border-border bg-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-border-subtle">
         <div className="p-4 min-w-0">
           <div className="text-[11px] font-sans text-text-tertiary">Cash &amp; Savings Balances</div>
-          <div className="font-serif text-2xl text-text-primary mt-1 erp-tabular-currency">
+          <div className="font-display text-2xl font-semibold tracking-tight text-text-primary mt-1 erp-tabular-currency">
             {formatRupiah(nw.totalAssetsRp, isAmountsMasked)}
           </div>
           <div className="text-[11px] text-delta-positive font-mono mt-1">
@@ -633,7 +666,7 @@ export function NetWorthReservoirsPanel({
         <div className="p-4 min-w-0">
           <div className="text-[11px] font-sans text-text-tertiary">Cash &amp; Savings vs. Debt</div>
           <div
-            className={`font-serif text-2xl mt-1 erp-tabular-currency ${
+            className={`font-display text-2xl font-semibold tracking-tight mt-1 erp-tabular-currency ${
               nw.totalNetWorthRp >= 0 ? "text-delta-positive" : "text-delta-negative"
             }`}
           >
@@ -722,6 +755,7 @@ export function WealthForecaster12MPanel({
   intel: IntelligenceBundleResponse | null;
 }) {
   const { isAmountsMasked } = usePrivacyMask();
+  const { locale } = useLanguage();
   if (!intel) return null;
   const fc = intel.forecaster;
 
@@ -732,7 +766,7 @@ export function WealthForecaster12MPanel({
           <div className="text-[11px] font-sans text-text-tertiary">
             {intel.dynamicMilestone?.labelEn ?? "Debt Payoff Target"}
           </div>
-          <div className="font-serif text-2xl text-delta-positive mt-1">
+          <div className="font-display text-2xl font-semibold tracking-tight text-delta-positive mt-1">
             {intel.dynamicMilestone?.targetDateLabel ?? fc.spinjamFreedomDate}
           </div>
           <div className="text-[11px] text-text-tertiary mt-1">
@@ -758,7 +792,7 @@ export function WealthForecaster12MPanel({
         </div>
         <div className="p-4 min-w-0">
           <div className="text-[11px] font-sans text-text-tertiary">Zero-Leak 12M Wealth</div>
-          <div className="font-serif text-2xl text-delta-positive mt-1 erp-tabular-currency">
+          <div className="font-display text-2xl font-semibold tracking-tight text-delta-positive mt-1 erp-tabular-currency">
             {formatRupiah(fc.projected12MWealthZeroLeakRp, isAmountsMasked)}
           </div>
           <div className="text-[11px] text-text-tertiary mt-1">

@@ -2,14 +2,60 @@
 
 import React, { useRef } from "react";
 import { PreferencesTabKey, handleTabListKeyDown } from "@/lib/tabs";
+import { useLanguage } from "@/context/LanguageContext";
 
-const PREFERENCES_TABS: Array<{ id: PreferencesTabKey; label: string }> = [
-  { id: "formula", label: "Formula & Priority" },
-  { id: "instruments", label: "Methods & Accounts" },
-  { id: "templates", label: "Routine & Buckets" },
-  { id: "display", label: "Display, Account & AI" },
-  { id: "notifications", label: "Alerts & Email" },
-  { id: "backup", label: "Backup & Restore" },
+const PREFERENCES_TABS: Array<{
+  id: PreferencesTabKey;
+  labels: Record<"en" | "id" | "zh", string>;
+}> = [
+  {
+    id: "formula",
+    labels: {
+      en: "Formula & Priority",
+      id: "Formula & Prioritas",
+      zh: "公式与优先级",
+    },
+  },
+  {
+    id: "instruments",
+    labels: {
+      en: "Methods & Accounts",
+      id: "Metode & Rekening",
+      zh: "支付方式与账户",
+    },
+  },
+  {
+    id: "templates",
+    labels: {
+      en: "Routine & Buckets",
+      id: "Rutin & Pos Dana",
+      zh: "常规账单与预算池",
+    },
+  },
+  {
+    id: "display",
+    labels: {
+      en: "Display, Account & AI",
+      id: "Tampilan, Akun & AI",
+      zh: "显示、账户与 AI",
+    },
+  },
+  {
+    id: "notifications",
+    labels: {
+      en: "Alerts & Email",
+      id: "Pengingat & Email",
+      zh: "提醒与邮件",
+    },
+  },
+  {
+    id: "backup",
+    labels: {
+      en: "Backup & Restore",
+      id: "Cadangan & Pulihkan",
+      zh: "备份与恢复",
+    },
+  },
 ];
 
 interface PreferencesNavProps {
@@ -23,6 +69,8 @@ export function PreferencesNav({
   onSelectTab,
   hideFormula = false,
 }: PreferencesNavProps) {
+  const { locale } = useLanguage();
+  const safeLoc = locale === "id" || locale === "zh" ? locale : "en";
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const visibleTabs = hideFormula
     ? PREFERENCES_TABS.filter((tab) => tab.id !== "formula")
@@ -31,7 +79,13 @@ export function PreferencesNav({
   return (
     <div
       role="tablist"
-      aria-label="Configuration sections"
+      aria-label={
+        safeLoc === "id"
+          ? "Bagian pengaturan"
+          : safeLoc === "zh"
+            ? "设置分类"
+            : "Configuration sections"
+      }
       className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border"
     >
       {visibleTabs.map((tab, idx) => {
@@ -64,7 +118,7 @@ export function PreferencesNav({
                 : "border-transparent text-text-tertiary hover:text-text-secondary"
             }`}
           >
-            {tab.label}
+            {tab.labels[safeLoc]}
           </button>
         );
       })}

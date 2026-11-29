@@ -1,6 +1,6 @@
 # Security Hardening & Ethical-Hack Audit Playbook (`mondaymondayv2`)
 
-**Mandatory Pre-Flight Reading:** Read this playbook alongside `AGENTS.md`, `CLAUDE.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, and `docs/TDD_AND_ERROR_CATALOG.md` before building any new endpoint, external integration, file parser, webhook, UI route, or frontend component.
+**Mandatory Pre-Flight Reading:** Read this playbook alongside `AGENTS.md`, `docs/SESSION_HANDOFF_AND_ROADMAP.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, and `docs/TDD_AND_ERROR_CATALOG.md` before building any new endpoint, external integration, file parser, webhook, UI route, or frontend component.
 
 ---
 
@@ -37,6 +37,8 @@
 - Every new controller and route is **authenticated by default** using `getUserIdOrThrow(req)` and scoped by `userId` from the verified JWT/session — NEVER trust body/query `userId` for authorization.
 - Secret / webhook / cron comparisons (such as `X-Cron-Secret`) MUST use `constantTimeSecretEquals` (`crypto.timingSafeEqual` over fixed-length SHA-256 digests).
 - Auth bypasses, seeded `NODE_ENV === 'test'` fallbacks, and brute-force exemptions must NEVER activate in `production`.
+- Session hygiene policy (`AuthService` + `HousekeepingService`): access tokens expire in `30m`, idle refresh tokens are auto-revoked after configurable inactivity (default `7d`, bounds `1..90d`, `AUTO_IDLE_REVOKE`) with `30d` absolute cap, expired/revoked tokens are physically purged after `7d`, and `AuditLog` rows older than configurable retention (default `180d` / 6 months, bounds `30..730d`) auto-purge via `/api/cron/daily-digest` and a non-serverless 12h sweep. Retention policy is configurable by Superadmin via `PATCH /api/admin/hygiene/policy` (`HYGIENE_POLICY_UPDATED` audited).
+- Per-user sliding-window endpoint rate limits (`RateLimiterService.checkEndpointQuota`): `POST /api/finance/reconciler/extract-visual` capped at `20 req / 15 min` per `userId`, and `POST /api/marquee/chat` + `/chat/stream` capped at `60 req / 15 min` per `userId` (`429 Too Many Requests` on burst). Statement reconciliation applies record `STATEMENT_RECONCILIATION_APPLIED` in `AuditLog`.
 
 ### 1.5 Multi-Tenant Isolation & Financial Concurrency Safety
 - Every mutable service (`create`/`update`/`delete`/`recordPayment`) MUST verify `existing.userId === userId` (`ForbiddenException` on mismatch).

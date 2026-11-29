@@ -324,7 +324,7 @@ export function DebtFreedomTimeline({
                 <div className="space-y-1">
                   <div className="h-2 w-full bg-surface-subtle rounded-full overflow-hidden border border-border-subtle">
                     <div
-                      className="h-full bg-delta-positive transition-all duration-300 rounded-full"
+                      className="h-full bg-delta-positive transition-[width] duration-300 rounded-full"
                       style={{
                         width: `${Math.min(100, Math.max(0, p.tenorProgressPercent))}%`,
                       }}

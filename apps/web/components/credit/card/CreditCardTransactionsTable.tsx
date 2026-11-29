@@ -476,7 +476,7 @@ export function CreditCardTransactionsTable({
                                 onChange={(e) =>
                                   setEndMonthInput(parseInt(e.target.value, 10))
                                 }
-                                className="px-2 py-1 rounded bg-surface border border-border text-xs font-mono text-text-primary"
+                                className="px-2 py-1 rounded bg-surface border border-border text-xs font-sans text-text-primary"
                               >
                                 {MONTH_OPTIONS.map((m) => (
                                   <option key={m.value} value={m.value}>

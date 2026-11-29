@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ArrowRight,
   Wallet,
+  Loader2,
 } from "lucide-react";
 import {
   GlobalConfig,
@@ -300,8 +301,8 @@ export function PaydayWizardClient({
           </div>
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <div className="text-[10px] font-mono text-text-tertiary">Progress</div>
-              <div className="font-serif text-xl text-text-primary tabular-nums">
+              <div className="text-[11px] font-sans text-text-tertiary">Progress</div>
+              <div className="font-display text-xl font-semibold tracking-tight text-text-primary tabular-nums">
                 {completedSteps} / 4 Steps
               </div>
             </div>
@@ -315,7 +316,7 @@ export function PaydayWizardClient({
           rightActions={
             <div className="flex items-center gap-4">
               <div className="text-right">
-                <div className="text-[10px] font-mono text-text-tertiary">
+                <div className="text-[11px] font-sans text-text-tertiary">
                   Checklist Progress
                 </div>
                 <div className="font-display text-2xl text-text-primary tabular-nums">
@@ -324,7 +325,7 @@ export function PaydayWizardClient({
               </div>
               <Link
                 href={`/?month=${month}&year=${year}`}
-                className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium"
+                className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-sans font-medium"
               >
                 <span>Open Overview</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -338,7 +339,7 @@ export function PaydayWizardClient({
 
       {statusMessage && (
         <div
-          className={`px-4 py-2.5 rounded border text-xs font-mono ${
+          className={`px-4 py-2.5 rounded border text-xs font-sans erp-section-reveal ${
             statusMessage.ok
               ? "border-delta-positive/40 bg-[rgba(16,183,141,0.08)] text-delta-positive"
               : "border-urgency/40 bg-[rgba(255,56,56,0.08)] text-urgency"
@@ -351,7 +352,7 @@ export function PaydayWizardClient({
       {/* 4 Guided Steps (Balanced 2x2 Grid on Desktop) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* STEP 1: CONFIRM PAYCHECK & WORKING DAYS */}
-        <section className="rounded-lg border border-border bg-surface p-5 space-y-4">
+        <section className="rounded-xl erp-card p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-border-subtle pb-3">
             <div className="flex items-center gap-2">
               {step1Done ? (
@@ -360,15 +361,15 @@ export function PaydayWizardClient({
                 <Circle className="w-4 h-4 text-text-tertiary shrink-0" />
               )}
               <div>
-                <div className="text-[10px] font-mono text-text-tertiary">Step 1</div>
-                <h2 className="text-sm font-semibold text-text-primary">
+                <div className="text-[11px] font-sans text-text-tertiary">Step 1</div>
+                <h2 className="text-sm font-sans font-semibold text-text-primary">
                   Confirm Paycheck &amp; Working Days ({periodLabel})
                 </h2>
               </div>
             </div>
             <Link
               href={`/payroll?month=${month}&year=${year}`}
-              className="text-[11px] font-mono text-text-secondary hover:text-text-primary hover:underline"
+              className="text-xs font-sans font-medium text-text-secondary hover:text-text-primary hover:underline"
             >
               Edit Payroll
             </Link>
@@ -376,13 +377,13 @@ export function PaydayWizardClient({
 
           <div className="grid grid-cols-2 divide-x divide-border-subtle border-y border-border-subtle py-2.5 text-xs">
             <div className="pr-3">
-              <div className="text-[10px] font-mono text-text-tertiary">Final Net Income</div>
-              <div className="font-mono text-base font-semibold text-text-primary mt-1 tabular-nums">
+              <div className="text-[11px] font-sans text-text-tertiary">Final Net Income</div>
+              <div className="font-mono text-base font-semibold text-text-primary mt-1 erp-tabular-currency">
                 {formatRp(snapshot?.finalTotalIncome ?? 0)}
               </div>
             </div>
             <div className="pl-3">
-              <div className="text-[10px] font-mono text-text-tertiary">Working Days &amp; Payout</div>
+              <div className="text-[11px] font-sans text-text-tertiary">Working Days &amp; Payout</div>
               <div className="font-mono text-base font-semibold text-text-primary mt-1 tabular-nums">
                 {snapshot?.totalWorkingDays ?? payroll?.totalWorkingDays ?? 0}d ·{" "}
                 {snapshot?.payrollPayoutDate
@@ -392,8 +393,8 @@ export function PaydayWizardClient({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-xs text-text-tertiary">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span className="text-xs font-sans text-text-tertiary">
               {isCycleLocked
                 ? "Cycle locked - calculations frozen."
                 : "Verify attendance days and THR/bonus adjustments before paying bills."}
@@ -402,16 +403,16 @@ export function PaydayWizardClient({
               type="button"
               disabled={!snapshot || isCycleLocked || busyAction === "recalc"}
               onClick={() => void handleRecalculate()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-border bg-canvas hover:bg-surface-hover text-xs font-mono text-text-primary disabled:opacity-40 cursor-pointer"
+              className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${busyAction === "recalc" ? "animate-spin" : ""}`} />
-              <span>Recalculate</span>
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${busyAction === "recalc" ? "animate-spin" : ""}`} />
+              <span>{busyAction === "recalc" ? "Recalculating..." : "Recalculate"}</span>
             </button>
           </div>
         </section>
 
         {/* STEP 2: LOCK PREVIOUS PERIOD */}
-        <section className="rounded-lg border border-border bg-surface p-5 space-y-4">
+        <section className="rounded-xl erp-card p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-border-subtle pb-3">
             <div className="flex items-center gap-2">
               {step2Done ? (
@@ -420,14 +421,14 @@ export function PaydayWizardClient({
                 <Unlock className="w-4 h-4 text-caution shrink-0" />
               )}
               <div>
-                <div className="text-[10px] font-mono text-text-tertiary">Step 2</div>
-                <h2 className="text-sm font-semibold text-text-primary">
+                <div className="text-[11px] font-sans text-text-tertiary">Step 2</div>
+                <h2 className="text-sm font-sans font-semibold text-text-primary">
                   Close &amp; Lock Prior Cycle ({prevLabel})
                 </h2>
               </div>
             </div>
-            <span className="text-[11px] font-mono text-text-tertiary">
-              {prevSnapshot ? prevSnapshot.status : "PRE-HISTORY"}
+            <span className="text-[11px] font-sans font-medium text-text-tertiary">
+              {prevSnapshot ? formatHumanStatus(prevSnapshot.status) : "Pre-history"}
             </span>
           </div>
 
@@ -435,21 +436,21 @@ export function PaydayWizardClient({
             <div className="space-y-3">
               <div className="grid grid-cols-2 divide-x divide-border-subtle border-y border-border-subtle py-2.5 text-xs">
                 <div className="pr-3">
-                  <div className="text-[10px] font-mono text-text-tertiary">{prevLabel} Funded P1</div>
-                  <div className="font-mono text-sm font-semibold text-delta-positive mt-1 tabular-nums">
+                  <div className="text-[11px] font-sans text-text-tertiary">{prevLabel} Funded Savings</div>
+                  <div className="font-mono text-sm font-semibold text-delta-positive mt-1 erp-tabular-currency">
                     {formatRp(prevSnapshot.actualSavings ?? 0)}
                   </div>
                 </div>
                 <div className="pl-3">
-                  <div className="text-[10px] font-mono text-text-tertiary">{prevLabel} Living Pool</div>
-                  <div className="font-mono text-sm font-semibold text-text-primary mt-1 tabular-nums">
+                  <div className="text-[11px] font-sans text-text-tertiary">{prevLabel} Living Pool</div>
+                  <div className="font-mono text-sm font-semibold text-text-primary mt-1 erp-tabular-currency">
                     {formatRp(prevSnapshot.actualDailyOperational ?? 0)}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-xs text-text-tertiary">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span className="text-xs font-sans text-text-tertiary">
                   {prevSnapshot.status === "LOCKED"
                     ? `${prevLabel} is cleanly finalized and archived.`
                     : `Lock ${prevLabel} to freeze historical numbers and roll surplus forward.`}
@@ -459,23 +460,27 @@ export function PaydayWizardClient({
                     type="button"
                     disabled={busyAction === "lock-prev"}
                     onClick={() => void handleLockPrevious()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded erp-btn-primary text-xs font-mono font-medium hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded erp-btn-primary text-xs font-sans font-medium hover:opacity-90 disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <Lock className="w-3.5 h-3.5" />
+                    {busyAction === "lock-prev" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                    )}
                     <span>{busyAction === "lock-prev" ? "Locking..." : `Lock ${prevLabel}`}</span>
                   </button>
                 )}
               </div>
             </div>
           ) : (
-            <div className="text-xs text-text-tertiary py-4">
+            <div className="text-xs font-sans text-text-tertiary py-4">
               No prior open snapshot before {periodLabel}. Prior cycle closing step complete.
             </div>
           )}
         </section>
 
         {/* STEP 3: SETTLE MANDATORY DUE-DATE BILLS */}
-        <section className="rounded-lg border border-border bg-surface p-5 space-y-4 flex flex-col">
+        <section className="rounded-xl erp-card p-5 space-y-4 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
             <div className="flex items-center gap-2">
               {step3Done ? (
@@ -484,78 +489,96 @@ export function PaydayWizardClient({
                 <Circle className="w-4 h-4 text-caution shrink-0" />
               )}
               <div>
-                <div className="text-[10px] font-mono text-text-tertiary">Step 3</div>
-                <h2 className="text-sm font-semibold text-text-primary">
+                <div className="text-[11px] font-sans text-text-tertiary">Step 3</div>
+                <h2 className="text-sm font-sans font-semibold text-text-primary">
                   Settle Mandatory Due-Date Bills ({lineItems.length - unsettledCount}/{lineItems.length} settled)
                 </h2>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="text-xs font-mono text-text-secondary tabular-nums">
-                Settled: <strong className="text-text-primary">{formatRp(settledLineItemsRp)}</strong> /{" "}
-                {formatRp(totalLineItemsRp)}
+              <div className="text-xs font-sans text-text-secondary">
+                Settled:{" "}
+                <strong className="font-mono text-text-primary erp-tabular-currency">
+                  {formatRp(settledLineItemsRp)}
+                </strong>{" "}
+                /{" "}
+                <span className="font-mono erp-tabular-currency">{formatRp(totalLineItemsRp)}</span>
               </div>
               {unsettledCount > 0 && !isCycleLocked && (
                 <button
                   type="button"
                   disabled={busyAction === "settle-all"}
                   onClick={() => void handleSettleAll()}
-                  className="px-3 py-1.5 rounded erp-btn-primary text-xs font-mono font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded erp-btn-primary text-xs font-sans font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  {busyAction === "settle-all" ? "Settling..." : `Settle All (${unsettledCount})`}
+                  {busyAction === "settle-all" && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  )}
+                  <span>
+                    {busyAction === "settle-all" ? "Settling..." : `Settle All (${unsettledCount})`}
+                  </span>
                 </button>
               )}
             </div>
           </div>
 
           {lineItems.length === 0 ? (
-            <div className="text-xs text-text-tertiary py-4">
+            <div className="text-xs font-sans text-text-tertiary py-4">
               No itemized PayLater or Personal Debt line items recorded for {periodLabel}.
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1">
-              {lineItems.map((item) => (
-                <div
-                  key={item.id}
-                  className={`flex items-center justify-between gap-3 px-3 py-2 rounded border text-xs ${
-                    item.isSettled
-                      ? "border-delta-positive/30 bg-[rgba(16,183,141,0.05)]"
-                      : "border-border-subtle bg-surface-subtle/30"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-text-primary truncate">{item.title}</div>
-                    <div className="text-[10px] font-mono text-text-tertiary mt-0.5">
-                      {formatHumanStatus(item.category)}
-                      {item.dueDateIso ? ` · Due ${item.dueDateIso.slice(0, 10)}` : ""}
+              {lineItems.map((item) => {
+                const isItemBusy = busyAction === `item:${item.id}`;
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex items-center justify-between gap-3 px-3 py-2 rounded border text-xs transition-colors ${
+                      item.isSettled
+                        ? "border-delta-positive/30 bg-[rgba(16,183,141,0.05)]"
+                        : "border-border-subtle bg-surface-subtle/30"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-sans font-medium text-text-primary truncate">{item.title}</div>
+                      <div className="text-[11px] font-sans text-text-tertiary mt-0.5">
+                        {formatHumanStatus(item.category)}
+                        {item.dueDateIso ? (
+                          <>
+                            {" · Due "}
+                            <span className="font-mono tabular-nums">{item.dueDateIso.slice(0, 10)}</span>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="font-mono font-semibold text-text-primary erp-tabular-currency">
+                        {formatRp(item.monthlyAmount)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isCycleLocked || isItemBusy}
+                        onClick={() => void handleToggleItem(item)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-sans font-medium transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                          item.isSettled
+                            ? "border-delta-positive/50 text-delta-positive bg-canvas"
+                            : "border-border text-text-secondary hover:text-text-primary bg-canvas"
+                        }`}
+                      >
+                        {isItemBusy && <Loader2 className="w-3 h-3 animate-spin shrink-0" />}
+                        <span>{isItemBusy ? "Updating..." : item.isSettled ? "Settled" : "Settle"}</span>
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="font-mono font-semibold text-text-primary tabular-nums">
-                      {formatRp(item.monthlyAmount)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isCycleLocked || busyAction === `item:${item.id}`}
-                      onClick={() => void handleToggleItem(item)}
-                      className={`px-2 py-1 rounded border text-[11px] font-mono cursor-pointer disabled:opacity-40 ${
-                        item.isSettled
-                          ? "border-delta-positive/50 text-delta-positive bg-canvas"
-                          : "border-border text-text-secondary hover:text-text-primary bg-canvas"
-                      }`}
-                    >
-                      {item.isSettled ? "Settled" : "Settle"}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
 
         {/* STEP 4: ACTIVATE DAILY LIVING POOL & CONFIRM P1 SAVINGS */}
-        <section className="rounded-lg border border-border bg-surface p-5 space-y-4 flex flex-col justify-between">
+        <section className="rounded-xl erp-card p-5 space-y-4 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
             <div className="flex items-center gap-2">
               {step4Done ? (
@@ -564,8 +587,8 @@ export function PaydayWizardClient({
                 <Wallet className="w-4 h-4 text-text-secondary shrink-0" />
               )}
               <div>
-                <div className="text-[10px] font-mono text-text-tertiary">Step 4</div>
-                <h2 className="text-sm font-semibold text-text-primary">
+                <div className="text-[11px] font-sans text-text-tertiary">Step 4</div>
+                <h2 className="text-sm font-sans font-semibold text-text-primary">
                   Activate Daily Living Pool &amp; Confirm Core Savings Deposit
                 </h2>
               </div>
@@ -574,24 +597,27 @@ export function PaydayWizardClient({
 
           <div className="grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle border-y border-border-subtle py-3 text-xs">
             <div className="sm:col-span-4 sm:pr-3 pb-3 sm:pb-0">
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 Funded Daily Living Pool
               </div>
-              <div className="font-display text-xl text-text-primary mt-1 tabular-nums">
+              <div className="font-display text-xl text-text-primary mt-1 erp-tabular-currency">
                 {formatRp(snapshot?.actualDailyOperational ?? 0)}
               </div>
               {(snapshot?.deficitUncovered ?? 0) > 0 && (
-                <div className="text-[11px] font-mono text-urgency mt-1">
-                  Budget Shortfall: {formatRp(snapshot?.deficitUncovered ?? 0)}
+                <div className="text-[11px] font-sans text-urgency mt-1">
+                  Budget Shortfall:{" "}
+                  <span className="font-mono erp-tabular-currency">
+                    {formatRp(snapshot?.deficitUncovered ?? 0)}
+                  </span>
                 </div>
               )}
             </div>
 
             <div className="sm:col-span-4 sm:px-3 py-3 sm:py-0">
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 Routine Envelopes Funded
               </div>
-              <div className="font-mono text-base font-semibold text-text-primary mt-1 tabular-nums">
+              <div className="font-mono text-base font-semibold text-text-primary mt-1 erp-tabular-currency">
                 {formatRp(
                   (snapshot?.transport ?? 0) +
                     (snapshot?.internet ?? 0) +
@@ -599,41 +625,50 @@ export function PaydayWizardClient({
                     (snapshot?.haircut ?? 0),
                 )}
               </div>
-              <div className="text-[11px] text-text-tertiary mt-1">
+              <div className="text-[11px] font-sans text-text-tertiary mt-1">
                 Pre-ringfenced alongside Debt &amp; Living
               </div>
             </div>
 
-            <div className="sm:col-span-4 sm:pl-3 pt-3 sm:pt-0 flex flex-col justify-between">
+            <div className="sm:col-span-4 sm:pl-3 pt-3 sm:pt-0 flex flex-col justify-between gap-2.5">
               <div>
-                <div className="text-[10px] font-mono text-text-tertiary">
+                <div className="text-[11px] font-sans text-text-tertiary">
                   Core Savings Transfer
                 </div>
-                <div className="font-mono text-lg font-semibold text-delta-positive mt-1 tabular-nums">
+                <div className="font-mono text-lg font-semibold text-delta-positive mt-1 erp-tabular-currency">
                   {formatRp(plannedP1Savings)}
                 </div>
                 {isDepositConfirmed && plannedP1Savings > 0 && (
                   <div className="text-[11px] font-sans text-delta-positive mt-1">
-                    Recorded {formatRp(recordedDepositRp > 0 ? recordedDepositRp : plannedP1Savings)} in Savings.
+                    Recorded{" "}
+                    <span className="font-mono erp-tabular-currency">
+                      {formatRp(recordedDepositRp > 0 ? recordedDepositRp : plannedP1Savings)}
+                    </span>{" "}
+                    in Savings.
                   </div>
                 )}
               </div>
-              <div className="pt-2">
+              <div>
                 {plannedP1Savings > 0 ? (
                   <button
                     type="button"
                     disabled={busyAction === "confirm-p1" || isDepositConfirmed}
                     onClick={() => void handleConfirmP1Deposit()}
-                    className="w-full px-3 py-1.5 rounded erp-btn-primary text-xs font-mono font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded erp-btn-primary text-xs font-sans font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
-                    {isDepositConfirmed
-                      ? "Deposit Confirmed"
-                      : busyAction === "confirm-p1"
-                        ? "Confirming..."
-                        : "Confirm Savings Deposit"}
+                    {busyAction === "confirm-p1" && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    )}
+                    <span>
+                      {isDepositConfirmed
+                        ? "Deposit Confirmed"
+                        : busyAction === "confirm-p1"
+                          ? "Confirming..."
+                          : "Confirm Savings Deposit"}
+                    </span>
                   </button>
                 ) : (
-                  <span className="text-[11px] font-mono text-text-tertiary">
+                  <span className="text-[11px] font-sans text-text-tertiary">
                     Core savings funded surplus is Rp 0 this cycle (debt &amp; essentials prioritized first).
                   </span>
                 )}

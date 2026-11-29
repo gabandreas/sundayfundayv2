@@ -76,5 +76,8 @@ describe('ReportsSelectors Phase 5 (Spending Leaks, Cost of Debt & Annual SPT Su
     expect(annual.dec31AssetSnapshot.portfolioHoldingsRp).toBe(1_050_000);
     expect(annual.dec31AssetSnapshot.openReceivablesRp).toBe(150_000);
     expect(annual.dec31LiabilitySnapshot.unsettledRemainingRp).toBeGreaterThan(0);
+    expect(annual.taxEstimate).toBeDefined();
+    expect(annual.taxEstimate.ptkpCode).toBe('TK/0');
+    expect(annual.taxEstimate.monthlyBreakdown.length).toBe(12);
   });
 });

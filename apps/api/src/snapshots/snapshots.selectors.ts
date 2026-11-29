@@ -281,26 +281,45 @@ export class SnapshotsSelectors {
           where: { userId, isActive: true, isRecurring: true },
           orderBy: { id: 'asc' },
         });
-        for (const tpl of recurringTemplates) {
-          let amount = Math.round(Number(tpl.defaultAmount) || 0);
-          if (tpl.calcType === 'PERCENT_OF_BASE') {
-            amount = Math.round((Number(config.baseSalary) || 0) * ((Number(tpl.defaultAmount) || 0) / 100));
-          } else if (tpl.calcType === 'PER_WORKING_DAY') {
-            amount = Math.round((Number(tpl.defaultAmount) || 0) * (snapshot.totalWorkingDays ?? 0));
-          }
-          if (amount > 0) {
-            await this.prisma.payrollPeriodAdjustment.create({
-              data: {
-                userId,
-                snapshotId: snapshot.id,
-                templateId: tpl.id,
-                label: tpl.label,
-                stage: tpl.stage,
-                amount,
-                notes: tpl.notes,
-              },
+        const rowsToCreate = recurringTemplates
+          .map((tpl) => {
+            let amount = Math.round(Number(tpl.defaultAmount) || 0);
+            if (tpl.calcType === 'PERCENT_OF_BASE') {
+              amount = Math.round(
+                (Number(config.baseSalary) || 0) * ((Number(tpl.defaultAmount) || 0) / 100),
+              );
+            } else if (tpl.calcType === 'PER_WORKING_DAY') {
+              amount = Math.round(
+                (Number(tpl.defaultAmount) || 0) * (snapshot.totalWorkingDays ?? 0),
+              );
+            }
+            return amount > 0
+              ? {
+                  userId,
+                  snapshotId: snapshot.id,
+                  templateId: tpl.id,
+                  label: tpl.label,
+                  stage: tpl.stage,
+                  amount,
+                  notes: tpl.notes,
+                }
+              : null;
+          })
+          .filter((row): row is NonNullable<typeof row> => row !== null);
+
+        if (rowsToCreate.length > 0) {
+          if (typeof this.prisma.payrollPeriodAdjustment.createMany === 'function') {
+            const res = await this.prisma.payrollPeriodAdjustment.createMany({
+              data: rowsToCreate,
             });
-            seededCount++;
+            seededCount += res?.count ?? rowsToCreate.length;
+          } else {
+            await Promise.all(
+              rowsToCreate.map((data) =>
+                this.prisma.payrollPeriodAdjustment.create({ data }),
+              ),
+            );
+            seededCount += rowsToCreate.length;
           }
         }
       }

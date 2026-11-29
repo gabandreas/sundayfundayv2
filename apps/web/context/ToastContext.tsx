@@ -29,6 +29,7 @@ export interface ToastRecord extends ToastOptions {
   variant: ToastVariant;
   createdAt: number;
   durationMs: number;
+  exiting?: boolean;
 }
 
 interface ToastContextValue {
@@ -59,6 +60,7 @@ const ToastContext = createContext<ToastContextValue>(NOOP_CONTEXT);
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const exitTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const pausedRef = useRef<boolean>(false);
 
   const clearTimer = useCallback((id: string) => {
@@ -67,27 +69,47 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(existing);
       timersRef.current.delete(id);
     }
+    const exitExisting = exitTimersRef.current.get(id);
+    if (exitExisting) {
+      clearTimeout(exitExisting);
+      exitTimersRef.current.delete(id);
+    }
   }, []);
 
-  const dismiss = useCallback(
+  const beginExit = useCallback(
     (id: string) => {
       clearTimer(id);
-      setToasts((prev) => prev.filter((item) => item.id !== id));
+      setToasts((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, exiting: true } : item)),
+      );
+      const removalTimer = setTimeout(() => {
+        exitTimersRef.current.delete(id);
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 160);
+      exitTimersRef.current.set(id, removalTimer);
     },
     [clearTimer],
   );
 
+  const dismiss = useCallback(
+    (id: string) => {
+      beginExit(id);
+    },
+    [beginExit],
+  );
+
   const scheduleTimer = useCallback(
     (record: ToastRecord) => {
-      if (pausedRef.current || record.durationMs <= 0) return;
-      clearTimer(record.id);
+      if (pausedRef.current || record.durationMs <= 0 || record.exiting) return;
+      const existing = timersRef.current.get(record.id);
+      if (existing) clearTimeout(existing);
       const timer = setTimeout(() => {
         timersRef.current.delete(record.id);
-        setToasts((prev) => prev.filter((item) => item.id !== record.id));
+        beginExit(record.id);
       }, record.durationMs);
       timersRef.current.set(record.id, timer);
     },
-    [clearTimer],
+    [beginExit],
   );
 
   const toast = useCallback(
@@ -139,11 +161,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const timers = timersRef.current;
+    const exitTimers = exitTimersRef.current;
     return () => {
       for (const t of timers.values()) {
         clearTimeout(t);
       }
       timers.clear();
+      for (const et of exitTimers.values()) {
+        clearTimeout(et);
+      }
+      exitTimers.clear();
     };
   }, []);
 

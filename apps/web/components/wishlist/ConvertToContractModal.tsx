@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { WishlistItem, convertWishlistToContract } from "@/lib/api";
 import { formatRupiah } from "@/lib/utils";
 import { AlertTriangle, X, RefreshCw, CheckCircle2 } from "lucide-react";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 interface ConvertToContractModalProps {
   isOpen: boolean;
@@ -67,9 +68,10 @@ export function ConvertToContractModal({
   }, [isSubmitting, onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-150">
+    <OverlayPortal>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 erp-backdrop-enter">
       <div
-        className="w-full max-w-lg rounded-lg border border-border bg-surface p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150 space-y-5"
+        className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-2xl relative erp-modal-enter space-y-5"
         role="dialog"
         aria-modal="true"
         aria-labelledby="convert-modal-title"
@@ -177,5 +179,6 @@ export function ConvertToContractModal({
         </div>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

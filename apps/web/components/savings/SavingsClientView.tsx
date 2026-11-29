@@ -14,11 +14,13 @@ import {
   setCached,
 } from "@/lib/api";
 import { usePeriodSlice } from "@/hooks/usePeriodSlice";
+import { useIntelligenceBundle } from "@/hooks/useIntelligenceBundle";
 import { useSubModule } from "@/hooks/useSubModule";
 import { SAVINGS_SUB_KEYS, SavingsSubKey } from "@/lib/tabs";
 import { useLanguage } from "@/context/LanguageContext";
 import { usePrivacyMask } from "@/context/PrivacyMaskContext";
 import { PageHeader } from "@/components/primitives/PageHeader";
+import { ProgressiveSection } from "@/components/primitives/ProgressiveSection";
 import { SubModuleNav } from "@/components/primitives/SubModuleNav";
 import {
   NetWorthReservoirsPanel,
@@ -85,7 +87,7 @@ export function SavingsClientView({
   initialEmpty = false,
   initialData,
 }: SavingsClientViewProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { isAmountsMasked } = usePrivacyMask();
   const { studioConfig, updateStudioConfig } = usePerspective();
   const savingsTierLabel = resolvePriorityTierLabel(studioConfig, "SAVINGS", "Core Savings");
@@ -103,7 +105,6 @@ export function SavingsClientView({
       projections: "runway",
     },
   );
-  const [intel, setIntel] = useState<IntelligenceBundleResponse | null>(null);
   const [p1OverrideInput, setP1OverrideInput] = useState<string>(
     studioConfig?.actualP1VaultBalanceRp !== null &&
       studioConfig?.actualP1VaultBalanceRp !== undefined
@@ -184,20 +185,7 @@ export function SavingsClientView({
     ),
   );
 
-  useEffect(() => {
-    let active = true;
-    const cached = getCached<IntelligenceBundleResponse | null>(`intelligence:${month}:${year}:0`);
-    if (cached && revisionTick === 0) {
-      setIntel(cached);
-    } else {
-      fetchIntelligenceBundle(month, year).then((res) => {
-        if (active && res) setIntel(res);
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [month, year, revisionTick]);
+  const { intel } = useIntelligenceBundle(month, year, revisionTick);
 
   return (
     <div className="space-y-6 w-full max-w-full">
@@ -217,14 +205,12 @@ export function SavingsClientView({
       />
 
       {activeSub === "pockets" && (
-        <div className="space-y-5">
+        <div key="pockets" className="space-y-5 erp-tab-panel-enter">
           {/* Reserve Summary Card + Cycle Metrics */}
           <SavingsBalanceCard vault={activeVault} />
-          <MultiWalletMirrorCard />
-          <PortfolioHoldingsCard />
 
-          <div className="rounded-lg border border-border-default bg-surface grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
-            <div className="p-3.5 min-w-0">
+          <div className="rounded-xl erp-card grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
+            <div className="p-4 min-w-0">
               <span className="text-[11px] font-sans font-medium text-text-tertiary block">
                 Active {savingsTierLabel} ({month}/{year})
               </span>
@@ -236,7 +222,7 @@ export function SavingsClientView({
               </span>
             </div>
 
-            <div className="p-3.5 min-w-0">
+            <div className="p-4 min-w-0">
               <span className="text-[11px] font-sans font-medium text-text-tertiary block">
                 Scheduled Savings Repayments
               </span>
@@ -248,7 +234,7 @@ export function SavingsClientView({
               </span>
             </div>
 
-            <div className="p-3.5 min-w-0">
+            <div className="p-4 min-w-0">
               <span className="text-[11px] font-sans font-medium text-text-tertiary block">
                 Planned Savings Trajectory
               </span>
@@ -261,19 +247,19 @@ export function SavingsClientView({
             </div>
           </div>
 
+          <SavingsPocketsCard
+            totalConfirmedSavingsRp={
+              activeVault.pocketsSummary?.totalConfirmedSavingsRp ?? activeVault.balance ?? 0
+            }
+            initialPockets={activeVault.pocketsSummary?.pockets ?? studioConfig?.savingsPockets}
+            onSaved={(saved) => {
+              updateStudioConfig({ savingsPockets: saved.pockets });
+              window.dispatchEvent(new Event("erp:data-mutated"));
+            }}
+          />
+
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <div className="xl:col-span-7 space-y-5">
-              <SavingsPocketsCard
-                totalConfirmedSavingsRp={
-                  activeVault.pocketsSummary?.totalConfirmedSavingsRp ?? activeVault.balance ?? 0
-                }
-                initialPockets={activeVault.pocketsSummary?.pockets ?? studioConfig?.savingsPockets}
-                onSaved={(saved) => {
-                  updateStudioConfig({ savingsPockets: saved.pockets });
-                  window.dispatchEvent(new Event("erp:data-mutated"));
-                }}
-              />
-
               <SavingsGoalsCard goals={goals} avgMonthlySavings={avgMonthlySavings} />
             </div>
 
@@ -291,17 +277,89 @@ export function SavingsClientView({
                   monthlyPace={avgMonthlySavings}
                 />
               )}
+            </div>
+          </div>
 
-              {/* Closed-Cycles Balance Override */}
-              <div className="rounded-lg border border-border-default bg-surface p-4 space-y-3">
-                <div>
-                  <div className="text-xs font-semibold font-sans text-text-primary">
-                    Actual Closed-Cycles Savings Balance
-                  </div>
-                  <p className="text-[11px] font-sans text-text-tertiary mt-0.5">
-                    Optional balance override for past closed cycles (blank uses verified ledger entries).
-                  </p>
-                </div>
+          {/* Secondary Reserve & Ledger Modules (Smart Progressive Disclosure) */}
+          <div className="space-y-2.5">
+            {studioConfig?.enableMultiWalletMirror && (
+              <ProgressiveSection
+                title={
+                  locale === "id"
+                    ? "Pantauan Multi-Dompet & Rekening"
+                    : locale === "zh"
+                      ? "多钱包与银行账户镜像"
+                      : "Multi-Wallet & Bank Mirror"
+                }
+                summary={
+                  locale === "id"
+                    ? `${(studioConfig.assetAccountsTable ?? []).length} akun terkonfigurasi`
+                    : locale === "zh"
+                      ? `已配置 ${(studioConfig.assetAccountsTable ?? []).length} 个账户`
+                      : `${(studioConfig.assetAccountsTable ?? []).length} configured account(s)`
+                }
+                actionLabel={
+                  locale === "id" ? "Lihat dompet" : locale === "zh" ? "查看账户" : "View wallets"
+                }
+                defaultOpen={false}
+                variant="hairline"
+              >
+                <MultiWalletMirrorCard />
+              </ProgressiveSection>
+            )}
+
+            <ProgressiveSection
+              title={
+                locale === "id"
+                  ? "Portofolio Investasi & Instrumen"
+                  : locale === "zh"
+                    ? "投资组合持仓"
+                    : "Investment Portfolio Holdings"
+              }
+              summary={
+                locale === "id"
+                  ? "Reksa dana pasar uang (RDPU), obligasi/SBN, deposito, dan saham"
+                  : locale === "zh"
+                    ? "货币基金 (RDPU)、债券/国债、定期存款与股票持仓"
+                    : "Money market (RDPU), bonds/SBN, deposits, and equity holdings"
+              }
+              actionLabel={
+                locale === "id" ? "Kelola aset" : locale === "zh" ? "管理持仓" : "Manage holdings"
+              }
+              defaultOpen={false}
+              variant="hairline"
+            >
+              <PortfolioHoldingsCard />
+            </ProgressiveSection>
+
+            <ProgressiveSection
+              title={
+                locale === "id"
+                  ? "Penyesuaian Saldo Tabungan Periode Lalu"
+                  : locale === "zh"
+                    ? "已结账期储蓄余额校准"
+                    : "Actual Closed-Cycles Savings Balance Override"
+              }
+              summary={
+                studioConfig?.actualP1VaultBalanceRp !== null &&
+                studioConfig?.actualP1VaultBalanceRp !== undefined
+                  ? `${locale === "id" ? "Saldo manual aktif" : locale === "zh" ? "已启用手动校准" : "Override active"}: ${formatRupiah(studioConfig.actualP1VaultBalanceRp, isAmountsMasked)}`
+                  : locale === "id"
+                    ? "Dihitung otomatis dari riwayat ledger terverifikasi"
+                    : locale === "zh"
+                      ? "根据已核验账本自动累计"
+                      : "Auto-derived from verified ledger entries"
+              }
+              actionLabel={
+                locale === "id" ? "Atur saldo" : locale === "zh" ? "校准余额" : "Configure override"
+              }
+              defaultOpen={false}
+              variant="hairline"
+            >
+              <div className="rounded-xl erp-card p-4 space-y-3">
+                <p className="text-xs font-sans text-text-tertiary">
+                  Optional balance override for past closed cycles (blank uses verified ledger entries).
+                </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="number"
@@ -310,13 +368,13 @@ export function SavingsClientView({
                     placeholder="Auto (from ledger)"
                     value={p1OverrideInput}
                     onChange={(e) => setP1OverrideInput(e.target.value)}
-                    className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded bg-canvas border border-border text-xs font-mono text-text-primary tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                    className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg bg-canvas border border-border text-xs font-mono text-text-primary tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                   />
                   <button
                     type="button"
                     disabled={savingP1Override}
                     onClick={() => handleSaveP1Override(false)}
-                    className="px-3 py-1.5 rounded erp-btn-primary text-xs font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg erp-btn-primary text-xs font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
                   >
                     {savingP1Override ? "Saving..." : "Apply Override"}
                   </button>
@@ -326,61 +384,69 @@ export function SavingsClientView({
                         type="button"
                         disabled={savingP1Override}
                         onClick={() => handleSaveP1Override(true)}
-                        className="px-2.5 py-1.5 rounded border border-border text-xs font-sans text-text-secondary hover:bg-surface-hover cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg erp-btn-secondary text-xs cursor-pointer"
                       >
                         Clear
                       </button>
                     )}
                 </div>
               </div>
-            </div>
-          </div>
+            </ProgressiveSection>
 
-          <div className="space-y-3">
-            <div
-              role="tablist"
-              aria-label="Savings history views"
-              className="inline-flex rounded-md border border-border bg-surface p-0.5 text-xs font-sans"
+            <ProgressiveSection
+              title="Deposit, Withdrawal & Accumulation Ledger"
+              summary={`${activeVault.transactions.length} ledger entry(s) · ${ledger.length} cycle snapshot(s)`}
+              actionLabel="View history"
+              defaultOpen={false}
+              variant="hairline"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={ledgerView === "transactions"}
-                onClick={() => setLedgerView("transactions")}
-                className={`px-3.5 py-1.5 rounded transition-colors cursor-pointer ${
-                  ledgerView === "transactions"
-                    ? "bg-surface-active text-text-primary font-medium"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                Deposit &amp; Withdrawal Ledger
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={ledgerView === "accumulation"}
-                onClick={() => setLedgerView("accumulation")}
-                className={`px-3.5 py-1.5 rounded transition-colors cursor-pointer ${
-                  ledgerView === "accumulation"
-                    ? "bg-surface-active text-text-primary font-medium"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                Monthly Accumulation
-              </button>
-            </div>
+              <div className="space-y-3">
+                <div
+                  role="tablist"
+                  aria-label="Savings history views"
+                  className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs font-sans"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ledgerView === "transactions"}
+                    onClick={() => setLedgerView("transactions")}
+                    className={`px-3.5 py-1.5 rounded-md transition-colors cursor-pointer ${
+                      ledgerView === "transactions"
+                        ? "bg-surface-active text-text-primary font-medium"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    Deposit &amp; Withdrawal Ledger
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ledgerView === "accumulation"}
+                    onClick={() => setLedgerView("accumulation")}
+                    className={`px-3.5 py-1.5 rounded-md transition-colors cursor-pointer ${
+                      ledgerView === "accumulation"
+                        ? "bg-surface-active text-text-primary font-medium"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    Monthly Accumulation
+                  </button>
+                </div>
 
-            {ledgerView === "transactions" ? (
-              <SavingsTransactionsTable transactions={activeVault.transactions} />
-            ) : (
-              <SavingsAccumulationTable ledger={ledger} />
-            )}
+                {ledgerView === "transactions" ? (
+                  <SavingsTransactionsTable transactions={activeVault.transactions} />
+                ) : (
+                  <SavingsAccumulationTable ledger={ledger} />
+                )}
+              </div>
+            </ProgressiveSection>
           </div>
         </div>
       )}
 
       {activeSub === "runway" && (
-        <div className="space-y-6">
+        <div key="runway" className="space-y-6 erp-tab-panel-enter">
           <NetWorthReservoirsPanel intel={intel} />
           <WealthForecaster12MPanel intel={intel} />
           <WealthTargetPlannerCard

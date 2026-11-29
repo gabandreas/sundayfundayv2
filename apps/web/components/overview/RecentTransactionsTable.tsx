@@ -28,7 +28,7 @@ export function RecentTransactionsTable({
   isLocked,
 }: RecentTransactionsTableProps) {
   const { isAmountsMasked, requireUnmasked } = usePrivacyGuard();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -100,18 +100,29 @@ export function RecentTransactionsTable({
   };
 
   return (
-    <div className="rounded-lg border border-border bg-surface overflow-hidden">
+    <div className="rounded-xl erp-card overflow-hidden">
       <div className="px-5 py-3 border-b border-border-subtle flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-semibold text-text-tertiary font-sans">
             {t("overview.recentTransactions")}
           </span>
           <span className="text-[10px] font-mono text-text-tertiary">
-            ({transactions.length} entries)
+            ({transactions.length}{" "}
+            {locale === "id" ? "entri" : locale === "zh" ? "条记录" : "entries"})
           </span>
         </div>
         <span className="text-[11px] font-sans text-text-tertiary">
-          {isLocked ? "Read-Only (Locked)" : "Latest 10 entries"}
+          {isLocked
+            ? locale === "id"
+              ? "Hanya Baca (Terkunci)"
+              : locale === "zh"
+                ? "只读（已锁定）"
+                : "Read-Only (Locked)"
+            : locale === "id"
+              ? "10 entri terbaru"
+              : locale === "zh"
+                ? "最近 10 条记录"
+                : "Latest 10 entries"}
         </span>
       </div>
 
@@ -145,7 +156,7 @@ export function RecentTransactionsTable({
                       type="button"
                       onClick={() => handleDelete(tx.id)}
                       disabled={deletingId === tx.id}
-                      className="px-1.5 py-0.5 rounded bg-[rgba(224,108,83,0.14)] border border-delta-negative/40 text-[10px] font-mono text-delta-negative hover:opacity-80 disabled:opacity-40 cursor-pointer"
+                      className="px-1.5 py-0.5 rounded bg-[rgba(224,108,83,0.14)] border border-delta-negative/40 text-[10px] font-sans text-delta-negative hover:opacity-80 disabled:opacity-40 cursor-pointer"
                     >
                       {deletingId === tx.id ? "..." : "Delete"}
                     </button>
@@ -247,7 +258,7 @@ export function RecentTransactionsTable({
                         <select
                           value={editCategory}
                           onChange={(e) => setEditCategory(e.target.value as RoutineCategoryOption)}
-                          className="bg-canvas border border-border rounded px-2 py-1 text-xs font-mono text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                          className="bg-canvas border border-border rounded px-2 py-1 text-xs font-sans text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                           aria-label="Routine category"
                         >
                           <option value="">Daily Cash</option>
@@ -259,7 +270,7 @@ export function RecentTransactionsTable({
                         <select
                           value={editPaymentMethod}
                           onChange={(e) => setEditPaymentMethod(e.target.value as PaymentMethodOption)}
-                          className="bg-canvas border border-border rounded px-2 py-1 text-xs font-mono text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                          className="bg-canvas border border-border rounded px-2 py-1 text-xs font-sans text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                           aria-label="Funding source"
                         >
                           <option value="CASH">Cash Log</option>

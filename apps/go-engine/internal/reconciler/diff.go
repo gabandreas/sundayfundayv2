@@ -25,28 +25,35 @@ type ErpExistingBillItem struct {
 }
 
 type StatementDiffRequest struct {
-	StatementLines []StatementExtractedLine `json:"statementLines"`
-	ExistingItems  []ErpExistingBillItem    `json:"existingItems"`
+	Instrument               string                   `json:"instrument,omitempty"` // CREDIT_CARD | PAYLATER | PERSONAL_DEBT | BANK_ACCOUNT
+	ReportedStatementTotalRp int64                    `json:"reportedStatementTotalRp,omitempty"`
+	StatementLines           []StatementExtractedLine `json:"statementLines"`
+	ExistingItems            []ErpExistingBillItem    `json:"existingItems"`
 }
 
 type StatementDiffEntry struct {
-	Status          string                  `json:"status"` // MATCHED | AMOUNT_DIFF | MISSING_IN_ERP | DUPLICATE_IN_ERP
+	Status          string                  `json:"status"` // MATCHED | AMOUNT_DIFF | MISSING_IN_ERP | DUPLICATE_IN_ERP | SELF_TRANSFER_IGNORED
 	StatementLine   *StatementExtractedLine `json:"statementLine,omitempty"`
 	ExistingItem    *ErpExistingBillItem    `json:"existingItem,omitempty"`
-	SuggestedAction string                  `json:"suggestedAction"` // NONE | UPDATE_AMOUNT | CREATE_ITEM | DEFER_TO_NEXT_CYCLE
+	SuggestedAction string                  `json:"suggestedAction"` // NONE | UPDATE_AMOUNT | CREATE_ITEM | DEFER_TO_NEXT_CYCLE | IGNORE_SELF_TRANSFER
 	DeltaRp         int64                   `json:"deltaRp"`
 }
 
 type StatementDiffResult struct {
-	StatementTotalRp  int64                `json:"statementTotalRp"`
-	ErpCurrentTotalRp int64                `json:"erpCurrentTotalRp"`
-	NetDeltaRp        int64                `json:"netDeltaRp"`
-	PostApplyTotalRp  int64                `json:"postApplyTotalRp"`
-	MatchedCount      int                  `json:"matchedCount"`
-	DiffCount         int                  `json:"diffCount"`
-	MissingCount      int                  `json:"missingCount"`
-	DuplicateCount    int                  `json:"duplicateCount"`
-	Entries           []StatementDiffEntry `json:"entries"`
+	StatementTotalRp         int64                `json:"statementTotalRp"`
+	ReportedStatementTotalRp int64                `json:"reportedStatementTotalRp,omitempty"`
+	MathVarianceRp           int64                `json:"mathVarianceRp"`
+	MathVerified             bool                 `json:"mathVerified"`
+	OverlapRemovedCount      int                  `json:"overlapRemovedCount"`
+	SelfTransferIgnoredCount int                  `json:"selfTransferIgnoredCount"`
+	ErpCurrentTotalRp        int64                `json:"erpCurrentTotalRp"`
+	NetDeltaRp               int64                `json:"netDeltaRp"`
+	PostApplyTotalRp         int64                `json:"postApplyTotalRp"`
+	MatchedCount             int                  `json:"matchedCount"`
+	DiffCount                int                  `json:"diffCount"`
+	MissingCount             int                  `json:"missingCount"`
+	DuplicateCount           int                  `json:"duplicateCount"`
+	Entries                  []StatementDiffEntry `json:"entries"`
 }
 
 func normalizeDiffLabel(s string) string {
@@ -104,7 +111,71 @@ func tokenOverlapScore(a, b string) float64 {
 	return float64(inter) / float64(len(union))
 }
 
+func DedupeExtractedLines(lines []StatementExtractedLine) ([]StatementExtractedLine, int) {
+	seen := make(map[string]bool, len(lines))
+	out := make([]StatementExtractedLine, 0, len(lines))
+	removed := 0
+	for _, ln := range lines {
+		norm := normalizeDiffLabel(ln.Label)
+		key := ln.DateIso + "|" + norm + "|" + int64ToStr(ln.AmountRp)
+		if seen[key] {
+			removed++
+			continue
+		}
+		seen[key] = true
+		out = append(out, ln)
+	}
+	return out, removed
+}
+
+func int64ToStr(v int64) string {
+	if v == 0 {
+		return "0"
+	}
+	neg := v < 0
+	if neg {
+		v = -v
+	}
+	var buf [20]byte
+	i := len(buf)
+	for v > 0 {
+		i--
+		buf[i] = byte('0' + v%10)
+		v /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
+}
+
+func isSelfTransferLabel(label string) bool {
+	norm := normalizeDiffLabel(label)
+	if norm == "" {
+		return false
+	}
+	keywords := []string{
+		"rekening sendiri",
+		"pindah dana",
+		"transfer ke saku",
+		"pindah ke pocket",
+		"topup rdpu",
+		"bibit",
+		"bareksa",
+		"tabungan sendiri",
+		"self transfer",
+	}
+	for _, kw := range keywords {
+		if strings.Contains(norm, kw) {
+			return true
+		}
+	}
+	return false
+}
+
 func DiffStatementItems(req StatementDiffRequest) StatementDiffResult {
+	dedupedLines, overlapRemoved := DedupeExtractedLines(req.StatementLines)
 	usedExisting := make([]bool, len(req.ExistingItems))
 	var statementTotal int64
 	var erpTotal int64
@@ -116,14 +187,29 @@ func DiffStatementItems(req StatementDiffRequest) StatementDiffResult {
 		}
 	}
 
-	entries := make([]StatementDiffEntry, 0, len(req.StatementLines)+len(req.ExistingItems))
+	entries := make([]StatementDiffEntry, 0, len(dedupedLines)+len(req.ExistingItems))
 	matchedCount := 0
 	diffCount := 0
 	missingCount := 0
 	duplicateCount := 0
+	selfTransferCount := 0
 
-	for idx := range req.StatementLines {
-		stmt := req.StatementLines[idx]
+	isBank := strings.ToUpper(strings.TrimSpace(req.Instrument)) == "BANK_ACCOUNT"
+
+	for idx := range dedupedLines {
+		stmt := dedupedLines[idx]
+		if isBank && isSelfTransferLabel(stmt.Label) {
+			stmtCopy := stmt
+			selfTransferCount++
+			entries = append(entries, StatementDiffEntry{
+				Status:          "SELF_TRANSFER_IGNORED",
+				StatementLine:   &stmtCopy,
+				SuggestedAction: "IGNORE_SELF_TRANSFER",
+				DeltaRp:         0,
+			})
+			continue
+		}
+
 		statementTotal += stmt.AmountRp
 
 		bestIdx := -1
@@ -202,15 +288,32 @@ func DiffStatementItems(req StatementDiffRequest) StatementDiffResult {
 		}
 	}
 
+	reported := req.ReportedStatementTotalRp
+	mathVariance := int64(0)
+	mathVerified := false
+	if reported > 0 {
+		mathVariance = statementTotal - reported
+		absVar := mathVariance
+		if absVar < 0 {
+			absVar = -absVar
+		}
+		mathVerified = absVar <= 10
+	}
+
 	return StatementDiffResult{
-		StatementTotalRp:  statementTotal,
-		ErpCurrentTotalRp: erpTotal,
-		NetDeltaRp:        statementTotal - erpTotal,
-		PostApplyTotalRp:  postApplyTotal,
-		MatchedCount:      matchedCount,
-		DiffCount:         diffCount,
-		MissingCount:      missingCount,
-		DuplicateCount:    duplicateCount,
-		Entries:           entries,
+		StatementTotalRp:         statementTotal,
+		ReportedStatementTotalRp: reported,
+		MathVarianceRp:           mathVariance,
+		MathVerified:             mathVerified,
+		OverlapRemovedCount:      overlapRemoved,
+		SelfTransferIgnoredCount: selfTransferCount,
+		ErpCurrentTotalRp:        erpTotal,
+		NetDeltaRp:               statementTotal - erpTotal,
+		PostApplyTotalRp:         postApplyTotal,
+		MatchedCount:             matchedCount,
+		DiffCount:                diffCount,
+		MissingCount:             missingCount,
+		DuplicateCount:           duplicateCount,
+		Entries:                  entries,
 	}
 }

@@ -286,7 +286,7 @@ export function WishlistPlannerForm({
                   id="installment-tenor"
                   value={tenorStr}
                   onChange={(e) => handleTenorChange(e.target.value)}
-                  className="w-full bg-surface border border-border-subtle rounded px-2.5 py-1 text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-active"
+                  className="w-full bg-surface border border-border-subtle rounded px-2.5 py-1 text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-active"
                 >
                   <option value="1">1 month (Full)</option>
                   <option value="3">3 months</option>

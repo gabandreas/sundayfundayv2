@@ -67,6 +67,7 @@ import {
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+  private readonly SESSION_IDLE_REVOKE_MS = 7 * 24 * 60 * 60 * 1000;
   private readonly BIOMETRIC_CHALLENGE_TTL_MS = 120 * 1000;
 
   constructor(
@@ -1421,6 +1422,17 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Refresh session expired. Sign in again.');
     }
 
+    const lastUsedMs = existing.lastUsedAt ? new Date(existing.lastUsedAt).getTime() : 0;
+    if (lastUsedMs > 0 && Date.now() - lastUsedMs > this.SESSION_IDLE_REVOKE_MS) {
+      await (this.prisma as any).refreshToken.update({
+        where: { id: existing.id },
+        data: { revokedAt: new Date(), revokeReason: 'AUTO_IDLE_REVOKE' },
+      });
+      throw new UnauthorizedException(
+        'Session expired due to 7 days of inactivity. Sign in again.',
+      );
+    }
+
     if (dto.deviceId && existing.deviceId && dto.deviceId !== existing.deviceId) {
       await (this.prisma as any).refreshToken.updateMany({
         where: { familyId: existing.familyId, revokedAt: null },
@@ -1447,18 +1459,59 @@ export class AuthService implements OnModuleInit {
     });
     const now = Date.now();
     return rows
-      .filter((r: any) => new Date(r.expiresAt).getTime() > now)
-      .map((r: any) => ({
-        sessionId: r.id,
-        deviceId: r.deviceId,
-        deviceName: r.deviceName || r.deviceId || 'Web Browser',
-        platform: r.platform,
-        clientIp: r.clientIp,
-        lastUsedAt: r.lastUsedAt,
-        createdAt: r.createdAt,
-        expiresAt: r.expiresAt,
-        isCurrent: Boolean(currentSessionId && r.id === currentSessionId),
-      }));
+      .filter((r: any) => {
+        const expMs = new Date(r.expiresAt).getTime();
+        const lastUsedMs = r.lastUsedAt ? new Date(r.lastUsedAt).getTime() : now;
+        return expMs > now && now - lastUsedMs <= this.SESSION_IDLE_REVOKE_MS;
+      })
+      .map((r: any) => {
+        const lastUsedMs = r.lastUsedAt ? new Date(r.lastUsedAt).getTime() : now;
+        const idleRevokeAt = new Date(
+          Math.min(
+            new Date(r.expiresAt).getTime(),
+            lastUsedMs + this.SESSION_IDLE_REVOKE_MS,
+          ),
+        ).toISOString();
+        return {
+          sessionId: r.id,
+          deviceId: r.deviceId,
+          deviceName: r.deviceName || r.deviceId || 'Web Browser',
+          platform: r.platform,
+          clientIp: r.clientIp,
+          lastUsedAt: r.lastUsedAt,
+          createdAt: r.createdAt,
+          expiresAt: r.expiresAt,
+          idleRevokeAt,
+          isCurrent: Boolean(currentSessionId && r.id === currentSessionId),
+        };
+      });
+  }
+
+  async revokeOtherSessions(userId: number, currentSessionId?: string) {
+    if (!this.hasMobileAuthStore()) {
+      return { success: true, revokedCount: 0 };
+    }
+    const res = await (this.prisma as any).refreshToken.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(currentSessionId ? { id: { not: currentSessionId } } : {}),
+      },
+      data: {
+        revokedAt: new Date(),
+        revokeReason: 'USER_REVOKED_OTHERS',
+      },
+    });
+    const revokedCount = Number(res?.count ?? 0);
+    if (revokedCount > 0) {
+      await this.recordSecurityAudit({
+        userId,
+        action: 'OTHER_SESSIONS_REVOKED',
+        summary: `Revoked ${revokedCount} other active session(s) while retaining current device.`,
+        details: { revokedCount, keptSessionId: currentSessionId ?? null },
+      });
+    }
+    return { success: true, revokedCount };
   }
 
   async revokeSession(userId: number, sessionId: string) {

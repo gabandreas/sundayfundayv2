@@ -1525,9 +1525,19 @@ export class EmailService {
     const locale: EmailLocale = params.locale ?? 'EN';
     const jkt = getJakartaDateParts();
 
+    const prevIdx = targetYear * 12 + (targetMonth - 1) - 1;
+    const prevMonth = (prevIdx % 12) + 1;
+    const prevYear = Math.floor(prevIdx / 12);
+    const prevKey = `${prevYear}-${prevMonth}`;
+    const curKey = `${targetYear}-${targetMonth}`;
+    const nextIdx = targetYear * 12 + (targetMonth - 1) + 1;
+    const nextMonth = (nextIdx % 12) + 1;
+    const nextYear = Math.floor(nextIdx / 12);
+    const nextKey = `${nextYear}-${nextMonth}`;
+
     const [transport, matrix, cfgRow, snapRow] = await Promise.all([
       this.resolveTransportConfig(params.userId, params.recipientEmail),
-      this.creditSelectors.getLiabilityMatrix(targetMonth, targetYear, 3, params.userId),
+      this.creditSelectors.getLiabilityMatrix(prevMonth, prevYear, 3, params.userId),
       this.prisma.globalConfig.findFirst({ where: { userId: params.userId } }),
       typeof (this.prisma as any)?.monthlySnapshot?.findUnique === 'function'
         ? (this.prisma as any).monthlySnapshot.findUnique({
@@ -1547,8 +1557,12 @@ export class EmailService {
       cfgRow?.formulaParamsJson,
       cfgRow,
     );
-    const key = `${targetYear}-${targetMonth}`;
-    const lineItems = matrix.lineItemsPerMonth?.[key] ?? [];
+
+    const lineItems = [
+      ...(matrix.lineItemsPerMonth?.[prevKey] ?? []),
+      ...(matrix.lineItemsPerMonth?.[curKey] ?? []),
+      ...(matrix.lineItemsPerMonth?.[nextKey] ?? []),
+    ];
     const unsettled = lineItems.filter((i: any) => !i.isSettled);
     const dueCfg = studioConfig.dueReminderConfig ?? { enabled: true, daysBeforeList: [3, 1], includeCashSufficiencyCheck: true };
     const maxLead = params.leadDays ?? Math.max(3, ...(dueCfg.daysBeforeList ?? [3, 1]));
@@ -1568,22 +1582,27 @@ export class EmailService {
       if (amt <= 0) continue;
       const dStr = String(
         item.dueDateIso ||
-          `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(28, Number(item.dueDay || 1))).padStart(2, '0')}`,
+          `${item.year ?? targetYear}-${String(item.month ?? targetMonth).padStart(2, '0')}-${String(Math.min(28, Number(item.dueDay || 1))).padStart(2, '0')}`,
       ).slice(0, 10);
       const [y, m, d] = dStr.split('-').map(Number);
       const dueUtc = Date.UTC(y || targetYear, (m || targetMonth) - 1, d || 1);
       const daysRemaining = Math.round((dueUtc - todayUtc) / 86400000);
-      if (params.leadDays !== undefined ? daysRemaining <= maxLead : daysRemaining >= 0 && daysRemaining <= maxLead) {
+      if (
+        params.leadDays !== undefined
+          ? daysRemaining <= maxLead && daysRemaining >= -30
+          : daysRemaining >= -30 && daysRemaining <= maxLead
+      ) {
         upcomingItems.push({
           id: item.id,
           title: String(item.title || 'Scheduled Bill'),
-          category: String(item.category || 'LIABILITY'),
+          category: String(item.merchantOrPlatform || item.category || 'LIABILITY'),
           dueDateIso: dStr,
           daysRemaining,
           amountRp: amt,
         });
       }
     }
+    upcomingItems.sort((a, b) => a.daysRemaining - b.daysRemaining);
 
     const totalUpcomingRp = upcomingItems.reduce((s, it) => s + it.amountRp, 0);
     const availableCashRp = Math.max(
@@ -1706,5 +1725,102 @@ export class EmailService {
       processedUsers: results.length,
       results,
     };
+  }
+
+  async sendWeeklyPaceDigest(params: {
+    userId: number;
+    locale?: EmailLocale;
+    recipientEmail?: string;
+    safeToSpendTodayRp: number;
+    remainingLivingPoolRp: number;
+    upcoming7DaysRp: number;
+    netSavingsRatePct: number;
+    dryRun?: boolean;
+  }): Promise<EmailDispatchResult> {
+    const locale: EmailLocale = params.locale ?? 'EN';
+    const jkt = getJakartaDateParts();
+    const transport = await this.resolveTransportConfig(
+      params.userId,
+      params.recipientEmail,
+    );
+
+    const copyMap: Record<
+      EmailLocale,
+      { kicker: string; title: string; subtitle: string; safeLbl: string; poolLbl: string; billsLbl: string; rateLbl: string }
+    > = {
+      EN: {
+        kicker: 'SUNDAY FUNDAY ERP · WEEKLY PACE DIGEST',
+        title: 'Weekly Financial Pace & Cash Digest',
+        subtitle: `Snapshot as of ${jkt.isoDate} WIB`,
+        safeLbl: 'Safe-to-Spend Today',
+        poolLbl: 'Remaining Living Cash Pool',
+        billsLbl: 'Upcoming Unpaid Obligations',
+        rateLbl: 'Cycle Net Savings Rate',
+      },
+      ID: {
+        kicker: 'SUNDAY FUNDAY ERP · RINGKASAN MINGGUAN',
+        title: 'Ringkasan Kecepatan Belanja & Kas Mingguan',
+        subtitle: `Posisi per ${jkt.isoDate} WIB`,
+        safeLbl: 'Batas Aman Belanja Hari Ini',
+        poolLbl: 'Sisa Pool Kas Hidup',
+        billsLbl: 'Tagihan Belum Lunas Mendatang',
+        rateLbl: 'Rasio Tabungan Bersih Siklus',
+      },
+      ZH: {
+        kicker: 'SUNDAY FUNDAY ERP · 每周财务简报',
+        title: '每周消费节奏与现金储备摘要',
+        subtitle: `统计日期 ${jkt.isoDate} WIB`,
+        safeLbl: '今日安全消费额度',
+        poolLbl: '剩余生活现金池',
+        billsLbl: '近期未结账单合计',
+        rateLbl: '本周期净储蓄率',
+      },
+    };
+    const c = copyMap[locale];
+
+    const html = wrapCorporateHtml({
+      kicker: c.kicker,
+      title: c.title,
+      subtitle: c.subtitle,
+      bodyHtml: `
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+          <tr>
+            <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;font-size:13px;color:#475569;">${escapeHtml(c.safeLbl)}</td>
+            <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;text-align:right;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px;font-weight:700;color:#0F766E;">${formatRp(params.safeToSpendTodayRp)}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;font-size:13px;color:#475569;">${escapeHtml(c.poolLbl)}</td>
+            <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;text-align:right;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px;font-weight:600;color:#0F172A;">${formatRp(params.remainingLivingPoolRp)}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;font-size:13px;color:#475569;">${escapeHtml(c.billsLbl)}</td>
+            <td style="padding:10px 14px;border-bottom:1px solid #E2E8F0;text-align:right;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px;font-weight:600;color:#B45309;">${formatRp(params.upcoming7DaysRp)}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;font-size:13px;color:#475569;">${escapeHtml(c.rateLbl)}</td>
+            <td style="padding:10px 14px;text-align:right;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px;font-weight:600;color:#0F172A;">${params.netSavingsRatePct.toFixed(1)}%</td>
+          </tr>
+        </table>
+      `,
+      footerNote: `Delivered to ${transport.recipientEmail} from Sunday Funday ERP · Asia/Jakarta (WIB)`,
+      accentColor: '#0F766E',
+    });
+
+    return this.dispatchEmail({
+      userId: params.userId,
+      recipientEmail: transport.recipientEmail,
+      smtpUser: transport.smtpUser,
+      smtpPass: transport.smtpPass,
+      host: transport.host,
+      port: transport.port,
+      secure: transport.secure,
+      dryRun: params.dryRun,
+      locale,
+      subject: `[Sunday Funday ERP] ${c.title} (${jkt.isoDate})`,
+      html,
+      textFallback: `${c.title}\n${c.safeLbl}: ${formatRp(params.safeToSpendTodayRp)}\n${c.poolLbl}: ${formatRp(params.remainingLivingPoolRp)}`,
+      auditAction: 'EMAIL_WEEKLY_DIGEST',
+      auditSummary: `Dispatched weekly pace digest (${formatRp(params.safeToSpendTodayRp)}/day)`,
+    });
   }
 }

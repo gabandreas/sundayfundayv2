@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { getUser1Password } from './_env-auth';
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const API_URL = (
@@ -298,7 +299,7 @@ async function runLiveRedTeamAudit() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: 'cheeseburger',
-        password: process.env.USER1_PASSWORD || 'Djakarta2026Nov!@#',
+        password: getUser1Password(),
       }),
     });
     assert.equal(u1Login.status, 200, 'Read-only User #1 login for IDOR boundary check failed');

@@ -40,6 +40,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { usePerspective } from "@/context/PerspectiveContext";
 import { useToast } from "@/context/ToastContext";
 import { ErpDatePicker } from "@/components/primitives/ErpDatePicker";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 import { evaluateMathExpression } from "./InlineBulkBillCell";
 
 interface MatrixCellDrawerProps {
@@ -66,7 +67,7 @@ export function MatrixCellDrawer({
   safeHeadroom = 0,
 }: MatrixCellDrawerProps) {
   const { isAmountsMasked, requireUnmasked } = usePrivacyGuard();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { studioConfig } = usePerspective();
   const { toast } = useToast();
   const activePaylaterInst = useMemo(
@@ -132,6 +133,17 @@ export function MatrixCellDrawer({
     setOptimisticOverrides({});
     setCcOptimisticState(null);
   }, [category, column?.key, matrix]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!showAddForm || !isOpen || category === "CREDIT_CARD" || !column) return;
@@ -229,10 +241,30 @@ export function MatrixCellDrawer({
 
   const categoryTitle =
     category === "PAYLATER"
-      ? "PayLater Bills"
+      ? locale === "id"
+        ? "Tagihan PayLater"
+        : locale === "zh"
+          ? "先享后付账单"
+          : "PayLater Bills"
       : category === "PERSONAL_DEBT"
-      ? "Personal & Informal Debt"
-      : "Credit Card Charges";
+        ? locale === "id"
+          ? "Pinjaman & Cicilan"
+          : locale === "zh"
+            ? "个人借贷"
+            : "Personal & Informal Debt"
+        : locale === "id"
+          ? "Tagihan Kartu Kredit"
+          : locale === "zh"
+            ? "信用卡账单明细"
+            : "Credit Card Charges";
+
+  const lblPaid = locale === "id" ? "Lunas" : locale === "zh" ? "已付" : "Paid";
+  const lblReserved = locale === "id" ? "Disisihkan" : locale === "zh" ? "已预留" : "Reserved";
+  const lblUnpaid = locale === "id" ? "Belum Bayar" : locale === "zh" ? "未付" : "Unpaid";
+  const lblReserveAll = locale === "id" ? "Sisihkan Semua" : locale === "zh" ? "全部预留" : "Reserve All";
+  const lblMarkAllPaid = locale === "id" ? "Tandai Lunas Semua" : locale === "zh" ? "全部已付" : "Mark All Paid";
+  const lblResetUnpaid = locale === "id" ? "Reset Belum Bayar" : locale === "zh" ? "重置未付" : "Reset Unpaid";
+  const lblBilledCardCharges = locale === "id" ? "Tagihan Kartu Kredit" : locale === "zh" ? "信用卡账单明细" : "Billed Card Charges";
 
   const handleShift = async (
     itemId: number,
@@ -493,88 +525,89 @@ export function MatrixCellDrawer({
   const settledCount = lineItems.filter((i) => i.isSettled).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
-      <aside
-        className="w-full sm:w-[520px] max-w-full h-full bg-canvas border-l border-border flex flex-col shadow-2xl pb-[env(safe-area-inset-bottom,0px)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Drawer Header */}
-        <div className="px-4 sm:px-5 py-4 border-b border-border flex items-start justify-between bg-surface">
-          <div>
-            <div className="text-[10px] font-mono text-text-tertiary">
-              {categoryTitle} · Period {column.month}/{column.year}
-            </div>
-            <div className="flex items-baseline gap-2.5 mt-1">
-              <h3 className="text-base font-semibold font-sans text-text-primary">
-                {column.label}
-              </h3>
-              <span className="text-xs font-mono text-text-secondary">
-                {column.cycleWindow}
-              </span>
-            </div>
-            <div className="text-[11px] font-mono text-text-tertiary mt-0.5">
-              {column.paysDueMonth}
-              {!column.isPayoutConfirmed && " · Estimated cycle boundary"}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded border border-border-subtle text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors"
-            aria-label="Close drawer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Cell Subtotal Strip */}
-        <div className="px-5 py-3 border-b border-border-subtle bg-surface-subtle flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-mono text-text-tertiary">
-              {t("drawer.totalScheduled")}
-            </div>
-            <div className="font-mono text-lg font-semibold tabular-nums text-text-primary mt-0.5">
-              {formatRp(cellAmount)}
-            </div>
-            {category !== "CREDIT_CARD" && lineItems.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-mono tabular-nums text-text-tertiary mt-1">
-                <span>
-                  Paid: <strong className="text-delta-positive">{formatRp(paidTotal)}</strong>
-                </span>
-                <span>
-                  Reserved: <strong className="text-caution">{formatRp(reservedTotal)}</strong>
-                </span>
-                <span>
-                  Unpaid: <strong className="text-text-secondary">{formatRp(unpaidTotal)}</strong>
-                </span>
-                <span>({settledCount}/{lineItems.length})</span>
+    <OverlayPortal>
+      <div className="fixed inset-0 z-[60] flex justify-end bg-black/60 erp-backdrop-enter" onClick={onClose}>
+        <aside
+          className="w-full sm:w-[520px] max-w-full h-[100dvh] max-h-[100dvh] overflow-hidden bg-canvas border-l border-border flex flex-col shadow-2xl pb-[env(safe-area-inset-bottom,0px)] erp-drawer-right-enter"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Drawer Header */}
+          <div className="px-4 sm:px-5 py-4 border-b border-border flex items-start justify-between bg-surface shrink-0">
+            <div>
+              <div className="text-[10px] font-mono text-text-tertiary">
+                {categoryTitle} · Period {column.month}/{column.year}
               </div>
-            )}
+              <div className="flex items-baseline gap-2.5 mt-1">
+                <h3 className="text-base font-semibold font-sans text-text-primary">
+                  {column.label}
+                </h3>
+                <span className="text-xs font-mono text-text-secondary">
+                  {column.cycleWindow}
+                </span>
+              </div>
+              <div className="text-[11px] font-mono text-text-tertiary mt-0.5">
+                {column.paysDueMonth}
+                {!column.isPayoutConfirmed && " · Estimated cycle boundary"}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded border border-border-subtle text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors shrink-0 cursor-pointer"
+              aria-label="Close drawer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <div className="text-right">
-            {isLocked ? (
-              <span className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border bg-surface text-[10px] font-mono text-text-tertiary">
-                <Lock className="w-3 h-3" /> {t("drawer.periodLocked")}
-              </span>
-            ) : category === "PAYLATER" && safeHeadroom > 0 ? (
-              <div>
-                <div className="text-[10px] font-mono text-text-tertiary">{t("drawer.safeHeadroom")}</div>
-                <div className="text-xs font-mono tabular-nums text-delta-positive">
-                  {formatRp(safeHeadroom)}
+
+          {/* Cell Subtotal Strip */}
+          <div className="px-5 py-3 border-b border-border-subtle bg-surface-subtle flex items-center justify-between shrink-0">
+            <div>
+              <div className="text-[10px] font-mono text-text-tertiary">
+                {t("drawer.totalScheduled")}
+              </div>
+              <div className="font-mono text-lg font-semibold tabular-nums text-text-primary mt-0.5">
+                {formatRp(cellAmount)}
+              </div>
+              {category !== "CREDIT_CARD" && lineItems.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-mono tabular-nums text-text-tertiary mt-1">
+                  <span>
+                    {lblPaid}: <strong className="text-delta-positive">{formatRp(paidTotal)}</strong>
+                  </span>
+                  <span>
+                    {lblReserved}: <strong className="text-caution">{formatRp(reservedTotal)}</strong>
+                  </span>
+                  <span>
+                    {lblUnpaid}: <strong className="text-text-secondary">{formatRp(unpaidTotal)}</strong>
+                  </span>
+                  <span>({settledCount}/{lineItems.length})</span>
                 </div>
-              </div>
-            ) : (
-              <span className="text-[11px] font-mono text-text-tertiary">
-                {category === "CREDIT_CARD"
-                  ? `${ccItems.length} card items`
-                  : `${lineItems.length} itemized rows`}
-              </span>
-            )}
+              )}
+            </div>
+            <div className="text-right">
+              {isLocked ? (
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border bg-surface text-[10px] font-mono text-text-tertiary">
+                  <Lock className="w-3 h-3" /> {t("drawer.periodLocked")}
+                </span>
+              ) : category === "PAYLATER" && safeHeadroom > 0 ? (
+                <div>
+                  <div className="text-[10px] font-mono text-text-tertiary">{t("drawer.safeHeadroom")}</div>
+                  <div className="text-xs font-mono tabular-nums text-delta-positive">
+                    {formatRp(safeHeadroom)}
+                  </div>
+                </div>
+              ) : (
+                <span className="text-[11px] font-mono text-text-tertiary">
+                  {category === "CREDIT_CARD"
+                    ? `${ccItems.length} card items`
+                    : `${lineItems.length} itemized rows`}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Scrollable Content */}
+          <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
           {errorMsg && (
             <div className="p-2.5 rounded erp-callout-urgency text-xs font-sans text-urgency">
               {errorMsg}
@@ -628,10 +661,10 @@ export function MatrixCellDrawer({
                           type="button"
                           disabled={busyAction === "bulk-settle"}
                           onClick={() => handleBulkSettle("RESERVED")}
-                          className="px-2 py-1 rounded border border-border bg-surface hover:bg-surface-hover text-[10px] font-mono text-caution transition-colors cursor-pointer disabled:opacity-40"
+                          className="px-2 py-1 rounded border border-border bg-surface hover:bg-surface-hover text-[10px] font-sans text-caution transition-colors cursor-pointer disabled:opacity-40"
                           title="Mark all rows as cash reserved in bank"
                         >
-                          Reserve All
+                          {lblReserveAll}
                         </button>
                         <button
                           type="button"
@@ -639,14 +672,14 @@ export function MatrixCellDrawer({
                           onClick={() =>
                             handleBulkSettle(settledCount < lineItems.length ? "PAID" : "UNPAID")
                           }
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-mono transition-colors cursor-pointer disabled:opacity-40 ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer disabled:opacity-40 ${
                             settledCount === lineItems.length
                               ? "border-delta-positive/40 bg-[rgba(16,183,141,0.10)] text-delta-positive hover:opacity-80"
                               : "border-border bg-surface hover:bg-surface-hover text-text-secondary hover:text-text-primary"
                           }`}
                         >
                           <CheckCheck className="w-3 h-3" />
-                          {settledCount === lineItems.length ? "Reset Unpaid" : "Mark All Paid"}
+                          {settledCount === lineItems.length ? lblResetUnpaid : lblMarkAllPaid}
                         </button>
                       </>
                     )}
@@ -669,14 +702,14 @@ export function MatrixCellDrawer({
               {showAddForm && drawerMode === "itemized" && !isLocked && (
                 <form
                   onSubmit={handleAddSubmit}
-                  className="p-4 rounded-lg border border-border bg-surface-subtle space-y-3"
+                  className="p-4 rounded-lg border border-border bg-surface-subtle space-y-3 erp-section-reveal"
                 >
                   <div className="text-xs font-semibold font-sans text-text-primary">
                     Add Item to {categoryTitle}
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-mono text-text-tertiary">
+                    <label className="text-[10px] font-sans text-text-tertiary">
                       Description
                     </label>
                     <input
@@ -691,7 +724,7 @@ export function MatrixCellDrawer({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-mono text-text-tertiary">
+                      <label className="text-[10px] font-sans text-text-tertiary">
                         Platform / Lender
                       </label>
                       <input
@@ -703,7 +736,7 @@ export function MatrixCellDrawer({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-mono text-text-tertiary">
+                      <label className="text-[10px] font-sans text-text-tertiary">
                         {amountMode === "PRINCIPAL_SPLIT"
                           ? "Total Principal (Rp)"
                           : "Monthly Slice (Rp)"}
@@ -724,7 +757,7 @@ export function MatrixCellDrawer({
                     <button
                       type="button"
                       onClick={() => setAmountMode("PRINCIPAL_SPLIT")}
-                      className={`py-1 rounded text-[10px] font-mono transition-colors ${
+                      className={`py-1 rounded text-[10px] font-sans transition-colors ${
                         amountMode === "PRINCIPAL_SPLIT"
                           ? "bg-surface-active text-text-primary font-semibold"
                           : "text-text-tertiary hover:text-text-primary"
@@ -735,7 +768,7 @@ export function MatrixCellDrawer({
                     <button
                       type="button"
                       onClick={() => setAmountMode("FIXED_MONTHLY")}
-                      className={`py-1 rounded text-[10px] font-mono transition-colors ${
+                      className={`py-1 rounded text-[10px] font-sans transition-colors ${
                         amountMode === "FIXED_MONTHLY"
                           ? "bg-surface-active text-text-primary font-semibold"
                           : "text-text-tertiary hover:text-text-primary"
@@ -746,7 +779,7 @@ export function MatrixCellDrawer({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-mono text-text-tertiary">
+                    <label className="text-[10px] font-sans text-text-tertiary">
                       Installment Tenor
                     </label>
                     <div className="grid grid-cols-4 gap-1.5">
@@ -781,7 +814,7 @@ export function MatrixCellDrawer({
                     <div className="grid grid-cols-2 gap-2.5 pl-5">
                       {autoRouteByCutoff && (
                         <div className="space-y-1">
-                          <label className="text-[10px] font-mono text-text-tertiary">
+                          <label className="text-[10px] font-sans text-text-tertiary">
                             Purchase / Disbursed Date
                           </label>
                           <ErpDatePicker
@@ -793,13 +826,13 @@ export function MatrixCellDrawer({
                         </div>
                       )}
                       <div className="space-y-1">
-                        <label className="text-[10px] font-mono text-text-tertiary">
+                        <label className="text-[10px] font-sans text-text-tertiary">
                           Due Day
                         </label>
                         <select
                           value={customDueDay}
                           onChange={(e) => setCustomDueDay(Number(e.target.value))}
-                          className="w-full bg-canvas border border-border rounded px-2 py-1 text-xs font-mono text-text-primary"
+                          className="w-full bg-canvas border border-border rounded px-2 py-1 text-xs font-sans text-text-primary"
                         >
                           {(category === "PERSONAL_DEBT" ? [8, 17, 23, 24, 25] : [25, 11, 8]).map(
                             (d) => (
@@ -824,7 +857,7 @@ export function MatrixCellDrawer({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-mono text-text-tertiary">
+                    <label className="text-[10px] font-sans text-text-tertiary">
                       Notes (Optional)
                     </label>
                     <input
@@ -937,7 +970,7 @@ export function MatrixCellDrawer({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleShift(item.id, "EARLIER")}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border-subtle hover:bg-surface-hover text-[10px] font-mono text-text-secondary hover:text-text-primary disabled:opacity-40"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border-subtle hover:bg-surface-hover text-[10px] font-sans text-text-secondary hover:text-text-primary disabled:opacity-40"
                                 title="Move 1 month earlier"
                               >
                                 <ArrowLeft className="w-2.5 h-2.5" /> {t("drawer.earlier")}
@@ -946,7 +979,7 @@ export function MatrixCellDrawer({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleShift(item.id, "LATER")}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border-subtle hover:bg-surface-hover text-[10px] font-mono text-text-secondary hover:text-text-primary disabled:opacity-40"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border-subtle hover:bg-surface-hover text-[10px] font-sans text-text-secondary hover:text-text-primary disabled:opacity-40"
                                 title="Hold past cutoff / move 1 month later"
                               >
                                 {t("drawer.later")} <ArrowRight className="w-2.5 h-2.5" />
@@ -956,7 +989,7 @@ export function MatrixCellDrawer({
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleShift(item.id, "LATER", true)}
-                                  className="px-2 py-1 rounded border border-border-subtle hover:bg-surface-hover text-[10px] font-mono text-text-tertiary hover:text-text-primary disabled:opacity-40"
+                                  className="px-2 py-1 rounded border border-border-subtle hover:bg-surface-hover text-[10px] font-sans text-text-tertiary hover:text-text-primary disabled:opacity-40"
                                   title="Shift this and all later slices of this installment plan 1 month later"
                                 >
                                   Shift Plan
@@ -990,10 +1023,10 @@ export function MatrixCellDrawer({
                                     {stateOpt === "PAID"
                                       ? item.isAutoSettled
                                         ? "Auto-Paid"
-                                        : "Paid"
+                                        : lblPaid
                                       : stateOpt === "RESERVED"
-                                        ? "Reserved"
-                                        : "Unpaid"}
+                                        ? lblReserved
+                                        : lblUnpaid}
                                   </button>
                                 );
                               })}
@@ -1045,7 +1078,7 @@ export function MatrixCellDrawer({
                                   parseCurrencyInput(splitAmountRaw)
                                 )
                               }
-                              className="px-2.5 py-1 rounded bg-surface-active border border-border text-[10px] font-mono text-text-primary hover:bg-surface-hover disabled:opacity-40"
+                              className="px-2.5 py-1 rounded bg-surface-active border border-border text-[10px] font-sans text-text-primary hover:bg-surface-hover disabled:opacity-40"
                             >
                               Move Split Later
                             </button>
@@ -1064,7 +1097,7 @@ export function MatrixCellDrawer({
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-[11px] font-mono text-text-tertiary">
-                  Billed Card Charges ({ccItems.length})
+                  {lblBilledCardCharges} ({ccItems.length})
                 </div>
                 {!isLocked && ccItems.length > 0 && (() => {
                   const cycleState: BillSettlementState =
@@ -1101,10 +1134,10 @@ export function MatrixCellDrawer({
                             }`}
                           >
                             {stateOpt === "PAID"
-                              ? "Paid"
+                              ? lblPaid
                               : stateOpt === "RESERVED"
-                                ? "Reserved"
-                                : "Unpaid"}
+                                ? lblReserved
+                                : lblUnpaid}
                           </button>
                         );
                       })}
@@ -1133,9 +1166,9 @@ export function MatrixCellDrawer({
                       effectiveState === "PAID"
                         ? cc.isAutoSettled && !ccOptimisticState
                           ? "Auto-Paid"
-                          : "Paid"
+                          : lblPaid
                         : effectiveState === "RESERVED"
-                          ? "Reserved"
+                          ? lblReserved
                           : "Scheduled";
                     return (
                       <div
@@ -1187,7 +1220,7 @@ export function MatrixCellDrawer({
                 </p>
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-mono text-text-tertiary">
+                <label className="text-[10px] font-sans text-text-tertiary">
                   Target Amount or Delta Expression
                 </label>
                 <input
@@ -1225,5 +1258,6 @@ export function MatrixCellDrawer({
         </div>
       </aside>
     </div>
+    </OverlayPortal>
   );
 }

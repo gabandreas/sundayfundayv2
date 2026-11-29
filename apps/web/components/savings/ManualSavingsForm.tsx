@@ -147,8 +147,8 @@ export function ManualSavingsForm({
       )}
 
       {!isOpen ? (
-        <div className="p-4 flex items-center justify-between">
-          <div>
+        <div className="p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold font-sans text-text-primary">
               Record Savings Deposit or Withdrawal
             </h3>
@@ -159,13 +159,13 @@ export function ManualSavingsForm({
           <button
             type="button"
             onClick={() => setIsOpen(true)}
-            className="px-3 py-1.5 rounded text-xs font-medium font-sans bg-surface-subtle hover:bg-surface-hover border border-border text-text-primary transition-colors cursor-pointer"
+            className="erp-btn-secondary px-3 py-1.5 rounded text-xs font-medium font-sans whitespace-nowrap shrink-0 cursor-pointer"
           >
             + Log Transaction
           </button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 erp-section-reveal">
           <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
             <div>
               <h3 className="text-sm font-semibold font-sans text-text-primary">
@@ -194,9 +194,9 @@ export function ManualSavingsForm({
           )}
 
           {/* Type & Instrument Toggles */}
-          <div className="grid grid-cols-12 gap-3">
-            <div className="col-span-6">
-              <label className="block text-[11px] font-mono text-text-tertiary mb-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-6">
+              <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
                 Transaction Type
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -225,8 +225,8 @@ export function ManualSavingsForm({
               </div>
             </div>
 
-            <div className="col-span-6">
-              <label className="block text-[11px] font-mono text-text-tertiary mb-1.5">
+            <div className="sm:col-span-6">
+              <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
                 Savings Account Instrument
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -257,9 +257,9 @@ export function ManualSavingsForm({
           </div>
 
           {/* Amount & Date Grid */}
-          <div className="grid grid-cols-12 gap-3">
-            <div className="col-span-8">
-              <label className="block text-[11px] font-mono text-text-tertiary mb-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-8">
+              <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
                 Amount (IDR)
               </label>
               <div className="relative">
@@ -282,7 +282,7 @@ export function ManualSavingsForm({
               </div>
             </div>
 
-            <div className="col-span-4">
+            <div className="sm:col-span-4">
               <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
                 Date
               </label>
@@ -307,7 +307,7 @@ export function ManualSavingsForm({
 
           {/* Remark / Label */}
           <div>
-            <label className="block text-[11px] font-mono text-text-tertiary mb-1.5">
+            <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
               Remark / Description
             </label>
             <input

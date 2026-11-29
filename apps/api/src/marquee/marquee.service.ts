@@ -52,6 +52,9 @@ import {
 
 const HUMAN_TOOL_LABELS: Record<string, string> = {
   greeting_or_help: 'Checked active period overview',
+  identity_and_guide: 'Prepared Sunday Funday guide',
+  casual_conversation: 'Replied conversationally',
+  strategic_financial_advice: 'Evaluated payment priority & cashflow trade-offs',
   run_stress_test: 'Ran 12-month probabilistic cashflow stress test',
   log_quick_expense: 'Log expense entry',
   get_paycycle_pulse: 'Checked active paycycle balance and daily safe-to-spend',
@@ -69,7 +72,7 @@ const HUMAN_TOOL_LABELS: Record<string, string> = {
   calculate_life_energy: 'Calculated real hourly wage and work-hours cost',
   manage_user_memory: 'Updated personal financial preference memory',
   search_financial_history: 'Searched historical ledger & card archive',
-  refuse_out_of_scope: 'Enforced Sunday Funday financial domain boundary',
+  refuse_out_of_scope: 'Enforced Sunday Funday security boundary',
 };
 
 const TOOL_TEXT_REPLACEMENTS: Array<[RegExp, string]> = [
@@ -87,12 +90,16 @@ const TOOL_TEXT_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\brun_what_if_scenario\b/g, 'what-if scenario simulator'],
   [/\brun_stress_test\b/g, 'probabilistic stress test'],
   [/\bgreeting_or_help\b/g, 'overview summary'],
+  [/\bidentity_and_guide\b/g, 'assistant guide'],
+  [/\bcasual_conversation\b/g, 'conversational reply'],
+  [/\bstrategic_financial_advice\b/g, 'strategic advisory check'],
   [/\bmanage_user_memory\b/g, 'preference memory helper'],
   [/\bsearch_financial_history\b/g, 'historical archive search'],
-  [/\brefuse_out_of_scope\b/g, 'domain boundary guard'],
+  [/\brefuse_out_of_scope\b/g, 'security boundary guard'],
   [/\bCONFIRM_(?:EXPENSE|SHIFT_LIABILITY|SETTLE_LIABILITY|BUDGET_REVISION|SAVINGS_ACTION|WISHLIST_ADD|SUBSCRIPTION_ACTION)\b/g, 'confirmation step'],
   [/\b(?:TIER1_NLU|TIER2_DEEPSEEK|TIER2_OPENCODE|TIER2_GEMINI|TIER2_GROQ|CONFIRMED_EXECUTION)\b/g, 'ledger engine'],
   [/\b(?:deepseek-(?:flash|chat|reasoner|v4[\w.-]*)|gemini-[\d.]+-flash[\w-]*|llama-[\d.]+-[\w-]+)\b/gi, 'co-pilot engine'],
+  [/\b(?:OpenAI|Anthropic|DeepSeek|ChatGPT|Claude)\b/gi, 'Sunday Funday co-pilot'],
   [/\bpurchaseDate\b/g, 'purchase date'],
   [/\bdaysInMonth\b/g, 'days in month'],
 ];
@@ -243,7 +250,7 @@ export class MarqueeService {
       hasWebhookToken: Boolean(stored.webhookTokenHash),
       webhookTokenPreview: stored.webhookTokenPreview ?? '',
       webhookEnabled: stored.webhookEnabled ?? true,
-      geminiModel: 'gemini-3.8-flash',
+      geminiModel: 'gemini-3.6-flash',
       groqModel: 'llama-3.3-70b-versatile',
     };
   }
@@ -338,6 +345,17 @@ export class MarqueeService {
         nextStored.opencodeApiKeyEnc = encryptSecret(clean);
         nextStored.opencodeKeyPreview = maskSecretPreview(clean);
       }
+    }
+
+    // Auto-promote from TIER1_ONLY to AUTO whenever a user saves a new cloud API key without explicitly selecting another provider
+    const savedNewCloudKey = Boolean(
+      (dto.geminiApiKey && String(dto.geminiApiKey).trim()) ||
+        (dto.groqApiKey && String(dto.groqApiKey).trim()) ||
+        (dto.deepseekApiKey && String(dto.deepseekApiKey).trim()) ||
+        (dto.opencodeApiKey && String(dto.opencodeApiKey).trim()),
+    );
+    if (savedNewCloudKey && (!nextStored.provider || nextStored.provider === 'TIER1_ONLY')) {
+      nextStored.provider = 'AUTO';
     }
 
     policy.marqueeAi = nextStored;
@@ -634,7 +652,12 @@ export class MarqueeService {
           }
         : undefined;
 
-    if (provider !== 'TIER1_ONLY' && hasAnyKey) {
+    const bypassTier2 =
+      parsedTier1.tool === 'refuse_out_of_scope' ||
+      (parsedTier1.tool === 'identity_and_guide' &&
+        parsedTier1.category === 'VENDOR_IDENTITY');
+
+    if (!bypassTier2 && provider !== 'TIER1_ONLY' && hasAnyKey) {
       emit('ANALYZING', 'Analyzing live ledger...', 'Evaluating balances, bills, and scenarios');
       const resolved = await this.llmService.resolveWithProvider({
         provider,
@@ -888,23 +911,79 @@ export class MarqueeService {
     const isBespokeWorkspace = userId === 1;
     const periodTag = hydrated?.activePeriod?.periodTag ?? '11/2026';
 
+    const cfgRow =
+      this.prisma?.globalConfig && typeof this.prisma.globalConfig.findFirst === 'function'
+        ? await this.prisma.globalConfig.findFirst({ where: { userId } }).catch(() => null)
+        : null;
+    const storedAi = this.extractStoredConfig(cfgRow?.financialPolicyJson);
+    const hasAnyCloudKey = Boolean(
+      storedAi.geminiApiKeyEnc ||
+        storedAi.groqApiKeyEnc ||
+        storedAi.deepseekApiKeyEnc ||
+        storedAi.opencodeApiKeyEnc ||
+        process.env.GEMINI_API_KEY ||
+        process.env.GROQ_API_KEY ||
+        process.env.DEEPSEEK_API_KEY ||
+        process.env.OPENCODE_API_KEY,
+    );
+    const effectiveAiProvider: MarqueeAiProvider =
+      storedAi.provider ?? (hasAnyCloudKey ? 'AUTO' : 'TIER1_ONLY');
+    const cloudAiActive = hasAnyCloudKey && effectiveAiProvider !== 'TIER1_ONLY';
+
+    const loc = options?.locale ?? 'en';
     const suggestedPrompts = isBespokeWorkspace
-      ? [
-          'Safe to spend today?',
-          'Log kopi kenangan 34k',
-          'Stress test keuangan 12 bulan',
-          'Split my 3.8jt Natal THR bonus',
-          'Compare 11/2026 vs 12/2026 variance',
-          'Cari histori beli kopi',
-        ]
-      : [
-          'Safe to spend today?',
-          'Log coffee 45k cash',
-          'Run 12-month cashflow stress test',
-          'Review upcoming bills this month',
-          'Check my savings progress & goals',
-          'Search recent spending history',
-        ];
+      ? loc === 'id'
+        ? [
+            'Berapa aman belanja hari ini?',
+            'Bulan ini bayar SPinjam yang mana dulu?',
+            'Tabung 1jt sekarang atau tunggu THR cair?',
+            'Catat kopi kenangan 34rb',
+            'Stress test keuangan 12 bulan',
+            'Cara cocokkan screenshot tagihan CC',
+          ]
+        : loc === 'zh'
+          ? [
+              '今天还能花多少钱？',
+              '本月应该先还哪笔分期？',
+              '现在存 100 万还是等奖金到账？',
+              '记录咖啡 34k 现金',
+              '运行 12 个月现金流压力测试',
+              '怎么对账信用卡截图',
+            ]
+          : [
+              'Safe to spend today?',
+              'Which installment should I prioritize this cycle?',
+              'Save 1jt now or wait for THR?',
+              'Log kopi kenangan 34k',
+              'Stress test keuangan 12 bulan',
+              'Compare 11/2026 vs 12/2026 variance',
+            ]
+      : loc === 'id'
+        ? [
+            'Berapa aman belanja hari ini?',
+            'Mending lunasin tagihan dulu atau nabung dulu?',
+            'Catat kopi 45rb cash',
+            'Stress test keuangan 12 bulan',
+            'Cek tagihan jatuh tempo bulan ini',
+            'Cara cocokkan screenshot tagihan CC',
+          ]
+        : loc === 'zh'
+          ? [
+              '今天还能花多少钱？',
+              '先还哪笔账单还是先存钱更划算？',
+              '记录咖啡 45k 现金',
+              '运行 12 个月现金流压力测试',
+              '查看本月待付账单',
+              '怎么导入账单截图',
+            ]
+          : [
+              'Safe to spend today?',
+              'Should I pay off bills first or save now?',
+              'Log coffee 45k cash',
+              'Run 12-month cashflow stress test',
+              'Review upcoming bills this month',
+              'How do I scan credit card screenshots?',
+            ];
 
     return {
       isBespokeWorkspace,
@@ -919,6 +998,8 @@ export class MarqueeService {
       payoffMilestones: hydrated?.payoffMilestones ?? [],
       proactiveReminders: hydrated?.proactiveReminders ?? [],
       suggestedPrompts,
+      cloudAiActive,
+      hasAnyCloudKey,
     };
   }
 

@@ -116,6 +116,37 @@ Saldo Akhir,"6,691,000.00"`
 	}
 }
 
+func TestParseMultiBankBomSemicolonMonthsAndSeparateColumns(t *testing.T) {
+	// 1) UTF-8 BOM + semicolon-delimited Indonesian Excel CSV + 2-digit year + Indonesian month names
+	semicolonBom := "\xef\xbb\xbfTanggal;Keterangan;Debit;Kredit;Saldo\n" +
+		"18/11/26;QRIS KOPI KENANGAN;34.000,00;0;1.250.000,00\n" +
+		"19 Okt 2026;BAYAR LISTRIK TOKEN;150.000;0;1.100.000\n" +
+		"22 Des 26;GAJI BULANAN;0;5.500.000;6.600.000\n" +
+		"15 Agu 2026;GRABFOOD SATE;45000;0;6.555.000\n"
+
+	res := ParseStatementBatch(ParseRequest{
+		DefaultMethod: "CASH",
+		AnchorDay:     27,
+		DefaultYear:   2026,
+		RawText:       semicolonBom,
+	})
+	if res.ParsedCount != 3 {
+		t.Fatalf("expected 3 debit rows (skipping header and Credit-only row), got %d (%+v)", res.ParsedCount, res.Rows)
+	}
+	if res.SkippedCreditCount != 1 {
+		t.Fatalf("expected SkippedCreditCount = 1 for Credit-only row, got %d", res.SkippedCreditCount)
+	}
+	if res.Rows[0].DateIso != "2026-11-18" || res.Rows[0].AmountRp != 34000 {
+		t.Fatalf("expected row 0 2026-11-18 Rp 34000 (not Saldo 1,250,000), got %+v", res.Rows[0])
+	}
+	if res.Rows[1].DateIso != "2026-10-19" || res.Rows[1].AmountRp != 150000 {
+		t.Fatalf("expected row 1 2026-10-19 Rp 150000, got %+v", res.Rows[1])
+	}
+	if res.Rows[2].DateIso != "2026-08-15" || res.Rows[2].AmountRp != 45000 {
+		t.Fatalf("expected row 2 2026-08-15 Rp 45000, got %+v", res.Rows[2])
+	}
+}
+
 func containsUnmaskedAccount(s, acct string) bool {
 	return len(acct) >= 10 && len(s) >= len(acct) && (stringContains(s, acct))
 }

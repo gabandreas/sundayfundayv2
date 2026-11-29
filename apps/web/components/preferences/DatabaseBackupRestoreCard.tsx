@@ -187,9 +187,9 @@ export function DatabaseBackupRestoreCard() {
             </div>
           </div>
 
-          <div className="grid grid-cols-12 gap-4 items-end">
-            <div className="col-span-5">
-              <label className="block text-[10px] font-mono text-text-tertiary mb-1.5">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div className="md:col-span-5">
+              <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
                 1. Select Backup Archive (.json)
               </label>
               <input
@@ -200,9 +200,9 @@ export function DatabaseBackupRestoreCard() {
               />
             </div>
 
-            <div className="col-span-4">
-              <label className="block text-[10px] font-mono text-text-tertiary mb-1.5">
-                2. TYPE &ldquo;RESTORE_ALL_DATA&rdquo; TO CONFIRM
+            <div className="md:col-span-4">
+              <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
+                2. Type &ldquo;RESTORE_ALL_DATA&rdquo; to confirm
               </label>
               <input
                 type="text"
@@ -213,7 +213,7 @@ export function DatabaseBackupRestoreCard() {
               />
             </div>
 
-            <div className="col-span-3">
+            <div className="md:col-span-3">
               <button
                 type="submit"
                 disabled={

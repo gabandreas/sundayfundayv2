@@ -271,6 +271,9 @@ export class ConfigService {
           spendingLeakKeywords: Array.isArray(patch?.spendingLeakKeywords)
             ? patch.spendingLeakKeywords
             : curStudio.spendingLeakKeywords,
+          categoryBudgets: Array.isArray(patch?.categoryBudgets)
+            ? patch.categoryBudgets
+            : curStudio.categoryBudgets,
         },
       },
       existing,

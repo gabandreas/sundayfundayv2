@@ -155,7 +155,7 @@ export function PostPaydayPlaybookPanel({ month, year }: PostPaydayPlaybookPanel
     : 0;
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-5 space-y-5">
+    <section className="rounded-xl erp-card p-5 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-4">
         <div>
           <h2 className="text-sm font-sans font-semibold text-text-primary">{copy.heading}</h2>

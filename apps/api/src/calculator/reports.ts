@@ -807,28 +807,30 @@ export function buildMoneyDriversAndSpikes(input: {
     actualSavings: number;
   } | null;
 }): MoneyDriversAndSpikes {
-  const inc = Math.max(1, input.finalTotalIncome);
-  const debtPct = Math.round((input.totalCreditBills / inc) * 1000) / 10;
+  const pctOfIncome = (amt: number) =>
+    input.finalTotalIncome > 0
+      ? Math.round((amt / input.finalTotalIncome) * 1000) / 10
+      : 0;
+  const debtPct = pctOfIncome(input.totalCreditBills);
   const livingTotal =
     input.fixedEssentialsRevised +
     input.actualDailyOperational +
     input.manualDeductions;
-  const livingPct = Math.round((livingTotal / inc) * 1000) / 10;
+  const livingPct = pctOfIncome(livingTotal);
 
   const costDrivers: CostDriverItem[] = [
     {
       key: 'PAYLATER',
       label: 'PayLater Statement',
       amount: input.paylaterBills,
-      shareOfIncomePercent: Math.round((input.paylaterBills / inc) * 1000) / 10,
+      shareOfIncomePercent: pctOfIncome(input.paylaterBills),
       detail: 'Deducted upfront on payday (25th)',
     },
     {
       key: 'CREDIT_CARD',
       label: 'Credit Card Statement',
       amount: input.creditCardBills,
-      shareOfIncomePercent:
-        Math.round((input.creditCardBills / inc) * 1000) / 10,
+      shareOfIncomePercent: pctOfIncome(input.creditCardBills),
       detail:
         input.newCreditCardChargesInPeriod.length > 0
           ? `Includes ${input.newCreditCardChargesInPeriod.length} new charges billed in ${input.periodLabel}`
@@ -845,18 +847,19 @@ export function buildMoneyDriversAndSpikes(input: {
       key: 'PERSONAL_DEBT',
       label: 'Personal & Pre-Payday Debt',
       amount: input.personalDebtBills + input.contractInstallments,
-      shareOfIncomePercent:
-        Math.round(
-          ((input.personalDebtBills + input.contractInstallments) / inc) * 1000,
-        ) / 10,
+      shareOfIncomePercent: pctOfIncome(
+        input.personalDebtBills + input.contractInstallments,
+      ),
       detail: 'Informal borrowing & fixed contract installments',
     },
   ].sort((a, b) => b.amount - a.amount);
 
   const biggestCostDriversHeadline =
-    input.totalCreditBills >= livingTotal
-      ? `Total Debt & Credit Bills consumed ${debtPct}% of your Money In (${formatIdrPlain(input.totalCreditBills)} of ${formatIdrPlain(input.finalTotalIncome)}) — driven by PayLater (${formatIdrPlain(input.paylaterBills)}), Credit Card Statement (${formatIdrPlain(input.creditCardBills)}), and Personal Debt (${formatIdrPlain(input.personalDebtBills)}).`
-      : `Living & Routine Spend consumed ${livingPct}% of your Money In (${formatIdrPlain(livingTotal)} of ${formatIdrPlain(input.finalTotalIncome)}), while Debt & Credit Bills took ${debtPct}% (${formatIdrPlain(input.totalCreditBills)}).`;
+    input.finalTotalIncome <= 0
+      ? `No income logged in ${input.periodLabel} yet; recorded outflows total ${formatIdrPlain(input.totalCreditBills + livingTotal)} (Debt & Credit ${formatIdrPlain(input.totalCreditBills)}, Living & Routine ${formatIdrPlain(livingTotal)}).`
+      : input.totalCreditBills >= livingTotal
+        ? `Total Debt & Credit Bills consumed ${debtPct}% of your Money In (${formatIdrPlain(input.totalCreditBills)} of ${formatIdrPlain(input.finalTotalIncome)}) — driven by PayLater (${formatIdrPlain(input.paylaterBills)}), Credit Card Statement (${formatIdrPlain(input.creditCardBills)}), and Personal Debt (${formatIdrPlain(input.personalDebtBills)}).`
+        : `Living & Routine Spend consumed ${livingPct}% of your Money In (${formatIdrPlain(livingTotal)} of ${formatIdrPlain(input.finalTotalIncome)}), while Debt & Credit Bills took ${debtPct}% (${formatIdrPlain(input.totalCreditBills)}).`;
 
   const spikes: MonthSpikeItem[] = [];
   let monthOverMonthHeadline = `No prior month snapshot before ${input.periodLabel} for month-over-month spike comparison.`;

@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { ExecutiveReportPayload } from "./api";
 
 const IDR_FMT = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
@@ -173,7 +173,9 @@ export async function buildExecutiveReportWorkbook(
   report: ExecutiveReportPayload,
   _profileMode: "SUPERADMIN_BESPOKE" | "STANDARD_GENERAL" = "SUPERADMIN_BESPOKE"
 ): Promise<ExcelJS.Workbook> {
-  const wb = new ExcelJS.Workbook();
+  const ExcelJSImport = await import("exceljs");
+  const ExcelJSRuntime = ExcelJSImport.default ?? ExcelJSImport;
+  const wb = new ExcelJSRuntime.Workbook();
   wb.creator = "Sunday Funday ERP";
   wb.created = new Date();
 

@@ -146,10 +146,37 @@ export class ConfigSelectors {
       this.prisma.auditLog.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
     ]);
 
+    const redactPolicySecrets = (rawPolicy: any) => {
+      if (!rawPolicy || typeof rawPolicy !== 'object') return rawPolicy;
+      const copy: Record<string, any> = { ...rawPolicy };
+      if (copy.marqueeAi && typeof copy.marqueeAi === 'object') {
+        const m = { ...copy.marqueeAi };
+        for (const k of [
+          'geminiApiKeyEnc',
+          'groqApiKeyEnc',
+          'deepseekApiKeyEnc',
+          'opencodeApiKeyEnc',
+          'webhookTokenHash',
+        ]) {
+          if (m[k]) m[k] = '[REDACTED]';
+        }
+        copy.marqueeAi = m;
+      }
+      if (copy.telegramBot && typeof copy.telegramBot === 'object') {
+        const tg = { ...copy.telegramBot };
+        for (const k of ['botTokenEnc', 'webhookSecretHash']) {
+          if (tg[k]) tg[k] = '[REDACTED]';
+        }
+        copy.telegramBot = tg;
+      }
+      return copy;
+    };
+
     const redactedGlobalConfig = globalConfig.map((cfg) => ({
       ...cfg,
       killSwitchSmtpAppPassword: cfg.killSwitchSmtpAppPassword ? '[REDACTED]' : null,
       killSwitchWaApiKey: cfg.killSwitchWaApiKey ? '[REDACTED]' : null,
+      financialPolicyJson: redactPolicySecrets(cfg.financialPolicyJson),
     }));
 
     return {

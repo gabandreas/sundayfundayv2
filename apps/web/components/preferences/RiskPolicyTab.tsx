@@ -158,7 +158,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
       )}
 
       {/* Advisory & Audit Risk Policy */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+      <div className="rounded-xl erp-card p-5">
         <h2 className="text-sm font-semibold text-text-primary tracking-tight mb-1">
           Financial Advisory & Discipline Audit Thresholds
         </h2>
@@ -178,7 +178,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
                 max={100}
                 value={optimalDebtRatio}
                 onChange={(e) => setOptimalDebtRatio(Number(e.target.value))}
-                className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
               <span className="text-xs text-text-tertiary font-mono">%</span>
             </div>
@@ -196,7 +196,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
                 max={100}
                 value={maxSafeDebtRatio}
                 onChange={(e) => setMaxSafeDebtRatio(Number(e.target.value))}
-                className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
               <span className="text-xs text-text-tertiary font-mono">%</span>
             </div>
@@ -214,7 +214,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
                 max={100}
                 value={targetSavingsRate}
                 onChange={(e) => setTargetSavingsRate(Number(e.target.value))}
-                className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
               <span className="text-xs text-text-tertiary font-mono">%</span>
             </div>
@@ -231,7 +231,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
                 type="number"
                 value={criticalFloorRp}
                 onChange={(e) => setCriticalFloorRp(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">
@@ -248,7 +248,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
               value={milestonesStr}
               onChange={(e) => setMilestonesStr(e.target.value)}
               placeholder="e.g. 3, 6, 12"
-              className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+              className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
             />
             <p className="text-[10px] text-text-tertiary mt-1">
               Comma-separated target milestone months for emergency runway evaluation
@@ -258,7 +258,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
       </div>
 
       {/* Credit Limits & Usage Controls */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+      <div className="rounded-xl erp-card p-5">
         <h2 className="text-sm font-semibold text-text-primary tracking-tight mb-1">
           Credit Limits & Spend Ceilings
         </h2>
@@ -277,7 +277,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
                 type="number"
                 value={bankCreditLimit}
                 onChange={(e) => setBankCreditLimit(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">
@@ -295,7 +295,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
                 type="number"
                 value={ccUsageLimit}
                 onChange={(e) => setCcUsageLimit(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">
@@ -313,7 +313,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
                 type="number"
                 value={paylaterUsageLimit}
                 onChange={(e) => setPaylaterUsageLimit(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">
@@ -327,7 +327,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
             type="button"
             disabled={isSaving}
             onClick={handleSave}
-            className="px-4 py-2 bg-[#282e3d] hover:bg-[#343b4e] text-text-primary font-medium rounded text-xs border border-[#3b4356] transition-colors disabled:opacity-50"
+            className="erp-btn-secondary px-4 py-2 rounded-lg text-xs disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save Risk Policy & Credit Limits"}
           </button>
@@ -335,8 +335,8 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
       </div>
 
       {/* Auto-Close Period Engine Configuration */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#282e3d] pb-3">
+      <div className="rounded-xl erp-card p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
           <div>
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-text-primary" />
@@ -353,7 +353,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
             type="button"
             onClick={handleEvaluateAutoClose}
             disabled={evaluatingAutoClose}
-            className="px-3 py-1.5 rounded text-xs font-sans font-medium text-text-primary bg-[#202533] border border-[#2e3547] hover:bg-[#282f42] transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer disabled:opacity-50"
+            className="erp-btn-secondary px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 self-start sm:self-auto cursor-pointer disabled:opacity-50"
           >
             {evaluatingAutoClose ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -365,19 +365,19 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
         </div>
 
         {autoCloseResult && (
-          <div className="p-3 rounded bg-[rgba(16,183,141,0.10)] border border-[rgba(16,183,141,0.30)] text-xs font-mono text-delta-positive">
+          <div className="p-3 rounded-lg erp-callout-positive text-xs font-mono text-delta-positive">
             {autoCloseResult}
           </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="flex items-center gap-3 p-3 rounded bg-[#0c0e14] border border-[#282e3d]">
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-canvas border border-border">
             <input
               type="checkbox"
               id="autoCloseEnabled"
               checked={autoCloseEnabled}
               onChange={(e) => setAutoCloseEnabled(e.target.checked)}
-              className="w-4 h-4 rounded border-[#282e3d] accent-accent cursor-pointer"
+              className="w-4 h-4 rounded border-border accent-accent cursor-pointer"
             />
             <label htmlFor="autoCloseEnabled" className="text-xs text-text-primary font-medium cursor-pointer">
               Enable Automatic Period Closing
@@ -395,10 +395,10 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
               type="number"
               value={autoCloseAfterDays}
               onChange={(e) => setAutoCloseAfterDays(Math.max(1, parseInt(e.target.value, 10) || 14))}
-              className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+              className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
             />
             <p className="text-[10px] text-text-tertiary mt-1">
-              Days after cycle end date before status flips to LOCKED (default: 14)
+              Days after cycle end date before status flips to Locked (default: 14)
             </p>
           </div>
 
@@ -406,7 +406,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
             <label className="block text-[11px] font-sans text-text-tertiary mb-1.5">
               Active Tracking Boundary
             </label>
-            <div className="px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-secondary">
+            <div className="px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-secondary">
               {activeTrackingStartMonth}/{activeTrackingStartYear} onward
             </div>
             <p className="text-[10px] text-text-tertiary mt-1">
@@ -420,7 +420,7 @@ export function RiskPolicyTab({ config }: RiskPolicyTabProps) {
             type="button"
             disabled={isSaving}
             onClick={handleSave}
-            className="px-4 py-2 bg-[#282e3d] hover:bg-[#343b4e] text-text-primary font-medium rounded text-xs border border-[#3b4356] transition-colors disabled:opacity-50 cursor-pointer"
+            className="erp-btn-secondary px-4 py-2 rounded-lg text-xs disabled:opacity-50 cursor-pointer"
           >
             {isSaving ? "Saving..." : "Save Lifecycle Settings"}
           </button>

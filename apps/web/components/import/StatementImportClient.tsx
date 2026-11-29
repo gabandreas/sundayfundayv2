@@ -54,7 +54,7 @@ const STATEMENT_PRESETS: Array<{
 ];
 
 export function StatementImportClient({ embedded = false }: { embedded?: boolean } = {}) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { month, year, refreshPeriod } = usePeriod();
   const { toast } = useToast();
   const [presetState, setPresetState] = useState<{
@@ -125,7 +125,11 @@ export function StatementImportClient({ embedded = false }: { embedded?: boolean
               {t("nav.import")}
             </h2>
             <p className="text-xs font-sans text-text-tertiary mt-0.5">
-              Load KlikBCA CSV exports or copied bank/PayLater statements cleanly into {month}/{year}.
+              {locale === "id"
+                ? `Muat ekspor CSV KlikBCA atau tempel mutasi bank/PayLater ke periode ${month}/${year}.`
+                : locale === "zh"
+                  ? `将 KlikBCA CSV 或复制的银行/PayLater 对账单快速导入至 ${month}/${year}。`
+                  : `Load KlikBCA CSV exports or copied bank/PayLater statements cleanly into ${month}/${year}.`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -146,7 +150,13 @@ export function StatementImportClient({ embedded = false }: { embedded?: boolean
               className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Upload CSV / TXT</span>
+              <span>
+                {locale === "id"
+                  ? "Unggah CSV / TXT"
+                  : locale === "zh"
+                    ? "上传 CSV / TXT"
+                    : "Upload CSV / TXT"}
+              </span>
             </button>
             <input
               ref={fileInputRef}
@@ -160,7 +170,13 @@ export function StatementImportClient({ embedded = false }: { embedded?: boolean
       ) : (
         <PageHeader
           title={t("nav.import")}
-          subtitle="Import KlikBCA CSV exports or copied myBCA, Permata, PayLater, and Credit Card statements safely without linking banking credentials."
+          subtitle={
+            locale === "id"
+              ? "Impor file CSV KlikBCA atau tempel mutasi myBCA, Permata, PayLater, dan Kartu Kredit secara aman tanpa login rekening bank."
+              : locale === "zh"
+                ? "无需绑定网银密码，安全导入 KlikBCA CSV 或 myBCA、Permata、PayLater 及信用卡账单。"
+                : "Import KlikBCA CSV exports or copied myBCA, Permata, PayLater, and Credit Card statements safely without linking banking credentials."
+          }
           periodLabel={`${month}/${year}`}
           rightActions={
             <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +197,13 @@ export function StatementImportClient({ embedded = false }: { embedded?: boolean
                 className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Upload CSV / TXT</span>
+                <span>
+                  {locale === "id"
+                    ? "Unggah CSV / TXT"
+                    : locale === "zh"
+                      ? "上传 CSV / TXT"
+                      : "Upload CSV / TXT"}
+                </span>
               </button>
               <input
                 ref={fileInputRef}
@@ -200,15 +222,45 @@ export function StatementImportClient({ embedded = false }: { embedded?: boolean
           <ShieldCheck className="w-4 h-4 text-delta-positive shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div className="font-semibold text-text-primary">
-              Offline Export Workflow (No Bank Login Required)
+              {locale === "id"
+                ? "Alur Ekspor Offline (Tanpa Login Rekening Bank)"
+                : locale === "zh"
+                  ? "离线导入模式（无需提供网银账号密码）"
+                  : "Offline Export Workflow (No Bank Login Required)"}
             </div>
             <p className="text-text-tertiary leading-relaxed">
-              Export from KlikBCA via <span className="font-mono text-text-secondary">Informasi Rekening -&gt; Mutasi Rekening -&gt; Download CSV</span>, or copy/paste rows from myBCA &amp; PermataMobile X. Credit inflows (<span className="font-mono text-text-secondary">CR</span>), running balance columns (<span className="font-mono text-text-secondary">Saldo</span>), and 10 to 16 digit account numbers are filtered or masked automatically.
+              {locale === "id" ? (
+                <>
+                  Unduh CSV dari KlikBCA lewat{" "}
+                  <span className="font-mono text-text-secondary">
+                    Informasi Rekening -&gt; Mutasi Rekening -&gt; Download CSV
+                  </span>
+                  , atau salin baris dari myBCA &amp; PermataMobile X. Dana masuk (
+                  <span className="font-mono text-text-secondary">CR</span>), kolom saldo (
+                  <span className="font-mono text-text-secondary">Saldo</span>), serta nomor rekening 10–16 digit disaring dan disamarkan otomatis.
+                </>
+              ) : locale === "zh" ? (
+                <>
+                  可从网银导出 CSV 或直接复制 myBCA / Permata 账单明细。贷方入账（
+                  <span className="font-mono text-text-secondary">CR</span>）、余额列（
+                  <span className="font-mono text-text-secondary">Saldo</span>）以及 10–16 位银行卡号会自动过滤或脱敏。
+                </>
+              ) : (
+                <>
+                  Export from KlikBCA via{" "}
+                  <span className="font-mono text-text-secondary">
+                    Informasi Rekening -&gt; Mutasi Rekening -&gt; Download CSV
+                  </span>
+                  , or copy/paste rows from myBCA &amp; PermataMobile X. Credit inflows (
+                  <span className="font-mono text-text-secondary">CR</span>), running balance columns (
+                  <span className="font-mono text-text-secondary">Saldo</span>), and 10 to 16 digit account numbers are filtered or masked automatically.
+                </>
+              )}
             </p>
           </div>
         </div>
         <span className="font-mono text-[11px] text-text-tertiary whitespace-nowrap">
-          Limit: 2 MB / 500 rows
+          {locale === "id" ? "Batas: 2 MB / 500 baris" : locale === "zh" ? "上限：2 MB / 500 行" : "Limit: 2 MB / 500 rows"}
         </span>
       </div>
 

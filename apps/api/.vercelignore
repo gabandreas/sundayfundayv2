@@ -1,0 +1,11 @@
+node_modules
+.env
+.env.*
+.env*.local
+dist
+tmp
+coverage
+*.log
+test
+src/**/*.spec.ts
+scripts

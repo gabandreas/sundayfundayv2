@@ -1,4 +1,7 @@
-export type QuickAddKind = 'EXPENSE' | 'RECEIVABLE';
+import { FixedEssentialCategory } from '@prisma/client';
+import { getJakartaDateParts } from './pacing';
+
+export type QuickAddKind = 'EXPENSE' | 'INCOME' | 'RECEIVABLE';
 export type QuickAddPaymentMethod = 'CASH' | 'PAYLATER' | 'CC';
 
 export interface ParsedQuickAddResult {
@@ -10,25 +13,50 @@ export interface ParsedQuickAddResult {
   paymentMethod: QuickAddPaymentMethod;
   tenorMonths: number;
   category: string;
+  fixedEssentialCategory: FixedEssentialCategory | null;
+  dateIso: string;
   counterparty: string;
   errorReason?: string;
 }
 
-const KEYWORD_CATEGORIES: Array<{ category: string; keywords: string[] }> = [
+const KEYWORD_CATEGORIES: Array<{
+  category: string;
+  fixedEssentialCategory: FixedEssentialCategory | null;
+  keywords: string[];
+}> = [
   {
     category: 'Coffee & Nicotine',
-    keywords: ['kopi', 'coffee', 'kenangan', 'americano', 'starbucks', 'dunhill', 'cigar', 'rokok', 'vape', 'liquid'],
+    fixedEssentialCategory: 'VAPE',
+    keywords: ['dunhill', 'cigar', 'rokok', 'vape', 'liquid', 'relix', 'foom'],
+  },
+  {
+    category: 'Coffee & Nicotine',
+    fixedEssentialCategory: null,
+    keywords: ['kopi', 'coffee', 'kenangan', 'americano', 'starbucks', 'tuku', 'fore', 'latte'],
   },
   {
     category: 'Dining & Delivery',
+    fixedEssentialCategory: null,
     keywords: ['makan', 'lunch', 'dinner', 'sate', 'gepuk', 'warung', 'nasi', 'bakmi', 'indomaret', 'alfamart', 'gofood', 'grabfood', 'shopeefood'],
   },
   {
     category: 'Transport & Commute',
-    keywords: ['krl', 'commuter', 'mrt', 'transjakarta', 'tj', 'gojek', 'grab', 'bensin', 'parkir', 'tol', 'transport'],
+    fixedEssentialCategory: 'TRANSPORT',
+    keywords: ['krl', 'commuter', 'mrt', 'transjakarta', 'tj', 'gojek', 'grab', 'bensin', 'parkir', 'tol', 'transport', 'ojol'],
+  },
+  {
+    category: 'Internet & Data',
+    fixedEssentialCategory: 'INTERNET',
+    keywords: ['indihome', 'biznet', 'myrepublic', 'telkomsel', 'kuota', 'wifi', 'internet', 'xl', 'by.u'],
+  },
+  {
+    category: 'Haircut & Grooming',
+    fixedEssentialCategory: 'HAIRCUT',
+    keywords: ['cukur', 'haircut', 'barber', 'potong rambut'],
   },
   {
     category: 'AI & Digital Subscriptions',
+    fixedEssentialCategory: null,
     keywords: ['netflix', 'spotify', 'claude', 'gemini', 'google', 'apple', 'vidio', 'chatgpt', 'cloud'],
   },
 ];
@@ -55,7 +83,24 @@ function parseAmountToken(raw: string): number {
   return 0;
 }
 
-export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
+function shiftIsoDays(baseIso: string, deltaDays: number): string {
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export function parseQuickAddLine(
+  rawInput: string,
+  referenceDateIso?: string,
+): ParsedQuickAddResult {
+  const refIso =
+    referenceDateIso && /^\d{4}-\d{2}-\d{2}$/.test(referenceDateIso)
+      ? referenceDateIso
+      : getJakartaDateParts().isoDate;
+
   const trimmed = String(rawInput || '').trim();
   if (!trimmed) {
     return {
@@ -67,6 +112,8 @@ export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
       paymentMethod: 'CASH',
       tenorMonths: 1,
       category: 'Living Spend',
+      fixedEssentialCategory: null,
+      dateIso: refIso,
       counterparty: '',
       errorReason: 'Input cannot be empty.',
     };
@@ -76,12 +123,25 @@ export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
   let paymentMethod: QuickAddPaymentMethod = 'CASH';
   let tenorMonths = 1;
   let amountRp = 0;
+  let dateIso = refIso;
   const labelTokens: string[] = [];
 
   const tokens = trimmed.split(/\s+/);
   for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    const low = tok.toLowerCase();
+    let tok = tokens[i];
+    let low = tok.toLowerCase();
+
+    if (low.startsWith('+')) {
+      kind = 'INCOME';
+      tok = tok.slice(1).trim();
+      low = tok.toLowerCase();
+      if (!tok) continue;
+    }
+
+    if (low === 'income' || low === 'pemasukan' || low === 'bonus' || low === 'gaji' || low === 'refund' || low === 'thr' || low === 'freelance' || low === 'cashback') {
+      kind = 'INCOME';
+      if (low === 'income' || low === 'pemasukan') continue;
+    }
 
     if (low === 'piutang' || low === 'receivable' || low === 'reimburse' || low === '应收') {
       kind = 'RECEIVABLE';
@@ -103,6 +163,23 @@ export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
       paymentMethod = 'CASH';
       continue;
     }
+    if (low === 'kemarin' || low === 'yesterday') {
+      dateIso = shiftIsoDays(refIso, -1);
+      continue;
+    }
+    if (low === 'tgl' || low === 'tanggal') {
+      const nextTok = i + 1 < tokens.length ? tokens[i + 1] : '';
+      if (/^\d{1,2}$/.test(nextTok)) {
+        const dom = Math.min(31, Math.max(1, parseInt(nextTok, 10)));
+        dateIso = `${refIso.slice(0, 7)}-${String(dom).padStart(2, '0')}`;
+        i++;
+        continue;
+      }
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(low)) {
+      dateIso = low;
+      continue;
+    }
 
     const tenorMatch = low.match(/^(\d{1,2})x$/);
     if (tenorMatch) {
@@ -114,7 +191,6 @@ export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
     }
 
     if (amountRp === 0) {
-      // Handle "50 rb" or "1.5 jt" separated by a space
       const nextLow = i + 1 < tokens.length ? tokens[i + 1].toLowerCase() : '';
       if (/^\d+(?:[.,]\d+)?$/.test(low) && /^(rb|k|jt|juta)$/.test(nextLow)) {
         amountRp = parseAmountToken(`${tok}${nextLow}`);
@@ -133,11 +209,19 @@ export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
 
   const label = labelTokens.join(' ').trim();
   const lowerFull = trimmed.toLowerCase();
-  let category = kind === 'RECEIVABLE' ? 'PEER_LOAN' : 'Living Spend';
+  let category =
+    kind === 'RECEIVABLE'
+      ? 'PEER_LOAN'
+      : kind === 'INCOME'
+        ? 'Extra Income'
+        : 'Living Spend';
+  let fixedEssentialCategory: FixedEssentialCategory | null = null;
+
   if (kind === 'EXPENSE') {
     for (const rule of KEYWORD_CATEGORIES) {
       if (rule.keywords.some((kw) => lowerFull.includes(kw))) {
         category = rule.category;
+        fixedEssentialCategory = rule.fixedEssentialCategory;
         break;
       }
     }
@@ -158,6 +242,8 @@ export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
       paymentMethod,
       tenorMonths,
       category,
+      fixedEssentialCategory,
+      dateIso,
       counterparty,
       errorReason:
         amountRp <= 0
@@ -175,6 +261,8 @@ export function parseQuickAddLine(rawInput: string): ParsedQuickAddResult {
     paymentMethod,
     tenorMonths,
     category,
+    fixedEssentialCategory,
+    dateIso,
     counterparty,
   };
 }

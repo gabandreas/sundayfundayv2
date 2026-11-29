@@ -309,7 +309,7 @@ export default function SqlStudioPage() {
       <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6 text-center select-none">
         <div className="w-full max-w-md p-8 rounded-xl border border-negative/30 bg-surface shadow-2xl space-y-4">
           <ShieldAlert className="w-12 h-12 text-negative mx-auto" />
-          <h2 className="text-xl font-serif text-text-primary">Access Restricted</h2>
+          <h2 className="text-xl font-display font-semibold tracking-tight text-text-primary">Access Restricted</h2>
           <p className="text-xs text-text-secondary leading-relaxed">
             The Superadmin SQL Query & E2E Data Studio is exclusively reserved for SUPERADMIN
             accounts. Consumer and demo accounts cannot access this workspace.
@@ -491,7 +491,7 @@ export default function SqlStudioPage() {
                       if (e.target.value) setSqlInput(e.target.value);
                     }}
                     defaultValue=""
-                    className="px-2.5 py-1 text-xs rounded border border-border bg-surface-subtle text-text-secondary hover:text-text-primary font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 cursor-pointer"
+                    className="px-2.5 py-1 text-xs rounded border border-border bg-surface-subtle text-text-secondary hover:text-text-primary font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 cursor-pointer"
                   >
                     <option value="" disabled>
                       Quick Presets...
@@ -509,7 +509,7 @@ export default function SqlStudioPage() {
                     <button
                       type="button"
                       onClick={() => setExecutionMode("READ_ONLY")}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[11px] font-sans transition-colors cursor-pointer ${
                         executionMode === "READ_ONLY"
                           ? "erp-callout-positive text-positive font-medium"
                           : "border border-border text-text-tertiary hover:text-text-secondary"
@@ -521,7 +521,7 @@ export default function SqlStudioPage() {
                     <button
                       type="button"
                       onClick={() => setExecutionMode("DRY_RUN_ROLLBACK")}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[11px] font-sans transition-colors cursor-pointer ${
                         executionMode === "DRY_RUN_ROLLBACK"
                           ? "erp-callout-caution text-caution font-medium"
                           : "border border-border text-text-tertiary hover:text-text-secondary"
@@ -751,7 +751,7 @@ export default function SqlStudioPage() {
 
                   {/* Filter by userId */}
                   <div className="flex items-center gap-1.5">
-                    <label className="text-[11px] text-text-tertiary font-mono">User ID:</label>
+                    <label className="text-[11px] text-text-tertiary font-sans">User ID:</label>
                     <input
                       type="number"
                       value={userIdFilter}
@@ -763,7 +763,7 @@ export default function SqlStudioPage() {
 
                   {/* Text search */}
                   <div className="flex items-center gap-1.5">
-                    <label className="text-[11px] text-text-tertiary font-mono">Search:</label>
+                    <label className="text-[11px] text-text-tertiary font-sans">Search:</label>
                     <input
                       type="text"
                       value={recordSearch}
@@ -950,7 +950,7 @@ export default function SqlStudioPage() {
                 return (
                   <div key={col.columnName} className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-mono text-text-secondary">
+                      <label className="text-xs font-sans text-text-secondary">
                         {col.columnName}
                         <span className="text-[10px] text-text-tertiary ml-1.5 lowercase">
                           ({col.dataType})

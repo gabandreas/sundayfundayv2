@@ -26,6 +26,9 @@ import { AccountDisplayPanel } from "./AccountDisplayPanel";
 import { PriorityTiersEditor } from "./PriorityTiersEditor";
 import { DatabaseBackupRestoreCard } from "./DatabaseBackupRestoreCard";
 import { CategoryMasterTableCard } from "./CategoryMasterTableCard";
+import { MerchantRulesPanel } from "./MerchantRulesPanel";
+import { CronDigestControlCard } from "./CronDigestControlCard";
+import { TelegramQuickCapturePanel } from "./TelegramQuickCapturePanel";
 import {
   AssetAccountsTableCard,
   InstrumentsTableCard,
@@ -52,6 +55,7 @@ const PREF_ALIASES: Record<string, PreferencesTabKey> = {
   accounts: "instruments",
   policy: "instruments",
   buckets: "templates",
+  rules: "templates",
   navigation: "display",
   modules: "display",
   requests: "display",
@@ -63,6 +67,8 @@ const PREF_ALIASES: Record<string, PreferencesTabKey> = {
   killswitch: "notifications",
   smtp: "notifications",
   email: "notifications",
+  telegram: "notifications",
+  cron: "notifications",
   database: "backup",
   restore: "backup",
 };
@@ -122,6 +128,7 @@ export function PreferencesStudio({
 
         {effectiveTab === "templates" && (
           <div id="preferences-panel-templates" className="space-y-6">
+            <MerchantRulesPanel />
             <RoutineTemplatesTableCard initialConfig={config.studioConfig} />
             <CategoryMasterTableCard initialConfig={config.studioConfig} />
             <AllocationBucketsTab
@@ -145,6 +152,8 @@ export function PreferencesStudio({
 
         {effectiveTab === "notifications" && (
           <div id="preferences-panel-notifications" className="space-y-6">
+            <CronDigestControlCard />
+            <TelegramQuickCapturePanel />
             <SubscriptionKillSwitchTab
               config={config}
               activeMonth={currentMonth}

@@ -32,6 +32,8 @@ import {
 } from './dto/hybrid-finance.dto';
 import { FinanceSelectors } from './finance.selectors';
 import { ReceivablesService } from '../receivables/receivables.service';
+import { RulesSelectors } from '../rules/rules.selectors';
+import { RulesService } from '../rules/rules.service';
 import { addHybridMonths } from '../calculator/hybrid-engine';
 import { getPayrollPeriodForDate } from '../calculator/pacing';
 import { parseQuickAddLine } from '../calculator/quick-add-parser';
@@ -53,6 +55,10 @@ export class FinanceService {
     private readonly creditService?: CreditService,
     @Optional()
     private readonly receivablesService?: ReceivablesService,
+    @Optional()
+    private readonly rulesSelectors?: RulesSelectors,
+    @Optional()
+    private readonly rulesService?: RulesService,
   ) {}
 
   async createTransaction(dto: CreateTransactionDto, userId: number = 1): Promise<any> {
@@ -741,6 +747,21 @@ export class FinanceService {
             },
           });
           applied.push({ action: item.action, label: existing.label, amountRp: amount, id: existing.id });
+        } else if (dto.instrument === 'BANK_ACCOUNT') {
+          if (!snap) {
+            throw new NotFoundException(`Snapshot ${dto.month}/${dto.year} not found`);
+          }
+          const existing = await this.prisma.transaction.findFirst({
+            where: { id: item.existingItemId, snapshotId: snap.id },
+          });
+          if (!existing) {
+            throw new NotFoundException(`Transaction #${item.existingItemId} not found`);
+          }
+          await this.prisma.transaction.update({
+            where: { id: existing.id },
+            data: { amount },
+          });
+          applied.push({ action: item.action, label: existing.label, amountRp: amount, id: existing.id });
         } else {
           const existing = await this.prisma.liabilityLineItem.findFirst({
             where: { id: item.existingItemId, userId },
@@ -755,7 +776,41 @@ export class FinanceService {
           applied.push({ action: item.action, label: existing.title, amountRp: amount, id: existing.id });
         }
       } else if (item.action === 'CREATE_ITEM') {
-        if (dto.instrument === 'CREDIT_CARD' && this.creditService) {
+        if (dto.instrument === 'BANK_ACCOUNT') {
+          let resolvedCategory = item.category || 'Daily Living Spend';
+          let resolvedFixedEssential: string | undefined;
+          let resolvedBucketKey: string | undefined;
+          if (this.rulesSelectors) {
+            const ruleMatch = await this.rulesSelectors.matchSingleForUser(userId, item.label);
+            if (ruleMatch.matched) {
+              if (ruleMatch.targetCategory) resolvedCategory = ruleMatch.targetCategory;
+              if (ruleMatch.fixedEssentialCategory) {
+                resolvedFixedEssential = ruleMatch.fixedEssentialCategory;
+              }
+              if (!resolvedBucketKey && ruleMatch.targetBucketKey) {
+          resolvedBucketKey = ruleMatch.targetBucketKey;
+        }
+            }
+          }
+          const createdTx = await this.createTransaction(
+            {
+              month: dto.month,
+              year: dto.year,
+              type: TransactionType.DEDUCTION,
+              label: item.label,
+              amount,
+              date:
+                item.dateIso || `${dto.year}-${String(dto.month).padStart(2, '0')}-01`,
+              paymentMethod: 'CASH',
+              paylaterTenor: 1,
+              category: resolvedCategory,
+              ...(resolvedFixedEssential ? { fixedEssentialCategory: resolvedFixedEssential } : {}),
+              ...(resolvedBucketKey ? { bucketKey: resolvedBucketKey } : {}),
+            } as any,
+            userId,
+          );
+          applied.push({ action: item.action, label: item.label, amountRp: amount, id: createdTx?.id });
+        } else if (dto.instrument === 'CREDIT_CARD' && this.creditService) {
           const tenor = Math.max(1, Math.round(item.tenorMonths ?? 1));
           const chargeType =
             (item.chargeType as CreditCardChargeType) ?? CreditCardChargeType.FULL;
@@ -822,8 +877,32 @@ export class FinanceService {
       }
     }
 
-    if (this.creditService && applied.length > 0) {
+    if (dto.instrument === 'BANK_ACCOUNT' && applied.length > 0 && snap?.id) {
+      await this.snapshotsService.recalculateSnapshot(snap.id);
+    } else if (this.creditService && applied.length > 0 && dto.instrument !== 'BANK_ACCOUNT') {
       await this.creditService.syncLiabilitiesToSnapshot(dto.month, dto.year, undefined, userId);
+    }
+
+    if (applied.length > 0) {
+      try {
+        await this.prisma.auditLog.create({
+          data: {
+            userId,
+            action: 'STATEMENT_RECONCILIATION_APPLIED',
+            category: 'FINANCE' as any,
+            severity: 'INFO' as any,
+            summary: `Applied ${applied.length} ${dto.instrument} statement reconciliation item(s) for ${dto.month}/${dto.year}.`,
+            details: JSON.stringify({
+              instrument: dto.instrument,
+              month: dto.month,
+              year: dto.year,
+              appliedCount: applied.length,
+            }),
+          },
+        });
+      } catch {
+        // Non-blocking audit log
+      }
     }
 
     return {
@@ -834,14 +913,21 @@ export class FinanceService {
 
   async commitQuickAdd(dto: QuickAddInputDto, userId: number = 1) {
     const parsed = parseQuickAddLine(dto.input);
+    const effectiveKind = dto.overrideKind ?? parsed.kind;
+    const effectivePaymentMethod = dto.overridePaymentMethod ?? parsed.paymentMethod;
+    const effectiveTenorMonths = dto.overrideTenorMonths ?? parsed.tenorMonths;
+    const effectiveDateIso =
+      dto.overrideDateIso && /^\d{4}-\d{2}-\d{2}$/.test(dto.overrideDateIso)
+        ? dto.overrideDateIso
+        : parsed.dateIso;
+
     if (!parsed.valid) {
       throw new BadRequestException(
         parsed.errorReason || 'Unable to parse quick-add entry.',
       );
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
-    if (parsed.kind === 'RECEIVABLE') {
+    if (effectiveKind === 'RECEIVABLE') {
       if (!this.receivablesService) {
         throw new BadRequestException('Receivables module is unavailable.');
       }
@@ -852,13 +938,20 @@ export class FinanceService {
           category: 'PEER_LOAN',
           principalRp: parsed.amountRp,
           fundingSource:
-            parsed.paymentMethod === 'CASH' ? 'OPERATIONAL_CASH' : parsed.paymentMethod,
-          issuedDate: todayIso,
+            effectivePaymentMethod === 'CASH'
+              ? 'OPERATIONAL_CASH'
+              : effectivePaymentMethod,
+          issuedDate: effectiveDateIso,
         },
         userId,
       );
       return {
-        parsed,
+        parsed: {
+          ...parsed,
+          kind: effectiveKind,
+          paymentMethod: effectivePaymentMethod,
+          dateIso: effectiveDateIso,
+        },
         committedKind: 'RECEIVABLE' as const,
         record: created,
       };
@@ -868,7 +961,50 @@ export class FinanceService {
       dto.month && dto.year
         ? { month: dto.month, year: dto.year }
         : getPayrollPeriodForDate();
-    const txType = TransactionType.DEDUCTION;
+
+    let resolvedCategory = dto.overrideCategory?.trim() || parsed.category;
+    let resolvedFixedEssential: string | undefined =
+      dto.overrideFixedEssentialCategory !== undefined
+        ? dto.overrideFixedEssentialCategory || undefined
+        : parsed.fixedEssentialCategory || undefined;
+    let resolvedBucketKey: string | undefined = dto.overrideCategory?.trim()
+      ? dto.overrideCategory.trim()
+      : undefined;
+    let resolvedPaymentMethod = effectivePaymentMethod;
+    let matchedRuleId: number | undefined;
+    let matchedRuleName: string | undefined;
+
+    if (effectiveKind === 'EXPENSE' && this.rulesSelectors) {
+      const ruleMatch = await this.rulesSelectors.matchSingleForUser(userId, parsed.label);
+      if (ruleMatch.matched) {
+        matchedRuleId = ruleMatch.ruleId;
+        matchedRuleName = ruleMatch.ruleName;
+        if (!dto.overrideCategory && ruleMatch.targetCategory) {
+          resolvedCategory = ruleMatch.targetCategory;
+        }
+        if (
+          dto.overrideFixedEssentialCategory === undefined &&
+          ruleMatch.fixedEssentialCategory
+        ) {
+          resolvedFixedEssential = ruleMatch.fixedEssentialCategory;
+        }
+        if (!resolvedBucketKey && ruleMatch.targetBucketKey) {
+          resolvedBucketKey = ruleMatch.targetBucketKey;
+        }
+        if (
+          !dto.overridePaymentMethod &&
+          effectivePaymentMethod === 'CASH' &&
+          (ruleMatch.targetType === 'PAYLATER' || ruleMatch.targetType === 'CREDIT_CARD')
+        ) {
+          resolvedPaymentMethod = ruleMatch.targetType === 'PAYLATER' ? 'PAYLATER' : 'CC';
+        }
+      }
+    }
+
+    const txType =
+      effectiveKind === 'INCOME'
+        ? TransactionType.INCOME
+        : TransactionType.DEDUCTION;
     const record = await this.createTransaction(
       {
         month: active.month,
@@ -876,18 +1012,65 @@ export class FinanceService {
         type: txType,
         label: parsed.label,
         amount: parsed.amountRp,
-        date: todayIso,
-        paymentMethod: parsed.paymentMethod,
-        paylaterTenor: parsed.tenorMonths,
-        category: parsed.category,
+        date: effectiveDateIso,
+        paymentMethod: effectiveKind === 'INCOME' ? 'CASH' : resolvedPaymentMethod,
+        paylaterTenor: effectiveKind === 'INCOME' ? 1 : effectiveTenorMonths,
+        category: resolvedCategory,
+        ...(effectiveKind === 'EXPENSE' && resolvedFixedEssential
+          ? { fixedEssentialCategory: resolvedFixedEssential }
+          : {}),
+        ...(resolvedBucketKey ? { bucketKey: resolvedBucketKey } : {}),
       } as any,
       userId,
     );
 
+    if (matchedRuleId && this.rulesService) {
+      await this.rulesService.recordHit(userId, matchedRuleId).catch(() => {});
+    }
+
+    let splitReceivable: any = null;
+    if (
+      effectiveKind === 'EXPENSE' &&
+      dto.splitCounterparty?.trim() &&
+      Math.round(Number(dto.splitTheirShareRp || 0)) >= 100 &&
+      this.receivablesService
+    ) {
+      const theirShare = Math.round(Number(dto.splitTheirShareRp || 0));
+      splitReceivable = await this.receivablesService.create(
+        {
+          counterparty: dto.splitCounterparty.trim(),
+          title: `${parsed.label} (Split)`,
+          category: 'SHARED_BILL',
+          principalRp: theirShare,
+          fundingSource:
+            resolvedPaymentMethod === 'CASH'
+              ? 'OPERATIONAL_CASH'
+              : resolvedPaymentMethod === 'CC'
+                ? 'CREDIT_CARD'
+                : 'PAYLATER',
+          issuedDate: effectiveDateIso,
+          sourceTransactionId: record?.id ?? undefined,
+          autoRefundOnSettle: dto.splitAutoRefund !== false,
+          refundTargetPool: dto.splitRefundTargetPool || 'DAILY_OPERATIONAL',
+        },
+        userId,
+      );
+    }
+
     return {
-      parsed,
+      parsed: {
+        ...parsed,
+        kind: effectiveKind,
+        category: resolvedCategory,
+        fixedEssentialCategory: resolvedFixedEssential ?? null,
+        paymentMethod: effectiveKind === 'INCOME' ? 'CASH' : resolvedPaymentMethod,
+        tenorMonths: effectiveTenorMonths,
+        dateIso: effectiveDateIso,
+        ...(matchedRuleId ? { matchedRuleId, matchedRuleName } : {}),
+      },
       committedKind: 'TRANSACTION' as const,
       record,
+      ...(splitReceivable ? { splitReceivable } : {}),
     };
   }
 }

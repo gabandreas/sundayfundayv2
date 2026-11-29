@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePerspective } from "@/context/PerspectiveContext";
 import { TranslationKey, useLanguage } from "@/context/LanguageContext";
 import { usePeriod } from "@/context/PeriodContext";
+import { useNavigation } from "@/context/NavigationContext";
 import { CustomSidebarShortcut, ModuleKey } from "@/lib/api";
 import { syncSubInUrl } from "@/lib/tabs";
 import {
@@ -173,6 +174,7 @@ export function Sidebar({
   const { isModuleEnabled, isBespokeWorkspace, studioConfig } = usePerspective();
   const { t } = useLanguage();
   const { month, year } = usePeriod();
+  const { pendingPath, isNavigating, startNavigation } = useNavigation();
 
   const liveSub = searchParams.get("sub") || searchParams.get("tab") || "";
   const navCfg = studioConfig?.sidebarNavigationConfig;
@@ -233,24 +235,42 @@ export function Sidebar({
       : `${href}${joiner}month=${month}&year=${year}`;
   };
 
+  const activePath = pendingPath || pathname;
+
   const isRouteActive = (href: string) => {
-    if (href === "/") return pathname === "/";
-    return pathname === href || pathname.startsWith(`${href}/`);
+    if (href === "/") return activePath === "/";
+    return activePath === href || activePath.startsWith(`${href}/`);
   };
 
   const renderRouteGroup = (routes: RouteItem[], sectionShortcuts: CustomSidebarShortcut[]) => (
     <div className="space-y-0.5">
-      {routes.map((route) => (
-        <SidebarNavItem
-          key={route.href}
-          label={getRouteLabel(route)}
-          href={getHrefWithParams(route.href)}
-          icon={route.icon}
-          isActive={isRouteActive(route.href)}
-          collapsed={collapsed}
-          onClick={onNavigate}
-        />
-      ))}
+      {routes.map((route) => {
+        const routeLabel = getRouteLabel(route);
+        const active = isRouteActive(route.href);
+        const isPending = Boolean(
+          pendingPath &&
+            active &&
+            pathname !== route.href &&
+            !pathname.startsWith(`${route.href}/`),
+        );
+        return (
+          <SidebarNavItem
+            key={route.href}
+            label={routeLabel}
+            href={getHrefWithParams(route.href)}
+            icon={route.icon}
+            isActive={active}
+            isPending={isPending}
+            collapsed={collapsed}
+            onClick={() => {
+              if (pathname !== route.href) {
+                startNavigation(route.href, routeLabel);
+              }
+              onNavigate?.();
+            }}
+          />
+        );
+      })}
 
       {sectionShortcuts.map((sc) => {
         const ScIcon = SHORTCUT_ICONS[sc.icon] || Bookmark;
@@ -260,7 +280,7 @@ export function Sidebar({
         const targetSub = qs.get("sub");
         const href = getHrefWithParams(baseTarget, targetSub || undefined);
         const isCurrentShortcut =
-          pathname === baseTarget && (!targetSub || liveSub === targetSub);
+          activePath === baseTarget && (!targetSub || liveSub === targetSub);
 
         return (
           <Link
@@ -273,6 +293,8 @@ export function Sidebar({
               if (pathname === baseTarget && targetSub) {
                 e.preventDefault();
                 syncSubInUrl(targetSub, baseTarget);
+              } else if (pathname !== baseTarget) {
+                startNavigation(baseTarget, sc.label);
               }
               onNavigate?.();
             }}
@@ -310,12 +332,14 @@ export function Sidebar({
             className="flex items-center gap-2.5 min-w-0 rounded"
             title={t("app.title")}
           >
-            <BrandMark size={20} className="shrink-0" />
-            {!collapsed && (
-              <span className="font-sans text-[13px] font-semibold tracking-tight text-text-primary truncate">
-                {t("app.title")}
-              </span>
-            )}
+            <BrandMark
+              size={20}
+              variant={collapsed ? "mark" : "lockup"}
+              brandName={t("app.title")}
+              interactive
+              loading={isNavigating}
+              className="shrink-0"
+            />
           </Link>
         </div>
 

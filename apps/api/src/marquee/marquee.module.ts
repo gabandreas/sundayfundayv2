@@ -5,6 +5,8 @@ import { FinanceModule } from '../finance/finance.module';
 import { CreditModule } from '../credit/credit.module';
 import { SavingsModule } from '../savings/savings.module';
 import { WishlistModule } from '../wishlist/wishlist.module';
+import { RulesModule } from '../rules/rules.module';
+import { AuthModule } from '../auth/auth.module';
 import { MarqueeController } from './marquee.controller';
 import { MarqueeService } from './marquee.service';
 import { MarqueeToolsService } from './marquee-tools.service';
@@ -19,6 +21,8 @@ import { MarqueeContextHydrator } from './marquee-context.service';
     CreditModule,
     SavingsModule,
     WishlistModule,
+    RulesModule,
+    AuthModule,
   ],
   controllers: [MarqueeController],
   providers: [

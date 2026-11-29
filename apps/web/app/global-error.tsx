@@ -17,8 +17,8 @@ export default function GlobalErrorPage({
       <body
         style={{
           margin: 0,
-          backgroundColor: "#0c0e14",
-          color: "#f3f4f6",
+          backgroundColor: "#0a0b0e",
+          color: "#f2f2ee",
           fontFamily: "system-ui, -apple-system, sans-serif",
           minHeight: "100vh",
           display: "flex",
@@ -31,9 +31,9 @@ export default function GlobalErrorPage({
           style={{
             width: "100%",
             maxWidth: "480px",
-            backgroundColor: "#161922",
-            border: "1px solid #282e3d",
-            borderRadius: "8px",
+            backgroundColor: "#12141a",
+            border: "1px solid #1c1f27",
+            borderRadius: "12px",
             padding: "28px",
           }}
         >
@@ -42,7 +42,7 @@ export default function GlobalErrorPage({
               display: "flex",
               alignItems: "baseline",
               justifyContent: "space-between",
-              borderBottom: "1px solid #1f2430",
+              borderBottom: "1px solid #1c1f27",
               paddingBottom: "16px",
               marginBottom: "16px",
             }}
@@ -50,7 +50,7 @@ export default function GlobalErrorPage({
             <div style={{ display: "flex", alignItems: "baseline", gap: "12px" }}>
               <span
                 style={{
-                  fontFamily: "Georgia, serif",
+                  fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
                   fontSize: "44px",
                   fontWeight: 600,
                   lineHeight: 1,
@@ -60,23 +60,23 @@ export default function GlobalErrorPage({
               </span>
               <span
                 style={{
-                  fontFamily: "monospace",
-                  fontSize: "11px",
-                  color: "#ff3838",
-                  letterSpacing: "0.06em",
+                  fontFamily: "system-ui, -apple-system, sans-serif",
+                  fontSize: "12px",
+                  fontWeight: 500,
+                  color: "#e06c53",
                 }}
               >
-                CRITICAL_BOUNDARY_FAULT
+                Application boundary fault
               </span>
             </div>
             <span
               style={{
-                fontFamily: "monospace",
-                fontSize: "10px",
-                color: "#6b7280",
+                fontFamily: "system-ui, -apple-system, sans-serif",
+                fontSize: "11px",
+                color: "#7a808d",
               }}
             >
-              SUNDAY FUNDAY ERP
+              Sunday Funday ERP
             </span>
           </div>
 
@@ -86,7 +86,7 @@ export default function GlobalErrorPage({
           <p
             style={{
               fontSize: "13px",
-              color: "#9ca3af",
+              color: "#a1a6b3",
               lineHeight: 1.5,
               margin: "0 0 20px 0",
             }}
@@ -100,10 +100,10 @@ export default function GlobalErrorPage({
               style={{
                 fontFamily: "monospace",
                 fontSize: "11px",
-                color: "#9ca3af",
-                backgroundColor: "#11141c",
-                border: "1px solid #1f2430",
-                borderRadius: "4px",
+                color: "#a1a6b3",
+                backgroundColor: "#0d0f13",
+                border: "1px solid #1c1f27",
+                borderRadius: "6px",
                 padding: "8px 12px",
                 marginBottom: "18px",
               }}
@@ -117,13 +117,13 @@ export default function GlobalErrorPage({
               type="button"
               onClick={() => reset()}
               style={{
-                backgroundColor: "#242a38",
-                color: "#f3f4f6",
-                border: "1px solid #282e3d",
-                borderRadius: "6px",
+                backgroundColor: "#f2f2ee",
+                color: "#0a0b0e",
+                border: "1px solid #f2f2ee",
+                borderRadius: "8px",
                 padding: "8px 14px",
                 fontSize: "12px",
-                fontWeight: 500,
+                fontWeight: 600,
                 cursor: "pointer",
               }}
             >
@@ -132,10 +132,10 @@ export default function GlobalErrorPage({
             <a
               href="/"
               style={{
-                backgroundColor: "#11141c",
-                color: "#9ca3af",
-                border: "1px solid #282e3d",
-                borderRadius: "6px",
+                backgroundColor: "#171a21",
+                color: "#a1a6b3",
+                border: "1px solid #262a36",
+                borderRadius: "8px",
                 padding: "8px 14px",
                 fontSize: "12px",
                 fontWeight: 500,

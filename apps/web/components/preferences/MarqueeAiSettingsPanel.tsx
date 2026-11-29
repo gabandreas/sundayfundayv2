@@ -47,8 +47,13 @@ export function MarqueeAiSettingsPanel() {
     e.preventDefault();
     setSaving(true);
     setFeedback(null);
+    const hasNewKey = Boolean(
+      geminiKey.trim() || groqKey.trim() || deepseekKey.trim() || opencodeKey.trim(),
+    );
+    const effectiveProvider =
+      provider === "TIER1_ONLY" && hasNewKey ? "AUTO" : provider;
     const res = await updateMarqueeConfig({
-      provider,
+      provider: effectiveProvider,
       webhookEnabled,
       deepseekModel,
       opencodeBaseUrl: opencodeBaseUrl.trim() || "https://api.opencode.ai/v1",
@@ -61,6 +66,7 @@ export function MarqueeAiSettingsPanel() {
     setSaving(false);
     if (res) {
       setConfig(res);
+      setProvider(res.provider);
       setGeminiKey("");
       setGroqKey("");
       setDeepseekKey("");
@@ -136,7 +142,7 @@ export function MarqueeAiSettingsPanel() {
   };
 
   return (
-    <div className="space-y-6">
+    <div id="marquee-ai-settings" className="space-y-6">
       <form
         onSubmit={handleSave}
         className="rounded-lg border border-border bg-surface p-5 space-y-5"
@@ -256,7 +262,7 @@ export function MarqueeAiSettingsPanel() {
                         e.target.value as "deepseek-chat" | "deepseek-flash" | "deepseek-reasoner"
                       )
                     }
-                    className="bg-canvas border border-border rounded px-2 py-1 font-mono text-[11px] text-text-primary"
+                    className="bg-canvas border border-border rounded px-2 py-1 font-sans text-[11px] text-text-primary"
                   >
                     <option value="deepseek-flash">Fast cloud profile</option>
                     <option value="deepseek-chat">Standard chat profile</option>
@@ -308,7 +314,7 @@ export function MarqueeAiSettingsPanel() {
                   type="password"
                   value={geminiKey}
                   onChange={(e) => setGeminiKey(e.target.value)}
-                  placeholder={config?.hasGeminiKey ? "Enter new key to replace saved key" : "AIza..."}
+                  placeholder={config?.hasGeminiKey ? "Enter new key to replace saved key" : "AQ... or AIza..."}
                   className="w-full bg-canvas border border-border rounded px-3 py-2 font-mono text-xs text-text-primary"
                 />
               </div>
@@ -373,7 +379,7 @@ export function MarqueeAiSettingsPanel() {
             type="button"
             disabled={rotating}
             onClick={() => void handleRotateToken()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-border bg-canvas hover:bg-surface-hover text-xs font-mono text-text-primary cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-border bg-canvas hover:bg-surface-hover text-xs font-sans text-text-primary cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${rotating ? "animate-spin" : ""}`} />
             <span>{config?.hasWebhookToken ? "Rotate Token" : "Generate Token"}</span>
@@ -458,7 +464,7 @@ export function MarqueeAiSettingsPanel() {
             <button
               type="button"
               onClick={() => void copyMcpConfig()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-canvas hover:bg-surface-hover text-[11px] font-mono text-text-secondary hover:text-text-primary cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-canvas hover:bg-surface-hover text-[11px] font-sans text-text-secondary hover:text-text-primary cursor-pointer"
             >
               {copiedMcpConfig ? <Check className="w-3.5 h-3.5 text-delta-positive" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedMcpConfig ? "Copied JSON" : "Copy Config JSON"}</span>

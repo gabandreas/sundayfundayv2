@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
 import * as path from 'node:path';
+import { getSuperAdminPassword, getUser1Password } from './_env-auth';
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const API_DIR = path.join(ROOT_DIR, 'apps', 'api');
@@ -611,7 +612,7 @@ async function runLayer2DemoSandboxFuzz(baseUrl: string): Promise<void> {
   );
 
   // 10. Cross-Tenant IDOR Isolation (userId=2 attempting User #1 reads/mutations -> 403/404)
-  const u1Session = await login(baseUrl, 'cheeseburger', 'Djakarta2026Nov!@#');
+  const u1Session = await login(baseUrl, 'cheeseburger', getUser1Password());
   const u1Nov = await apiReq(baseUrl, u1Session, 'GET', '/api/snapshots?month=11&year=2026');
   assert.equal(u1Nov.status, 200);
   const u1SnapId = u1Nov.data.id;
@@ -934,7 +935,7 @@ async function runLayer2DemoSandboxFuzz(baseUrl: string): Promise<void> {
 
 async function runLayer3User1ReadOnlyParity(baseUrl: string): Promise<void> {
   console.log('\n[LAYER 3] User #1 Strictly Read-Only Cross-Route & Sub-Module Parity (10/2026..02/2027)...');
-  const u1Session = await login(baseUrl, 'cheeseburger', 'Djakarta2026Nov!@#');
+  const u1Session = await login(baseUrl, 'cheeseburger', getUser1Password());
 
   const [matrixRes, savingsRes, analyticsRes, auditRes, billsRes, cfgRes, execRes, payHorizonRes] =
     await Promise.all([
@@ -1105,7 +1106,7 @@ async function runLayer3User1ReadOnlyParity(baseUrl: string): Promise<void> {
   const superSession = await login(
     baseUrl,
     'superadmin',
-    process.env.SYS_ADMIN_PASSWORD || 'SuperAdmin#2026!',
+    getSuperAdminPassword(),
   );
   const superAdminRes = await apiReq(baseUrl, superSession, 'GET', '/api/admin/users');
   assert.equal(superAdminRes.status, 200, `Dedicated superadmin must get 200 on /api/admin/users, got ${superAdminRes.status}`);

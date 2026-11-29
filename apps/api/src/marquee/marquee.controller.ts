@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Headers,
+  Optional,
   Param,
   Post,
   Put,
@@ -15,17 +16,32 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { getUserIdOrThrow } from '../auth/auth.utils';
+import { RateLimiterService } from '../auth/rate-limiter.service';
 import { MarqueeService } from './marquee.service';
 import type { MarqueeChatRequestDto } from './marquee.service';
 import type { MarqueeAiProvider } from './marquee-llm.service';
 
 @Controller('api/marquee')
 export class MarqueeController {
-  constructor(private readonly marqueeService: MarqueeService) {}
+  constructor(
+    private readonly marqueeService: MarqueeService,
+    @Optional() private readonly rateLimiter?: RateLimiterService,
+  ) {}
+
+  private enforceChatRateLimit(userId: number) {
+    if (process.env.NODE_ENV === 'test' || !this.rateLimiter) return;
+    this.rateLimiter.checkEndpointQuota(
+      `marquee:chat:user:${userId}`,
+      60,
+      15 * 60 * 1000,
+      'Too many Marquee assistant requests in a short window. Please wait a minute and try again.',
+    );
+  }
 
   @Post('chat')
   async chat(@Body() dto: MarqueeChatRequestDto, @Req() req?: any) {
     const userId = getUserIdOrThrow(req);
+    this.enforceChatRateLimit(userId);
     if (!dto?.message && !dto?.pendingAction) {
       throw new BadRequestException('Message or pendingAction is required.');
     }
@@ -39,6 +55,7 @@ export class MarqueeController {
     @Res() res: Response,
   ) {
     const userId = getUserIdOrThrow(req);
+    this.enforceChatRateLimit(userId);
     if (!dto?.message && !dto?.pendingAction) {
       throw new BadRequestException('Message or pendingAction is required.');
     }

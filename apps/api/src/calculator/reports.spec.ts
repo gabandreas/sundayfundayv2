@@ -313,5 +313,35 @@ describe('reports calculator', () => {
       expect(drivers.spikes[0].deltaAmount).toBe(1162900 - 623315);
       expect(drivers.budgetRevisionSummaryText).toContain('Daily Living & Food Budget');
     });
+
+    it('guards shareOfIncomePercent at 0 and omits 10000000% of Rp 0 when finalTotalIncome is 0', () => {
+      const zeroIncomeDrivers = buildMoneyDriversAndSpikes({
+        periodLabel: 'Dec 2026',
+        finalTotalIncome: 0,
+        paylaterBills: 0,
+        creditCardBills: 0,
+        personalDebtBills: 0,
+        contractInstallments: 0,
+        totalCreditBills: 0,
+        fixedEssentialsRevised: 0,
+        dailyOperationalBaseline: 0,
+        dailyOperationalRevised: 0,
+        actualDailyOperational: 0,
+        manualDeductions: 100000,
+        actualSavings: 0,
+        savingsRevised: 0,
+        isDeficit: false,
+        deficitUncovered: 0,
+        newCreditCardChargesInPeriod: [],
+        allocationDiffRows: [],
+        previousPeriod: null,
+      });
+
+      for (const driver of zeroIncomeDrivers.costDrivers) {
+        expect(driver.shareOfIncomePercent).toBe(0);
+      }
+      expect(zeroIncomeDrivers.biggestCostDriversHeadline).not.toMatch(/10000000%|of Rp 0/i);
+      expect(zeroIncomeDrivers.biggestCostDriversHeadline).toContain('Rp 100.000');
+    });
   });
 });

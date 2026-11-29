@@ -337,6 +337,33 @@ const EN_DICT = {
   "intel.paceCaution": "Slightly Fast",
   "intel.paceHigh": "Elevated Pace",
   "intel.noAnomalies": "No spending spikes or unexpected next-cycle drift detected.",
+
+  // Notifications Center
+  "notif.title": "Notifications",
+  "notif.unread": "Unread",
+  "notif.all": "All",
+  "notif.markAllRead": "Mark all read",
+  "notif.sync": "Check alerts",
+  "notif.emptyUnread": "You are caught up.",
+  "notif.emptyAll": "No notifications yet.",
+  "notif.action.markPaid": "Mark as Paid",
+  "notif.action.deferCycle": "Defer +1 Cycle",
+  "notif.action.snooze": "Snooze 24h",
+  "notif.action.dismiss": "Dismiss",
+  "notif.action.open": "Open",
+  "notif.actioned": "Completed",
+  "notif.liveConnected": "Live sync active",
+
+  // Merchant Rules, Cron & Telegram
+  "rules.title": "Smart Auto-Categorization Rules",
+  "rules.subtitle": "Match keywords to auto-assign categories, routine envelopes, or credit channels across Quick Entry, Import, and Telegram.",
+  "rules.add": "Add Rule",
+  "rules.seedDefaults": "Load Starter Rules",
+  "rules.testPlaceholder": "Test description, e.g. Kopi Kenangan 34rb",
+  "rules.testBtn": "Test Match",
+  "rules.noRules": "No rules configured yet.",
+  "telegram.title": "Telegram Quick-Capture & Receipt OCR",
+  "telegram.subtitle": "Log expenses or send receipt photos from Telegram and get your live Safe-to-Spend limit back.",
 } as const;
 
 export type TranslationKey = keyof typeof EN_DICT;
@@ -660,6 +687,33 @@ const ID_DICT: Record<TranslationKey, string> = {
   "intel.paceCaution": "Agak Cepat",
   "intel.paceHigh": "Tinggi / Waspada",
   "intel.noAnomalies": "Tidak ada lonjakan belanja atau beban tak terduga pada siklus ini.",
+
+  // Notifications Center
+  "notif.title": "Notifikasi",
+  "notif.unread": "Belum Dibaca",
+  "notif.all": "Semua",
+  "notif.markAllRead": "Tandai semua dibaca",
+  "notif.sync": "Periksa tagihan",
+  "notif.emptyUnread": "Semua beres, tidak ada notifikasi baru.",
+  "notif.emptyAll": "Belum ada riwayat notifikasi.",
+  "notif.action.markPaid": "Tandai Lunas",
+  "notif.action.deferCycle": "Geser +1 Siklus",
+  "notif.action.snooze": "Tunda 24j",
+  "notif.action.dismiss": "Tutup",
+  "notif.action.open": "Buka",
+  "notif.actioned": "Selesai",
+  "notif.liveConnected": "Sinkron langsung aktif",
+
+  // Merchant Rules, Cron & Telegram
+  "rules.title": "Aturan Kategori Otomatis",
+  "rules.subtitle": "Cocokkan kata kunci untuk mengisi kategori, pos rutin, atau kanal bayar otomatis di Catat Cepat, Impor, dan Telegram.",
+  "rules.add": "Tambah Aturan",
+  "rules.seedDefaults": "Muat Aturan Bawaan",
+  "rules.testPlaceholder": "Uji teks, mis. Kopi Kenangan 34rb",
+  "rules.testBtn": "Uji Cocok",
+  "rules.noRules": "Belum ada aturan yang dibuat.",
+  "telegram.title": "Telegram Catat Cepat & OCR Struk",
+  "telegram.subtitle": "Catat pengeluaran atau kirim foto struk dari Telegram dan terima langsung sisa Batas Aman Harian.",
 };
 
 const ZH_DICT: Record<TranslationKey, string> = {
@@ -981,6 +1035,33 @@ const ZH_DICT: Record<TranslationKey, string> = {
   "intel.paceCaution": "略微偏快",
   "intel.paceHigh": "支出偏高",
   "intel.noAnomalies": "本周期暂未检测到异常高额支出或过账单日激增。",
+
+  // Notifications Center
+  "notif.title": "通知中心",
+  "notif.unread": "未读",
+  "notif.all": "全部",
+  "notif.markAllRead": "全部标为已读",
+  "notif.sync": "检查提醒",
+  "notif.emptyUnread": "当前没有未读通知。",
+  "notif.emptyAll": "暂无通知记录。",
+  "notif.action.markPaid": "标为已付",
+  "notif.action.deferCycle": "顺延下周期",
+  "notif.action.snooze": "延后24小时",
+  "notif.action.dismiss": "忽略",
+  "notif.action.open": "查看",
+  "notif.actioned": "已处理",
+  "notif.liveConnected": "实时同步已开启",
+
+  // Merchant Rules, Cron & Telegram
+  "rules.title": "智能商户自动分类规则",
+  "rules.subtitle": "按关键词在快速记账、账单导入与 Telegram 中自动匹配分类、常规预算和付款渠道。",
+  "rules.add": "新增规则",
+  "rules.seedDefaults": "加载默认规则",
+  "rules.testPlaceholder": "测试文本，例如 Kopi Kenangan 34rb",
+  "rules.testBtn": "测试匹配",
+  "rules.noRules": "暂未配置任何自动分类规则。",
+  "telegram.title": "Telegram 快捷记账与小票 OCR",
+  "telegram.subtitle": "通过 Telegram 发送消费文本或小票照片，立即入账并返回今日安全消费额度。",
 };
 
 const DICTIONARIES: Record<LocaleCode, Record<TranslationKey, string>> = {

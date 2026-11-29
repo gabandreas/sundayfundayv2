@@ -206,7 +206,7 @@ export function CreditUsageLimitPanel({
 
           <div className="w-full h-1.5 bg-surface rounded-sm overflow-hidden mt-2 border border-border-subtle/60">
             <div
-              className={`h-full transition-all duration-200 ${colors.bar}`}
+              className={`h-full transition-[width,background-color] duration-200 ${colors.bar}`}
               style={{ width: `${barWidth}%` }}
             />
           </div>
@@ -235,7 +235,7 @@ export function CreditUsageLimitPanel({
   };
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
+    <div className="rounded-xl erp-card p-5 space-y-4">
       {/* Header Row */}
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 border-b border-border-subtle pb-3.5">
         <div className="min-w-0">

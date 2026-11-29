@@ -55,7 +55,7 @@ export function MetricCard({
 
   return (
     <div
-      className={`relative min-w-0 flex flex-col justify-between rounded-lg border bg-surface p-4 sm:p-5 transition-colors duration-150 ${statusBorderStyles[statusVariant]} ${className}`}
+      className={`relative min-w-0 flex flex-col justify-between rounded-xl border bg-surface shadow-[var(--erp-card-shadow)] p-4 sm:p-5 transition-colors duration-150 ${statusBorderStyles[statusVariant]} ${className}`}
     >
       {/* Top section: small muted label */}
       <div className="flex items-center justify-between gap-2 mb-2">

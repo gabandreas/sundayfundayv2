@@ -61,6 +61,7 @@ const TAB_ALIASES: Record<string, PreferencesTabKey> = {
   accounts: "instruments",
   policy: "instruments",
   buckets: "templates",
+  rules: "templates",
   navigation: "display",
   modules: "display",
   requests: "display",
@@ -72,6 +73,8 @@ const TAB_ALIASES: Record<string, PreferencesTabKey> = {
   killswitch: "notifications",
   smtp: "notifications",
   email: "notifications",
+  telegram: "notifications",
+  cron: "notifications",
   database: "backup",
   restore: "backup",
 };

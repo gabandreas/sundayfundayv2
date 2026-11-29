@@ -464,9 +464,9 @@ export function CustomRequestStudio({ initialRequests }: CustomRequestStudioProp
 
                   {/* Superadmin Management Controls */}
                   {isSuperadmin && (
-                    <div className="pt-3 border-t border-border-subtle grid grid-cols-12 gap-3 items-end">
-                      <div className="col-span-3">
-                        <label className="block text-[10px] font-mono text-text-tertiary mb-1">
+                    <div className="pt-3 border-t border-border-subtle grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                      <div className="md:col-span-3">
+                        <label className="block text-[10px] font-sans text-text-tertiary mb-1">
                           Review Status
                         </label>
                         <select
@@ -479,15 +479,15 @@ export function CustomRequestStudio({ initialRequests }: CustomRequestStudioProp
                           }
                           className="w-full h-8 px-2 rounded border border-border bg-surface text-xs text-text-primary focus:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                         >
-                          <option value="SUBMITTED">SUBMITTED</option>
-                          <option value="IN_REVIEW">IN REVIEW</option>
-                          <option value="APPROVED_QUOTED">APPROVED / QUOTED</option>
-                          <option value="IMPLEMENTED">IMPLEMENTED (DEPLOYED)</option>
+                          <option value="SUBMITTED">Submitted</option>
+                          <option value="IN_REVIEW">In Review</option>
+                          <option value="APPROVED_QUOTED">Approved / Quoted</option>
+                          <option value="IMPLEMENTED">Implemented (Deployed)</option>
                         </select>
                       </div>
 
-                      <div className="col-span-3">
-                        <label className="block text-[10px] font-mono text-text-tertiary mb-1">
+                      <div className="md:col-span-3">
+                        <label className="block text-[10px] font-sans text-text-tertiary mb-1">
                           Setup Fee Quote (IDR)
                         </label>
                         <input
@@ -504,8 +504,8 @@ export function CustomRequestStudio({ initialRequests }: CustomRequestStudioProp
                         />
                       </div>
 
-                      <div className="col-span-4">
-                        <label className="block text-[10px] font-mono text-text-tertiary mb-1">
+                      <div className="md:col-span-4">
+                        <label className="block text-[10px] font-sans text-text-tertiary mb-1">
                           Admin Roadmap Notes
                         </label>
                         <input
@@ -522,7 +522,7 @@ export function CustomRequestStudio({ initialRequests }: CustomRequestStudioProp
                         />
                       </div>
 
-                      <div className="col-span-2 flex items-center justify-end gap-2">
+                      <div className="md:col-span-2 flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => handleUpdate(req.id)}

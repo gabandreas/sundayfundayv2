@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Lock, Eye, EyeOff, AlertCircle, X, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { usePrivacyMask } from "@/context/PrivacyMaskContext";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 export function VerifyPasswordModal() {
   const { user } = useAuth();
@@ -41,12 +42,13 @@ export function VerifyPasswordModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-6 shadow-2xl animate-in zoom-in-95 duration-150 space-y-4">
+    <OverlayPortal>
+    <div className="fixed inset-0 z-[60] bg-black/75 flex items-center justify-center p-3 sm:p-4 erp-backdrop-enter">
+      <div role="dialog" aria-modal="true" className="w-full max-w-sm max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-2xl erp-modal-enter space-y-4">
         {/* Modal Header */}
         <div className="flex items-start justify-between">
           <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs font-mono text-emerald-400">
+            <div className="flex items-center gap-1.5 text-xs font-sans font-medium text-delta-positive">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Financial Privacy Gate</span>
             </div>
@@ -135,5 +137,6 @@ export function VerifyPasswordModal() {
         </form>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

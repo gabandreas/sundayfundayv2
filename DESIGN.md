@@ -1,17 +1,18 @@
 # Sunday Funday ERP Design & Craftsmanship Contract
 
-## Art Direction Thesis: Editorial Private Banking Terminal
+> **Master V4 Design System Spec:** See [`docs/DESIGN_SYSTEM_V4_MASTER_LOCK.md`](./docs/DESIGN_SYSTEM_V4_MASTER_LOCK.md) for the complete Dual-Theme token table, Multi-Variant Folded Kinetic Ribbon `"S"` logo specification, 8-Hub Feature Preservation Ledger, and Stitch V3 + Figma V4 visual lock.
 
-Sunday Funday ERP combines three deliberate structural references without cloning any template:
-- **Linear** governs layout discipline: obsidian canvas (`#0c0e14`), quiet matte slate sidebar (`#11141c`), hairline separators (`#1f2430`), and restrained visual chrome.
-- **Ramp** governs financial seriousness: confident numeric weight, high contrast text tokens (`#f3f4f6`), and muted terracotta/red urgency reserved strictly for real blocking states.
-- **Mercury** contributes one typographic signature: `Newsreader` (`font-serif` / `--font-display`) reserved for 1–2 centerpiece balances per viewport, paired with `Geist` sans and `JetBrains Mono` tabular figures (`tabular-nums`) everywhere numbers align.
+## Art Direction Thesis: Equal-Quality Dual-Theme Fintech Terminal
+
+Sunday Funday ERP ships **equal-grade Light and Dark modes** governed by a single architectural layout discipline:
+- **Linear** governs layout discipline: restrained tonal rails (`#F2F1ED` Light / `#0D0F13` Dark), crisp hairline dividers (`#EFEEEA` Light / `#171A21` Dark), and zero unnecessary chrome.
+- **Ramp** governs financial seriousness: confident tabular numeric weight, explicit charcoal card borders (`#1C1F27` in Dark — never white opacity lines; `#EAE8E2` + whisper shadow in Light), and muted terracotta (`#C2412D` / `#E06C53`) urgency strictly for unpaid obligations or shortfalls.
+- **Sleek × Stripe Identity:** **Folded Kinetic Ribbon `"S"`** multi-variant brand mark paired with `Plus Jakarta Sans` headings/hero balances and `Inter` (`tabular-nums`) for UI copy and financial tables (`JetBrains Mono` reserved strictly for formulas/SQL).
 
 ## Color & Surface Cap (Hard Gate)
 
-- **Obsidian Neutral Scale:** `--color-canvas: #0c0e14`, `--color-surface-subtle: #11141c`, `--color-surface: #161922`, `--color-surface-elevated: #1d222e`, `--color-border-subtle: #1f2430`, `--color-border: #282e3d`.
-- **Single Primary Accent:** Emerald-teal (`#10b78d`, `--color-accent` / `--color-delta-positive`).
-- **Semantic Warnings Only:** Muted amber (`#e59b2c`, `--color-caution`) for fast-burn/budget caution; terracotta/urgency (`#e06c53` / `#ff3838`) exclusively for negative cash deltas, budget shortfalls, and period lock states.
+- **Obsidian Tonal Studio (Dark):** Canvas `#0A0B0E`, Sidebar `#0D0F13`, Card `#12141A`, Hover `#161922`, Active `#191C24`, Border `#1C1F27`, Divider `#171A21`, Text `#F2F2EE`, Positive `#22C58B`, Negative `#E06C53`, Caution `#E5A23C`.
+- **Warm Alabaster Paper (Light):** Canvas `#F8F7F4`, Sidebar `#F2F1ED`, Card `#FFFFFF`, Hover `#EFECE6`, Active `#E9E7E1`, Border `#EAE8E2`, Divider `#EFEEEA`, Text `#14161A`, Positive `#15805B`, Negative `#C2412D`, Caution `#D97706`.
 - **Forbidden Visual Patterns:** Zero decorative gradients, zero `backdrop-blur-*` glassmorphism, zero purple/violet accents, zero icon-inside-pastel-circle badges, zero blanket `rounded-2xl`/`rounded-3xl`, zero emojis anywhere in code or UI.
 
 ## Liveliness Toolkit & Hierarchy Laws
@@ -30,6 +31,7 @@ All surfaces and controls share one canonical timing vocabulary defined in `apps
 
 Rules:
 - **Tactile Button Press:** Interactive `<button>` elements respond with `active:scale-[0.97]` (`scale: 0.97`) using `--ease-out-quint`.
+- **Kinetic Brand Fold:** `.sf-ribbon-fold` and `.sf-ribbon-dot` provide subtle Sleek × Stripe hover/loading precision disabled automatically under `prefers-reduced-motion`.
 - **Origin-Aware Disclosures:** Popovers and dropdowns scale cleanly (`0.96 -> 1`) from the edge anchored to their trigger (`transform-origin: top right` for right-aligned header menus) using `:is(:popover-open, .\:popover-open)` and `@starting-style`.
 - **Frequency Gate (100+/Day Shortcut Rule):** High-frequency keyboard launchers (`Ctrl+K` Global Search) open instantaneously with **zero entry fade/zoom animation**.
 - **Reduced Motion:** `@media (prefers-reduced-motion: reduce)` immediately disables transitions, transform scaling, and rail width animation.
@@ -38,5 +40,5 @@ Rules:
 
 - **Never Strip Focus Without Replacement:** Global `:focus-visible` renders a high-contrast `2px solid var(--color-accent)` ring (`outline-offset: 2px`). Inputs with custom border rings pair `focus-visible:outline-none` with `focus-visible:ring-2` so keyboard focus is always obvious.
 - **Landmarks & Skip Navigation:** `AppShell` provides an accessible skip-to-content link targeting `<main id="main-content" tabIndex={-1}>` and marks `<nav aria-label="Primary">` without repeating "navigation".
-- **Active Page Indication:** Navigation items expose `aria-current="page"` paired with a 2px emerald accent indicator so state never depends on color alone.
-- **Tabular & Unwrapped Currency:** All currency amounts carry `erp-tabular-currency` (`font-mono`, `tabular-nums`, `whitespace-nowrap`) so `Rp` prefixes never split from numeric digits at `1024px–1440px`.
+- **Active Page Indication:** Navigation items expose `aria-current="page"` paired with a calm active indicator so state never depends on color alone.
+- **Tabular & Unwrapped Currency:** All currency amounts carry `erp-tabular-currency` (`font-variant-numeric: tabular-nums`, `whitespace-nowrap`) so `Rp` prefixes never split from numeric digits at `1024px–1440px`.

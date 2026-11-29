@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw, AlertTriangle, Check, X, ShieldAlert } from "lucide-react";
 import { syncConfigToPeriod } from "@/lib/api";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 export type SnapshotStatus = "DRAFT" | "LOCKED";
 
@@ -120,12 +121,13 @@ export function SyncCurrentPeriodCard({
 
       {/* Confirmation Modal */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+        <OverlayPortal>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/70 erp-backdrop-enter">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="sync-period-title"
-            className="w-full max-w-lg rounded-lg border border-border bg-surface p-6 shadow-2xl space-y-5"
+            className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-2xl space-y-5 erp-modal-enter"
           >
             {/* Header */}
             <div className="flex items-start justify-between">
@@ -217,6 +219,7 @@ export function SyncCurrentPeriodCard({
             </div>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

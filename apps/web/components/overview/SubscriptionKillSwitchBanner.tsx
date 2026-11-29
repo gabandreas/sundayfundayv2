@@ -114,7 +114,7 @@ export function SubscriptionKillSwitchBanner({
                     href={item.providerCancelUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded text-xs font-medium bg-[#1a1f2c] text-text-primary hover:bg-[#282e3d] border border-[#282e3d] transition-colors"
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-elevated text-text-primary hover:bg-surface-hover border border-border-strong transition-colors"
                   >
                     Open Provider Settings ↗
                   </a>
@@ -124,7 +124,7 @@ export function SubscriptionKillSwitchBanner({
                   type="button"
                   onClick={() => handleConfirmCancel(item)}
                   disabled={isProcessing}
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-[#e06c75] hover:bg-[#cf5c65] text-white transition-colors disabled:opacity-50 shadow-sm"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-negative hover:opacity-90 text-white transition-opacity disabled:opacity-50"
                 >
                   {isProcessing ? "Disarming..." : "I Have Canceled It (Disarm)"}
                 </button>

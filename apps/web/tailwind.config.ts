@@ -8,47 +8,48 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Base palette: Dark charcoal / slate (not pure black #000, not default zinc)
-        canvas: "#0c0e14",
+        canvas: "var(--erp-canvas)",
         surface: {
-          subtle: "#11141c",
-          DEFAULT: "#161922",
-          elevated: "#1d222e",
-          hover: "#1d222e",
-          active: "#242a38",
+          subtle: "var(--erp-surface-subtle)",
+          DEFAULT: "var(--erp-surface)",
+          elevated: "var(--erp-surface-elevated)",
+          hover: "var(--erp-surface-hover)",
+          active: "var(--erp-surface-active)",
         },
         border: {
-          subtle: "#1f2430",
-          DEFAULT: "#282e3d",
-          strong: "#384054",
+          subtle: "var(--erp-border-subtle)",
+          DEFAULT: "var(--erp-border)",
+          strong: "var(--erp-border-strong)",
         },
         text: {
-          primary: "#f3f4f6",
-          secondary: "#9ca3af",
-          tertiary: "#6b7280",
-          disabled: "#4b5563",
+          primary: "var(--erp-text-primary)",
+          secondary: "var(--erp-text-secondary)",
+          tertiary: "var(--erp-text-tertiary)",
+          disabled: "var(--erp-text-disabled)",
         },
-        accent: "#10b78d",
-        positive: "#10b78d",
-        negative: "#e06c53",
-        // Shifted financial delta colors
+        accent: "var(--erp-accent)",
+        positive: "var(--erp-positive)",
+        negative: "var(--erp-negative)",
         delta: {
-          positive: "#10b78d", // Calmer emerald-teal (not generic bright green)
-          negative: "#e06c53", // Muted rust / terracotta (not stop-sign red)
+          positive: "var(--erp-positive)",
+          negative: "var(--erp-negative)",
         },
-        // Warning/caution (distinct from delta and urgency)
         caution: {
-          DEFAULT: "#e59b2c", // Muted amber
+          DEFAULT: "var(--erp-caution)",
         },
-        // Urgency accent: High-contrast assertive vermilion, reserved strictly for deficit/locked states
         urgency: {
-          DEFAULT: "#ff3838",
+          DEFAULT: "var(--erp-urgency)",
         },
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
+        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        display: [
+          "var(--font-plus-jakarta-sans)",
+          "var(--font-inter)",
+          "system-ui",
+          "sans-serif",
+        ],
         mono: ["var(--font-jetbrains-mono)", "monospace"],
-        display: ["var(--font-newsreader)", "Georgia", "serif"],
       },
     },
   },

@@ -267,7 +267,7 @@ export function SinkingFundsPanel({ isLocked = false }: { isLocked?: boolean }) 
       </div>
 
       {showAdd && !isLocked && (
-        <form onSubmit={handleCreate} className="rounded-lg border border-border bg-canvas p-4 space-y-3">
+        <form onSubmit={handleCreate} className="rounded-lg border border-border bg-canvas p-4 space-y-3 erp-section-reveal">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-[11px] font-sans text-text-secondary mb-1">
@@ -427,7 +427,7 @@ export function SinkingFundsPanel({ isLocked = false }: { isLocked?: boolean }) 
 
               <div className="h-1.5 w-full rounded bg-surface-subtle overflow-hidden">
                 <div
-                  className="h-full bg-delta-positive transition-all"
+                  className="h-full bg-delta-positive transition-[width] duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, item.progressPct))}%` }}
                 />
               </div>

@@ -502,7 +502,7 @@ export function SubscriptionKillSwitchTab({
                 id="ks-lead-days"
                 value={leadDays}
                 onChange={(e) => setLeadDays(Number(e.target.value))}
-                className="px-2.5 py-1 rounded bg-canvas border border-border text-text-primary text-xs font-mono"
+                className="px-2.5 py-1 rounded bg-canvas border border-border text-text-primary text-xs font-sans"
               >
                 <option value={7}>7 days</option>
                 <option value={14}>14 days</option>
@@ -772,7 +772,7 @@ export function SubscriptionKillSwitchTab({
           <button
             type="button"
             onClick={() => setCustomTemplate("")}
-            className="text-[11px] font-mono text-text-tertiary hover:text-text-primary cursor-pointer"
+            className="text-[11px] font-sans text-text-tertiary hover:text-text-primary cursor-pointer"
           >
             Reset to Standard English Template
           </button>

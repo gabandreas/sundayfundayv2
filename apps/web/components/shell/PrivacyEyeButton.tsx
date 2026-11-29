@@ -99,7 +99,7 @@ export function PrivacyEyeButton({
       title={ariaLabel}
       aria-label={ariaLabel}
       aria-pressed={isAmountsMasked}
-      className={`p-1 rounded text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-all cursor-pointer inline-flex items-center justify-center shrink-0 ${className}`}
+      className={`p-1 rounded text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors cursor-pointer inline-flex items-center justify-center shrink-0 ${className}`}
     >
       {isAmountsMasked ? (
         <Eye className={iconClass} strokeWidth={2} />

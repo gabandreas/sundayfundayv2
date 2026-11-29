@@ -34,4 +34,23 @@ describe('Quick-Add 1-Line Deterministic Parser (TDD RED->GREEN)', () => {
     expect(invalid.valid).toBe(false);
     expect(invalid.amountRp).toBe(0);
   });
+
+  it('parses INCOME / refund lines, relative dates (kemarin/yesterday/tgl 15), and routine categories', () => {
+    const inc = parseQuickAddLine('+bonus project desain 500rb', '2026-11-29');
+    expect(inc.valid).toBe(true);
+    expect(inc.kind).toBe('INCOME');
+    expect(inc.amountRp).toBe(500000);
+    expect(inc.dateIso).toBe('2026-11-29');
+
+    const yest = parseQuickAddLine('topup krl commuter 50rb kemarin', '2026-11-29');
+    expect(yest.valid).toBe(true);
+    expect(yest.kind).toBe('EXPENSE');
+    expect(yest.dateIso).toBe('2026-11-28');
+    expect(yest.fixedEssentialCategory).toBe('TRANSPORT');
+
+    const net = parseQuickAddLine('indihome 125rb tgl 15 cash', '2026-11-29');
+    expect(net.valid).toBe(true);
+    expect(net.dateIso).toBe('2026-11-15');
+    expect(net.fixedEssentialCategory).toBe('INTERNET');
+  });
 });

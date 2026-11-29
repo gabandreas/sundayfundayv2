@@ -25,10 +25,10 @@ export function MarqueeFloatingLauncher({
       onClick={onToggle}
       aria-label="Toggle Marquee Financial Co-Pilot (Alt+M)"
       title="Marquee Financial Co-Pilot (Alt+M)"
-      className={`fixed bottom-[76px] right-4 lg:bottom-5 lg:right-5 z-40 print-hidden inline-flex items-center justify-center w-11 h-11 rounded-full border shadow-xl transition-colors cursor-pointer ${
+      className={`fixed bottom-[76px] right-3 lg:bottom-5 lg:right-5 z-40 print-hidden inline-flex items-center justify-center w-11 h-11 rounded-full border shadow-xl transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 cursor-pointer ${
         isOpen
           ? "bg-surface-active border-accent/60"
-          : "bg-surface hover:bg-surface-hover text-text-primary border-border-strong"
+          : "bg-surface hover:bg-surface-hover hover:border-accent/55 text-text-primary border-border-strong"
       }`}
     >
       <MarqueeRobotAvatar state={isOpen ? "thinking" : "idle"} size={24} />

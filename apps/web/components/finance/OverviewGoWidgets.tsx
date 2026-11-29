@@ -56,13 +56,13 @@ export function OverviewExecutiveRibbon({
     : t("intel.debtFreedom");
 
   return (
-    <div className="w-full rounded-lg border border-border bg-surface p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-4">
+    <div className="w-full rounded-xl erp-card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-4">
       {/* Paycycle Horizon Window */}
-      <div className="flex items-center gap-3 min-w-[240px]">
+      <div className="flex items-center gap-3 min-w-0">
         <CalendarClock className="w-4 h-4 text-text-tertiary shrink-0" />
-        <div>
-          <div className="text-[10px] font-mono text-text-tertiary">
-            {t("intel.paycycleWindow")} · {paycycle.periodCode}
+        <div className="min-w-0">
+          <div className="text-[11px] font-sans text-text-tertiary">
+            {t("intel.paycycleWindow")} · <span className="font-mono tabular-nums">{paycycle.periodCode}</span>
           </div>
           <div className="text-xs font-medium text-text-primary font-mono tabular-nums mt-0.5">
             {fmtShortIso(paycycle.paydayIso)} – {fmtShortIso(paycycle.livingEndIso)}{" "}
@@ -76,9 +76,9 @@ export function OverviewExecutiveRibbon({
       {/* Key Executive Metrics */}
       <div className="flex flex-wrap items-center gap-5 sm:gap-7">
         <div title={t("intel.cashVsDebtHint")}>
-          <div className="text-[10px] font-mono text-text-tertiary inline-flex items-center gap-1">
+          <div className="text-[11px] font-sans text-text-tertiary inline-flex items-center gap-1">
             <span>{t("intel.realNetWorth")}</span>
-            <HelpCircle className="w-3 h-3 text-text-tertiary/70" />
+            <HelpCircle className="w-3 h-3 text-text-tertiary/70 shrink-0" />
           </div>
           <div
             className={`text-sm font-semibold erp-tabular-currency ${
@@ -91,31 +91,31 @@ export function OverviewExecutiveRibbon({
         </div>
 
         <div title={t("intel.savingsRunwayHint")}>
-          <div className="text-[10px] font-mono text-text-tertiary inline-flex items-center gap-1">
+          <div className="text-[11px] font-sans text-text-tertiary inline-flex items-center gap-1">
             <span>{t("intel.ageOfMoney")}</span>
-            <HelpCircle className="w-3 h-3 text-text-tertiary/70" />
+            <HelpCircle className="w-3 h-3 text-text-tertiary/70 shrink-0" />
           </div>
           <div className="text-sm font-semibold font-mono tabular-nums text-text-primary">
             {envelopes.ageOfMoneyDays}d{" "}
-            <span className="text-[11px] font-normal text-text-tertiary">
+            <span className="text-[11px] font-sans font-normal text-text-tertiary">
               ({envelopes.bufferDays}d {t("intel.bufferDays")})
             </span>
           </div>
         </div>
 
         <div>
-          <div className="text-[10px] font-mono text-text-tertiary">{milestoneTitle}</div>
+          <div className="text-[11px] font-sans text-text-tertiary">{milestoneTitle}</div>
           <div className="text-sm font-semibold font-mono tabular-nums text-text-primary">
             {dynamicMilestone?.targetDateLabel ?? forecaster.spinjamFreedomDate}
           </div>
         </div>
 
         <div title={t("intel.burnVelocityHint")}>
-          <div className="text-[10px] font-mono text-text-tertiary">{t("intel.burnVelocity")}</div>
+          <div className="text-[11px] font-sans text-text-tertiary">{t("intel.burnVelocity")}</div>
           <span
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2 py-0.5 mt-0.5 rounded border text-[11px] font-mono font-medium ${velocityColor}`}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2 py-0.5 mt-0.5 rounded border text-[11px] font-sans tabular-nums font-medium ${velocityColor}`}
           >
-            <Activity className="w-3 h-3" />
+            <Activity className="w-3 h-3 shrink-0" />
             {isPrePayday
               ? `Day 0 · ${velocityLabel}`
               : `${anomaly.burnVelocityIndex.toFixed(2)}x · ${velocityLabel}`}
@@ -151,7 +151,7 @@ export function OverviewIntelligenceStrip({
   return (
     <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* Card 1 (5 cols): Cash & Savings vs. Remaining Debt (Centerpiece Serif) */}
-      <div className="lg:col-span-5 rounded-lg border border-border bg-surface p-5 space-y-3">
+      <div className="lg:col-span-5 rounded-xl erp-card p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span
             title={t("intel.cashVsDebtHint")}
@@ -166,7 +166,7 @@ export function OverviewIntelligenceStrip({
         </div>
         <div className="space-y-1">
           <div className="flex items-baseline justify-between gap-4">
-            <div className="font-serif text-2xl text-text-primary erp-tabular-currency">
+            <div className="font-display text-2xl font-semibold tracking-tight text-text-primary erp-tabular-currency">
               {formatRupiah(networth.totalAssetsRp, isAmountsMasked)}
             </div>
             <span className="text-xs erp-tabular-currency text-delta-negative">
@@ -195,7 +195,7 @@ export function OverviewIntelligenceStrip({
       </div>
 
       {/* Card 2 (4 cols): Daily Spending Pace & Next-Cycle Charges (Tabular Mono) */}
-      <div className="lg:col-span-4 rounded-lg border border-border bg-surface p-5 space-y-3">
+      <div className="lg:col-span-4 rounded-xl erp-card p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span
             title={t("intel.paceAndCreepHint")}
@@ -236,7 +236,7 @@ export function OverviewIntelligenceStrip({
       </div>
 
       {/* Card 3 (3 cols): Upcoming Monthly Relief (Tabular Mono) */}
-      <div className="lg:col-span-3 rounded-lg border border-border bg-surface p-5 space-y-3">
+      <div className="lg:col-span-3 rounded-xl erp-card p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span
             title={t("intel.nextUnlockHint")}

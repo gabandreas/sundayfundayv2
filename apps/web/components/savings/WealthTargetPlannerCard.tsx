@@ -287,7 +287,7 @@ export function WealthTargetPlannerCard({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 items-end">
         {/* Input 1: Target Wealth Balance */}
         <div className="xl:col-span-3 space-y-1.5">
-          <label className="text-[11px] font-mono text-text-tertiary block">
+          <label className="text-[11px] font-sans text-text-tertiary block">
             Target Wealth Balance
           </label>
           <div className="relative">
@@ -310,14 +310,14 @@ export function WealthTargetPlannerCard({
 
         {/* Input 2: Target Horizon (Month / Year) */}
         <div className="xl:col-span-3 space-y-1.5">
-          <label className="text-[11px] font-mono text-text-tertiary block">
+          <label className="text-[11px] font-sans text-text-tertiary block">
             Target Horizon
           </label>
           <div className="grid grid-cols-2 gap-2">
             <select
               value={targetMonth}
               onChange={(e) => setTargetMonth(parseInt(e.target.value, 10))}
-              className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border-subtle text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 whitespace-nowrap"
+              className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border-subtle text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 whitespace-nowrap"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
@@ -328,7 +328,7 @@ export function WealthTargetPlannerCard({
             <select
               value={targetYear}
               onChange={(e) => setTargetYear(parseInt(e.target.value, 10))}
-              className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border-subtle text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 whitespace-nowrap"
+              className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border-subtle text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 whitespace-nowrap"
             >
               {[2026, 2027, 2028, 2029, 2030].map((y) => (
                 <option key={y} value={y}>
@@ -341,14 +341,14 @@ export function WealthTargetPlannerCard({
 
         {/* Input 3: Base Comparison Pool Toggle */}
         <div className="xl:col-span-4 space-y-1.5">
-          <label className="text-[11px] font-mono text-text-tertiary block">
+          <label className="text-[11px] font-sans text-text-tertiary block">
             Base Comparison Balance
           </label>
           <div className="flex rounded bg-surface-subtle border border-border-subtle p-0.5 gap-1">
             <button
               type="button"
               onClick={() => setTargetBase("CONFIRMED_VAULT")}
-              className={`flex-1 py-1 px-2 text-[11px] font-mono rounded transition-colors whitespace-nowrap truncate cursor-pointer ${
+              className={`flex-1 py-1 px-2 text-[11px] font-sans rounded transition-colors whitespace-nowrap truncate cursor-pointer ${
                 targetBase === "CONFIRMED_VAULT"
                   ? "bg-surface-active text-text-primary font-semibold"
                   : "text-text-tertiary hover:text-text-secondary"
@@ -359,7 +359,7 @@ export function WealthTargetPlannerCard({
             <button
               type="button"
               onClick={() => setTargetBase("PLANNED_P1")}
-              className={`flex-1 py-1 px-2 text-[11px] font-mono rounded transition-colors whitespace-nowrap truncate cursor-pointer ${
+              className={`flex-1 py-1 px-2 text-[11px] font-sans rounded transition-colors whitespace-nowrap truncate cursor-pointer ${
                 targetBase === "PLANNED_P1"
                   ? "bg-surface-active text-text-primary font-semibold"
                   : "text-text-tertiary hover:text-text-secondary"
@@ -372,7 +372,7 @@ export function WealthTargetPlannerCard({
 
         {/* Input 4: Horizon Summary */}
         <div className="xl:col-span-2 space-y-1.5">
-          <label className="text-[11px] font-mono text-text-tertiary block">
+          <label className="text-[11px] font-sans text-text-tertiary block">
             Time Remaining
           </label>
           <div className="px-3 py-1.5 rounded bg-surface-subtle border border-border-subtle flex items-center justify-between gap-2 text-xs font-mono whitespace-nowrap">

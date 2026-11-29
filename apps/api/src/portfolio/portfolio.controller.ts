@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { getUserIdOrThrow } from '../auth/auth.utils';
@@ -14,6 +15,7 @@ import { PortfolioSelectors } from './portfolio.selectors';
 import { PortfolioService } from './portfolio.service';
 import {
   CreatePortfolioHoldingDto,
+  CreatePortfolioTransactionDto,
   UpdatePortfolioHoldingDto,
 } from './dto/portfolio.dto';
 
@@ -25,15 +27,32 @@ export class PortfolioController {
   ) {}
 
   @Get()
-  list(@Req() req?: any) {
+  list(@Query('plannedTopUpRp') plannedTopUpStr?: string, @Req() req?: any) {
     const userId = getUserIdOrThrow(req);
-    return this.selectors.listForUser(userId);
+    const plannedTopUpRp = plannedTopUpStr ? Math.max(0, Number(plannedTopUpStr) || 0) : 0;
+    return this.selectors.listForUser(userId, plannedTopUpRp);
   }
 
   @Post()
   create(@Body() dto: CreatePortfolioHoldingDto, @Req() req?: any) {
     const userId = getUserIdOrThrow(req);
     return this.service.create(dto, userId);
+  }
+
+  @Post(':id/transactions')
+  recordTransaction(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreatePortfolioTransactionDto,
+    @Req() req?: any,
+  ) {
+    const userId = getUserIdOrThrow(req);
+    return this.service.recordTransaction(id, dto, userId);
+  }
+
+  @Delete('transactions/:txId')
+  removeTransaction(@Param('txId', ParseIntPipe) txId: number, @Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.service.removeTransaction(txId, userId);
   }
 
   @Patch(':id')

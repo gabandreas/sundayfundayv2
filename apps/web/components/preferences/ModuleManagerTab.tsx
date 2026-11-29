@@ -131,7 +131,7 @@ export function ModuleManagerTab({ config }: ModuleManagerTabProps) {
                   aria-label={`Toggle ${mod.label}`}
                   disabled={mod.isCore}
                   onClick={() => handleToggleModule(mod.key, mod.isCore)}
-                  className={`px-2.5 py-1 rounded text-[10px] font-mono font-medium border shrink-0 transition-colors ${
+                  className={`px-2.5 py-1 rounded text-[10px] font-sans font-medium border shrink-0 transition-colors ${
                     mod.isCore
                       ? "border-border-subtle bg-surface text-text-tertiary cursor-not-allowed"
                       : isEnabled

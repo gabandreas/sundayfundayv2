@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { RotateCcw, Play, TrendingUp, ShieldCheck, Activity } from "lucide-react";
+import { RotateCcw, Play, TrendingUp, ShieldCheck, Activity, Loader2, Target } from "lucide-react";
 import {
+  GoalTargetPlanResponse,
   ScenarioSimulationRequest,
   ScenarioSimulationResponse,
   ScenarioStressTestResponse,
   runScenarioStressTest,
   simulateScenario,
+  solveGoalTarget,
 } from "@/lib/api";
 import { formatCurrencyInput, formatRupiah, parseCurrencyInput } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
@@ -15,6 +17,8 @@ import { usePrivacyMask } from "@/context/PrivacyMaskContext";
 import { usePeriod } from "@/context/PeriodContext";
 import { useToast } from "@/context/ToastContext";
 import { PageHeader } from "@/components/primitives/PageHeader";
+import { ErpRangeSlider } from "@/components/primitives/ErpRangeSlider";
+import { DotMatrixChart } from "@/components/primitives/DotMatrixChart";
 
 interface ScenarioLabClientProps {
   initialMonth: number;
@@ -56,6 +60,35 @@ export function ScenarioLabClient({
   const [stressLoading, setStressLoading] = useState<boolean>(true);
   const [stressError, setStressError] = useState<string | null>(null);
   const [mcHoverIdx, setMcHoverIdx] = useState<number | null>(null);
+
+  // Target Savings Planner state
+  const [goalTargetInput, setGoalTargetInput] = useState<string>("50.000.000");
+  const [goalMonths, setGoalMonths] = useState<number>(18);
+  const [goalYieldPct, setGoalYieldPct] = useState<number>(4.5);
+  const [goalPlan, setGoalPlan] = useState<GoalTargetPlanResponse | null>(null);
+  const [goalLoading, setGoalLoading] = useState<boolean>(false);
+
+  const runGoalPlan = useCallback(async () => {
+    const targetAmt = parseCurrencyInput(goalTargetInput);
+    if (targetAmt < 100000) return;
+    setGoalLoading(true);
+    const res = await solveGoalTarget({
+      month: activeMonth,
+      year: activeYear,
+      targetAmountRp: targetAmt,
+      targetMonths: goalMonths,
+      expectedAnnualYieldPct: goalYieldPct,
+    });
+    setGoalLoading(false);
+    if (res.success && res.data) setGoalPlan(res.data);
+  }, [activeMonth, activeYear, goalTargetInput, goalMonths, goalYieldPct]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void runGoalPlan();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [runGoalPlan]);
 
   const executeStressTest = useCallback(
     async (notify = false) => {
@@ -297,6 +330,109 @@ export function ScenarioLabClient({
         </div>
       )}
 
+      {/* Target Savings Planner + Dot Matrix Curve */}
+      <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
+          <div>
+            <h2 className="text-sm font-sans font-semibold text-text-primary inline-flex items-center gap-2">
+              <Target className="w-4 h-4 text-accent" />
+              <span>Target Savings & Emergency Fund Planner</span>
+            </h2>
+            <p className="text-xs font-sans text-text-tertiary mt-0.5">
+              Set a savings target and timeframe to see the exact monthly saving and daily spending limit needed.
+            </p>
+          </div>
+          {goalLoading && <Loader2 className="w-4 h-4 animate-spin text-text-tertiary" />}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-5 space-y-3 text-xs font-sans">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[11px] text-text-tertiary mb-1">Goal Target (Rp)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={goalTargetInput}
+                  onChange={(e) => setGoalTargetInput(formatCurrencyInput(e.target.value))}
+                  className="w-full px-2.5 py-1.5 rounded border border-border bg-canvas font-mono tabular-nums text-text-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-text-tertiary mb-1">Months</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={goalMonths}
+                  onChange={(e) => setGoalMonths(Math.max(1, Math.min(120, Number(e.target.value) || 12)))}
+                  className="w-full px-2.5 py-1.5 rounded border border-border bg-canvas font-mono tabular-nums text-text-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-text-tertiary mb-1">Annual Return (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={goalYieldPct}
+                  onChange={(e) => setGoalYieldPct(Math.max(0, Math.min(30, Number(e.target.value) || 0)))}
+                  className="w-full px-2.5 py-1.5 rounded border border-border bg-canvas font-mono tabular-nums text-text-primary"
+                />
+              </div>
+            </div>
+
+            {goalPlan && (
+              <div className="divide-y divide-border-subtle border-y border-border-subtle">
+                <div className="py-2 flex items-center justify-between">
+                  <span className="text-text-secondary">Required Monthly Saving</span>
+                  <span className="font-mono tabular-nums font-semibold text-text-primary">
+                    {formatRupiah(goalPlan.requiredMonthlySavingsRp, isAmountsMasked)}/mo
+                  </span>
+                </div>
+                <div className="py-2 flex items-center justify-between">
+                  <span className="text-text-secondary">Safe Daily Spending Cap</span>
+                  <span className="font-mono tabular-nums font-semibold text-accent">
+                    {formatRupiah(goalPlan.recommendedDailyLivingCapRp, isAmountsMasked)}/day
+                  </span>
+                </div>
+                <div className="py-2 flex items-center justify-between">
+                  <span className="text-text-secondary">
+                    {goalPlan.feasibleBySpendingAlone ? "Spending Adjustment Needed" : "Extra Monthly Income Needed"}
+                  </span>
+                  <span
+                    className={`font-mono tabular-nums font-semibold ${
+                      goalPlan.feasibleBySpendingAlone ? "text-delta-positive" : "text-caution"
+                    }`}
+                  >
+                    {goalPlan.feasibleBySpendingAlone
+                      ? `${formatRupiah(goalPlan.dailyCutNeededRp, isAmountsMasked)}/day cut`
+                      : `+${formatRupiah(goalPlan.extraMonthlyIncomeNeededRp, isAmountsMasked)}/mo`}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-7">
+            {goalPlan && (
+              <DotMatrixChart
+                title="Target Savings Progress Path"
+                legendLabel="Required Balance"
+                secondaryLegendLabel="Current Pace"
+                maxValue={goalPlan.targetAmountRp}
+                points={goalPlan.points.slice(0, 24).map((pt) => ({
+                  label: `M${pt.monthIndex}`,
+                  value: pt.requiredBalanceRp,
+                  secondaryValue: pt.baselineBalanceRp,
+                }))}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left 4 Cols: Scenario Levers */}
         <div className="xl:col-span-4 rounded-lg border border-border bg-surface p-5 space-y-4">
@@ -311,30 +447,33 @@ export function ScenarioLabClient({
               type="button"
               onClick={() => runSimulation()}
               disabled={isLoading}
-              className="erp-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium cursor-pointer disabled:opacity-50"
+              className="erp-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
-              <Play className="w-3 h-3" />
+              {isLoading ? (
+                <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+              ) : (
+                <Play className="w-3 h-3 shrink-0" />
+              )}
               <span>{isLoading ? "Running..." : "Simulate"}</span>
             </button>
           </div>
 
-          <div className="space-y-3.5 text-xs">
+          <div className="space-y-3.5 text-xs font-sans">
             {/* Lever 1 */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-text-secondary">Extra Monthly Savings</span>
                 <span className="font-mono text-delta-positive erp-tabular-currency">
                   +{formatRupiah(extraMonthlySavingsRp, isAmountsMasked)}/mo
                 </span>
               </div>
-              <input
-                type="range"
+              <ErpRangeSlider
                 min={0}
                 max={3000000}
                 step={100000}
                 value={extraMonthlySavingsRp}
-                onChange={(e) => setExtraMonthlySavingsRp(Number(e.target.value))}
-                className="w-full accent-accent cursor-pointer"
+                onChange={setExtraMonthlySavingsRp}
+                ariaLabel="Extra Monthly Savings"
               />
             </div>
 
@@ -353,7 +492,7 @@ export function ScenarioLabClient({
             </div>
 
             {/* Lever 3 */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-text-secondary">Monthly Living Adjustment</span>
                 <span
@@ -365,14 +504,14 @@ export function ScenarioLabClient({
                   {formatRupiah(monthlyLivingDeltaRp, isAmountsMasked)}
                 </span>
               </div>
-              <input
-                type="range"
+              <ErpRangeSlider
                 min={-500000}
                 max={1000000}
                 step={50000}
                 value={monthlyLivingDeltaRp}
-                onChange={(e) => setMonthlyLivingDeltaRp(Number(e.target.value))}
-                className="w-full accent-accent cursor-pointer"
+                onChange={setMonthlyLivingDeltaRp}
+                tone={monthlyLivingDeltaRp > 0 ? "caution" : "accent"}
+                ariaLabel="Monthly Living Adjustment"
               />
             </div>
 
@@ -391,19 +530,19 @@ export function ScenarioLabClient({
             </div>
 
             {/* Lever 5 */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-text-secondary">Variable Expense Shock</span>
                 <span className="font-mono text-caution">+{variableShockPercent}%</span>
               </div>
-              <input
-                type="range"
+              <ErpRangeSlider
                 min={0}
                 max={30}
                 step={5}
                 value={variableShockPercent}
-                onChange={(e) => setVariableShockPercent(Number(e.target.value))}
-                className="w-full accent-accent cursor-pointer"
+                onChange={setVariableShockPercent}
+                tone="caution"
+                ariaLabel="Variable Expense Shock"
               />
             </div>
           </div>
@@ -429,7 +568,7 @@ export function ScenarioLabClient({
               <span className="text-[11px] font-sans text-text-tertiary block">
                 Simulated 12M Cash
               </span>
-              <span className="font-serif text-xl text-text-primary mt-1 block erp-tabular-currency truncate">
+              <span className="font-display text-xl font-semibold tracking-tight text-text-primary mt-1 block erp-tabular-currency truncate">
                 {result ? formatRupiah(result.simulated.projected12MWealthRp, isAmountsMasked) : "—"}
               </span>
               <span className="text-[11px] text-text-tertiary mt-0.5 block">
@@ -666,57 +805,56 @@ export function ScenarioLabClient({
                   setTrials(2000);
                   setSurplusOverrideRp("");
                 }}
-                className="text-[11px] font-mono text-text-tertiary hover:text-text-primary cursor-pointer"
+                className="text-[11px] font-sans text-text-tertiary hover:text-text-primary cursor-pointer"
               >
                 Reset Defaults
               </button>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label htmlFor="mc-vol" className="text-text-secondary">Income Volatility</label>
                 <span className="font-mono text-text-primary tabular-nums">{incomeVolatilityPct}%</span>
               </div>
-              <input
+              <ErpRangeSlider
                 id="mc-vol"
-                type="range"
                 min={0}
                 max={40}
                 value={incomeVolatilityPct}
-                onChange={(e) => setIncomeVolatilityPct(Number(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer"
+                onChange={setIncomeVolatilityPct}
+                ariaLabel="Income Volatility"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label htmlFor="mc-shock-prob" className="text-text-secondary">Monthly Expense Shock Risk</label>
                 <span className="font-mono text-text-primary tabular-nums">{expenseShockProbPct}%</span>
               </div>
-              <input
+              <ErpRangeSlider
                 id="mc-shock-prob"
-                type="range"
                 min={0}
                 max={60}
                 value={expenseShockProbPct}
-                onChange={(e) => setExpenseShockProbPct(Number(e.target.value))}
-                className="w-full accent-amber-500 cursor-pointer"
+                onChange={setExpenseShockProbPct}
+                tone="caution"
+                ariaLabel="Monthly Expense Shock Risk"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <label htmlFor="mc-shock-mag" className="text-text-secondary">Shock Spend Surge</label>
                 <span className="font-mono text-text-primary tabular-nums">{expenseShockMagnitudePct}%</span>
               </div>
-              <input
+              <ErpRangeSlider
                 id="mc-shock-mag"
-                type="range"
                 min={5}
                 max={60}
                 value={expenseShockMagnitudePct}
-                onChange={(e) => setExpenseShockMagnitudePct(Number(e.target.value))}
-                className="w-full accent-amber-500 cursor-pointer"
+                onChange={setExpenseShockMagnitudePct}
+                tone="caution"
+                ariaLabel="Shock Spend Surge"
               />
             </div>
 
@@ -742,7 +880,7 @@ export function ScenarioLabClient({
                   id="mc-trials"
                   value={trials}
                   onChange={(e) => setTrials(Number(e.target.value))}
-                  className="w-full px-2.5 py-1.5 rounded bg-canvas border border-border text-xs font-mono text-text-primary"
+                  className="w-full px-2.5 py-1.5 rounded bg-canvas border border-border text-xs font-sans text-text-primary"
                 >
                   <option value={1000}>1,000 trials</option>
                   <option value={2000}>2,000 trials</option>
@@ -794,7 +932,7 @@ export function ScenarioLabClient({
             <div className="rounded-lg border border-border bg-surface grid grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-border-subtle">
               <div className="p-4 min-w-0">
                 <div className="text-[11px] font-medium text-text-tertiary">12-Month Survival Rate</div>
-                <div className="font-serif text-[26px] font-normal text-delta-positive mt-1 tabular-nums leading-none">
+                <div className="font-display text-[26px] font-semibold tracking-tight text-delta-positive mt-1 tabular-nums leading-none">
                   {stressResult ? `${stressResult.monteCarlo.survivalProbabilityPct.toFixed(1)}%` : "—"}
                 </div>
                 <div className="text-[11px] text-text-tertiary mt-1">Positive liquid floor probability</div>

@@ -13,10 +13,15 @@ describe('Production Security & CORS Hardening', () => {
   it('allows strictly Sunday Funday Vercel origins and localhost (dev only) while rejecting unrelated or attacker-claimed sundayfunday-* Vercel origins', () => {
     expect(isAllowedCorsOrigin('https://sundayfunday-erp.vercel.app')).toBe(true);
     expect(isAllowedCorsOrigin('https://sundayfunday-api.vercel.app')).toBe(true);
+    expect(isAllowedCorsOrigin('https://erp.sundayfunday.online')).toBe(true);
+    expect(isAllowedCorsOrigin('https://app.sundayfunday.online')).toBe(true);
+    expect(isAllowedCorsOrigin('https://api.sundayfunday.online')).toBe(true);
+    expect(isAllowedCorsOrigin('https://sundayfunday.online')).toBe(true);
     expect(isAllowedCorsOrigin('https://sundayfunday-preview123-sundayfunday-org.vercel.app')).toBe(true);
     expect(isAllowedCorsOrigin('http://localhost:3000', [], 'development')).toBe(true);
 
     expect(isAllowedCorsOrigin('http://localhost:3000', [], 'production')).toBe(false);
+    expect(isAllowedCorsOrigin('https://evil.sundayfunday.online')).toBe(false);
     expect(isAllowedCorsOrigin('https://sundayfunday-pwn.vercel.app')).toBe(false);
     expect(isAllowedCorsOrigin('https://evil-attacker.vercel.app')).toBe(false);
     expect(isAllowedCorsOrigin('https://phishing-site.vercel.app')).toBe(false);

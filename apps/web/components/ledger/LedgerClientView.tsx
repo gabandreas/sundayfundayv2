@@ -20,6 +20,7 @@ import { usePrivacyGuard } from "@/hooks/usePrivacyGuard";
 import { exportLedgerToExcel } from "@/lib/exportLedgerExcel";
 import { CashReconciliationModal } from "@/components/finance/CashReconciliationModal";
 import { ErpDatePicker } from "@/components/primitives/ErpDatePicker";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 import {
   Search,
   Download,
@@ -222,8 +223,8 @@ export function LedgerClientView({
     }
   };
 
-  const handleExport = () => {
-    exportLedgerToExcel({
+  const handleExport = async () => {
+    await exportLedgerToExcel({
       month,
       year,
       snapshotStatus,
@@ -234,8 +235,8 @@ export function LedgerClientView({
   return (
     <div className="space-y-4">
       {/* 4-Tab Functional Navigation Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-2 rounded-lg border border-border bg-surface">
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 p-2 rounded-lg border border-border bg-surface">
+        <div className="flex items-center gap-1 min-w-0 overflow-x-auto pb-1 xl:pb-0">
           {[
             { id: "ALL", label: "All Activity", count: transactions.length },
             {
@@ -276,7 +277,7 @@ export function LedgerClientView({
         </div>
 
         {/* Action Controls: Search, Cash Reconciliation & Excel Export */}
-        <div className="flex items-center gap-2 self-end md:self-auto">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-end xl:self-auto">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-text-tertiary absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
@@ -284,7 +285,7 @@ export function LedgerClientView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search description, amount, date..."
-              className="w-48 lg:w-60 pl-8 pr-7 py-1.5 rounded bg-surface-subtle border border-border text-xs font-sans text-text-primary placeholder:text-text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
+              className="w-44 xl:w-56 min-w-0 pl-8 pr-7 py-1.5 rounded bg-surface-subtle border border-border text-xs font-sans text-text-primary placeholder:text-text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
             />
             {searchQuery && (
               <button
@@ -306,7 +307,7 @@ export function LedgerClientView({
           <button
             type="button"
             onClick={handleExport}
-            className="px-3 py-1.5 rounded text-xs font-medium font-sans bg-surface-subtle hover:bg-surface-hover border border-border text-text-primary flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            className="px-3 py-1.5 rounded text-xs font-medium font-sans bg-surface-subtle hover:bg-surface-hover border border-border text-text-primary flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             title="Export full multi-tab Excel spreadsheet"
           >
             <Download className="w-3.5 h-3.5 text-text-secondary" />
@@ -475,7 +476,7 @@ export function LedgerClientView({
                               type="button"
                               disabled={deletingId === tx.id}
                               onClick={() => handleDelete(tx.id)}
-                              className="px-1.5 py-0.5 rounded bg-[rgba(224,108,83,0.14)] border border-delta-negative/40 text-[10px] font-mono text-delta-negative hover:opacity-80 disabled:opacity-40 cursor-pointer"
+                              className="px-1.5 py-0.5 rounded bg-[rgba(224,108,83,0.14)] border border-delta-negative/40 text-[10px] font-sans text-delta-negative hover:opacity-80 disabled:opacity-40 cursor-pointer"
                             >
                               {deletingId === tx.id ? "..." : "Delete"}
                             </button>
@@ -528,8 +529,9 @@ export function LedgerClientView({
 
       {/* Inline Edit Transaction Modal */}
       {editingTransaction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-lg border border-border bg-surface p-5 space-y-4 shadow-xl">
+        <OverlayPortal>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-4 erp-backdrop-enter">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface p-5 space-y-4 shadow-xl erp-modal-enter">
             <div className="flex items-start justify-between pb-2 border-b border-border-subtle">
               <div className="flex items-center gap-2">
                 <Edit2 className="w-4 h-4 text-text-primary" />
@@ -556,7 +558,7 @@ export function LedgerClientView({
 
               {/* Description / Label */}
               <div className="space-y-1">
-                <label className="text-[11px] font-mono text-text-tertiary block">
+                <label className="text-[11px] font-sans text-text-tertiary block">
                   Description / Label
                 </label>
                 <input
@@ -570,7 +572,7 @@ export function LedgerClientView({
 
               {/* Amount */}
               <div className="space-y-1">
-                <label className="text-[11px] font-mono text-text-tertiary block">
+                <label className="text-[11px] font-sans text-text-tertiary block">
                   Amount
                 </label>
                 <div className="relative">
@@ -593,7 +595,7 @@ export function LedgerClientView({
 
               {/* Date */}
               <div className="space-y-1">
-                <label className="text-[11px] font-mono text-text-tertiary block">
+                <label className="text-[11px] font-sans text-text-tertiary block">
                   Transaction Date
                 </label>
                 <ErpDatePicker
@@ -606,7 +608,7 @@ export function LedgerClientView({
               {editingTransaction.type === "DEDUCTION" && editingTransaction.sourceType === "MANUAL" && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-mono text-text-tertiary block">
+                    <label className="text-[11px] font-sans text-text-tertiary block">
                       Bucket Assignment
                     </label>
                     <select
@@ -616,7 +618,7 @@ export function LedgerClientView({
                           e.target.value as "" | "TRANSPORT" | "INTERNET" | "VAPE" | "HAIRCUT"
                         )
                       }
-                      className="w-full px-2.5 py-1.5 rounded bg-surface-subtle border border-border text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
+                      className="w-full px-2.5 py-1.5 rounded bg-surface-subtle border border-border text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
                     >
                       <option value="">Daily Cash</option>
                       <option value="TRANSPORT">Transport Quota</option>
@@ -626,7 +628,7 @@ export function LedgerClientView({
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-mono text-text-tertiary block">
+                    <label className="text-[11px] font-sans text-text-tertiary block">
                       Funding Source
                     </label>
                     <select
@@ -634,7 +636,7 @@ export function LedgerClientView({
                       onChange={(e) =>
                         setEditPaymentMethod(e.target.value as "CASH" | "PAYLATER" | "CC")
                       }
-                      className="w-full px-2.5 py-1.5 rounded bg-surface-subtle border border-border text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
+                      className="w-full px-2.5 py-1.5 rounded bg-surface-subtle border border-border text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
                     >
                       <option value="CASH">Cash Log</option>
                       <option value="PAYLATER">Convert to PayLater</option>
@@ -676,6 +678,7 @@ export function LedgerClientView({
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

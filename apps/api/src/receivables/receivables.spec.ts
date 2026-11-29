@@ -101,5 +101,7 @@ describe('ReceivablesModule (TDD RED->GREEN)', () => {
     expect(summary.summary.totalOpenRp).toBe(150_000);
     expect(summary.summary.collectedTotalRp).toBe(100_000);
     expect(summary.summary.agingBuckets.d31PlusRp).toBe(150_000);
+    expect(summary.perPersonSummary.length).toBe(2);
+    expect(summary.perPersonSummary[0]).toMatchObject({ counterparty: 'Budi', openRp: 150_000 });
   });
 });

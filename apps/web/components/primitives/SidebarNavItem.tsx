@@ -9,6 +9,7 @@ export interface SidebarNavItemProps {
   href: string;
   icon: LucideIcon;
   isActive?: boolean;
+  isPending?: boolean;
   collapsed?: boolean;
   badge?: string;
   badgeVariant?: "neutral" | "caution" | "urgency";
@@ -21,6 +22,7 @@ export function SidebarNavItem({
   href,
   icon: Icon,
   isActive = false,
+  isPending = false,
   collapsed = false,
   badge,
   badgeVariant = "neutral",
@@ -41,12 +43,12 @@ export function SidebarNavItem({
       aria-current={isActive ? "page" : undefined}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
-      className={`group relative flex items-center rounded-md text-xs font-medium transition-colors duration-150 cursor-pointer select-none ${
-        collapsed ? "justify-center h-9 w-9 mx-auto px-0" : "justify-between px-3 py-1.5"
+      className={`group relative flex items-center rounded-lg text-[13px] font-sans transition-colors duration-150 cursor-pointer select-none ${
+        collapsed ? "justify-center h-9 w-9 mx-auto px-0" : "justify-between px-3 py-2"
       } ${
         isActive
-          ? "bg-surface-active text-text-primary font-semibold border-l-2 border-accent"
-          : "text-text-secondary hover:text-text-primary hover:bg-surface-hover/70 border-l-2 border-transparent"
+          ? "bg-surface-active text-text-primary font-medium"
+          : "text-text-secondary hover:text-text-primary hover:bg-surface-hover/70 font-normal"
       } ${className}`}
     >
       <div className={`flex items-center min-w-0 ${collapsed ? "" : "gap-2.5"}`}>
@@ -54,23 +56,28 @@ export function SidebarNavItem({
           aria-hidden="true"
           className={`w-4 h-4 shrink-0 transition-colors ${
             isActive
-              ? "text-accent"
+              ? "text-text-primary"
               : "text-text-tertiary group-hover:text-text-secondary"
           }`}
-          strokeWidth={1.8}
+          strokeWidth={1.65}
         />
         {!collapsed && <span className="truncate">{label}</span>}
       </div>
 
-      {!collapsed && badge && (
+      {!collapsed && badge ? (
         <span
-          className={`px-1.5 py-0.5 text-[10px] font-mono font-medium rounded border ${
+          className={`px-1.5 py-0.5 text-[10px] font-sans font-medium rounded border ${
             badgeStyles[badgeVariant]
           }`}
         >
           {badge}
         </span>
-      )}
+      ) : !collapsed && isPending ? (
+        <span
+          aria-hidden="true"
+          className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse shrink-0"
+        />
+      ) : null}
     </Link>
   );
 }

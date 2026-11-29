@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Optional,
   Param,
   ParseIntPipe,
   Patch,
@@ -10,11 +11,14 @@ import {
   Req,
 } from '@nestjs/common';
 import { getUserIdOrThrow } from '../auth/auth.utils';
+import { GoBridgeService } from '../calculator/go-bridge.service';
+import { simplifyGroupDebtsTs } from '../calculator/erp-engines';
 import { ReceivablesSelectors } from './receivables.selectors';
 import { ReceivablesService } from './receivables.service';
 import {
   CreateReceivableDto,
   RecordReceivablePaymentDto,
+  SimplifyGroupDto,
   UpdateReceivableStatusDto,
 } from './dto/receivable.dto';
 
@@ -23,7 +27,17 @@ export class ReceivablesController {
   constructor(
     private readonly selectors: ReceivablesSelectors,
     private readonly service: ReceivablesService,
+    @Optional() private readonly goBridge?: GoBridgeService,
   ) {}
+
+  @Post('simplify-group')
+  async simplifyGroup(@Body() dto: SimplifyGroupDto, @Req() req?: any) {
+    getUserIdOrThrow(req);
+    if (this.goBridge) {
+      return this.goBridge.simplifyGroupDebts({ expenses: dto.expenses });
+    }
+    return simplifyGroupDebtsTs({ expenses: dto.expenses });
+  }
 
   @Get()
   list(@Req() req?: any) {

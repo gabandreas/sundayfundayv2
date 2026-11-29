@@ -15,6 +15,7 @@ import { MatrixCellDrawer } from "./MatrixCellDrawer";
 import { InlineBulkBillCell } from "./InlineBulkBillCell";
 import { SafeSpendSimulatorPanel } from "./SafeSpendSimulatorPanel";
 import { BridgeLoanModal } from "./BridgeLoanModal";
+import { ProgressiveSection } from "@/components/primitives/ProgressiveSection";
 
 interface LiabilityMatrixTableProps {
   matrix: LiabilityMatrixResponse;
@@ -44,7 +45,9 @@ export function LiabilityMatrixTable({
   initialTool,
 }: LiabilityMatrixTableProps) {
   const { isAmountsMasked } = usePrivacyMask();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+
+  const [showAllPlans, setShowAllPlans] = useState(false);
 
   const [drawerTarget, setDrawerTarget] = useState<{
     column: LiabilityMatrixColumn;
@@ -187,6 +190,18 @@ export function LiabilityMatrixTable({
   const sumTotals = monthlyTotals.reduce((a, b) => a + b, 0);
   const averageTotal = matrix.columns.length > 0 ? sumTotals / matrix.columns.length : 0;
 
+  const currentPeriodTotal = matrix.totalsPerMonth[currentKey] ?? 0;
+  const currentSettSummary = matrix.settlementSummaryPerMonth?.[currentKey];
+  const currentIdx = matrix.columns.findIndex((c) => c.key === currentKey);
+  const cliffSliceCols =
+    currentIdx >= 0
+      ? matrix.columns.slice(currentIdx, currentIdx + 6)
+      : matrix.columns.slice(0, 6);
+  const cliffMaxTotal = Math.max(
+    1,
+    ...cliffSliceCols.map((c) => matrix.totalsPerMonth[c.key] ?? 0),
+  );
+
   const isPeriodLockedForColumn = (col: LiabilityMatrixColumn) =>
     col.key === currentKey && isCurrentPeriodLocked;
 
@@ -240,33 +255,92 @@ export function LiabilityMatrixTable({
         }
       />
 
-      <div className="rounded-lg border border-border bg-surface overflow-hidden">
+      <div className="rounded-xl erp-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div className="space-y-1.5">
+          <div className="text-xs font-sans text-text-secondary">
+            Total cycle obligations ({currentCol.label})
+          </div>
+          <div className="font-display text-3xl sm:text-[42px] font-semibold tracking-[-0.03em] text-text-primary leading-none erp-tabular-currency">
+            {formatRp(currentPeriodTotal)}
+          </div>
+          {currentSettSummary && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-sans pt-1">
+              <span className="text-positive erp-tabular-currency">
+                Paid: {formatRp(currentSettSummary.paidAmount)}
+              </span>
+              <span className="text-text-tertiary">·</span>
+              <span className="text-negative erp-tabular-currency">
+                Remaining due: {formatRp(currentSettSummary.unpaidAmount + currentSettSummary.reservedAmount)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div data-testid="bills-payoff-cliff" className="w-full lg:w-[340px] shrink-0 space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] font-sans">
+            <span className="text-text-tertiary">6-month obligation trajectory</span>
+            <span className="text-text-secondary font-medium erp-tabular-currency">
+              Avg {formatRp(Math.round(averageTotal))}
+            </span>
+          </div>
+          <div className="h-14 flex items-end gap-2">
+            {cliffSliceCols.map((col, idx) => {
+              const total = matrix.totalsPerMonth[col.key] ?? 0;
+              const pctHeight = Math.max(10, Math.round((total / cliffMaxTotal) * 100));
+              const isCur = idx === 0;
+              const isLast = idx === cliffSliceCols.length - 1;
+              return (
+                <div key={col.key} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                  <div className="w-full h-10 flex items-end">
+                    <div
+                      style={{ height: `${pctHeight}%` }}
+                      title={`${col.label}: ${formatRp(total)}`}
+                      className={`w-full rounded transition-[height,background-color] duration-200 ${
+                        isCur
+                          ? "bg-negative"
+                          : isLast && total < currentPeriodTotal
+                            ? "bg-positive"
+                            : "bg-surface-active"
+                      }`}
+                    />
+                  </div>
+                  <span className="text-[10px] font-sans text-text-tertiary truncate">
+                    {col.label.split(" ")[0]}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-xl erp-card overflow-hidden">
         {matrix.settlementSummaryPerMonth?.[currentKey] && (
-          <div className="px-4 py-2 border-b border-border-subtle bg-canvas/50 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+          <div className="px-4 py-2 border-b border-border-subtle bg-canvas/50 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans">
             <div className="flex flex-wrap items-center gap-4">
               <span className="text-text-tertiary">Bank Reservation Checklist ({currentMonth}/{currentYear}):</span>
               <span>
                 Paid:{" "}
-                <strong className="text-delta-positive">
+                <strong className="text-delta-positive erp-tabular-currency">
                   {formatRp(matrix.settlementSummaryPerMonth[currentKey].paidAmount)}
                 </strong>
               </span>
               <span>
                 Reserved:{" "}
-                <strong className="text-caution">
+                <strong className="text-caution erp-tabular-currency">
                   {formatRp(matrix.settlementSummaryPerMonth[currentKey].reservedAmount)}
                 </strong>
               </span>
               <span>
                 Unpaid:{" "}
-                <strong className="text-text-secondary">
+                <strong className="text-text-secondary erp-tabular-currency">
                   {formatRp(matrix.settlementSummaryPerMonth[currentKey].unpaidAmount)}
                 </strong>
               </span>
             </div>
             <div>
               Bank Hold Needed:{" "}
-              <strong className="text-text-primary">
+              <strong className="text-text-primary erp-tabular-currency">
                 {formatRp(matrix.settlementSummaryPerMonth[currentKey].bankHoldNeeded)}
               </strong>
             </div>
@@ -281,7 +355,7 @@ export function LiabilityMatrixTable({
             <p className="text-xs font-sans text-text-secondary mt-0.5">
               {t("credit.matrix.subtitle")}
             </p>
-            <div className="mt-1.5 text-[10px] font-mono text-text-tertiary tabular-nums">
+            <div className="mt-1.5 text-[11px] font-sans text-text-tertiary tabular-nums">
               Next Due: {DOMAIN_CONSTANTS.SPAYLATER_DUE_DAY}th (PayLater) · {DOMAIN_CONSTANTS.CC_DUE_DAY}th (Credit Card) | Cutoffs: PayLater {activeSpaylaterCutoffDay}th / M-15d ({cutoffCountdown.paylaterDays}d) · Credit Card {DOMAIN_CONSTANTS.CC_CUTOFF_DAY}th ({cutoffCountdown.ccDays}d)
             </div>
           </div>
@@ -554,7 +628,7 @@ export function LiabilityMatrixTable({
       </div>
 
       {/* Period-Scoped Breakdown Section 1: Active Multi-Month Installment Plans */}
-      <div className="rounded-lg border border-border bg-surface overflow-hidden">
+      <div className="rounded-xl erp-card overflow-hidden">
         <div className="px-4 py-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 bg-surface-subtle/50">
           <div>
             <h3 className="text-xs font-semibold font-sans text-text-primary">
@@ -574,8 +648,9 @@ export function LiabilityMatrixTable({
             No multi-month installment slices active in {currentCol.label}.
           </div>
         ) : (
+          <>
           <div className="divide-y divide-border-subtle">
-            {activePeriodPlans.map((contract) => {
+            {(showAllPlans ? activePeriodPlans : activePeriodPlans.slice(0, 5)).map((contract) => {
               const isAccelOpen = accelerateContractId === String(contract.id);
               const catTag =
                 contract.category === "CREDIT_CARD"
@@ -644,7 +719,7 @@ export function LiabilityMatrixTable({
                       <select
                         value={accelerateTargetKey}
                         onChange={(e) => setAccelerateTargetKey(e.target.value)}
-                        className="bg-canvas border border-border rounded px-1.5 py-0.5 text-[10px] font-mono text-text-primary"
+                        className="bg-canvas border border-border rounded px-1.5 py-0.5 text-[10px] font-sans text-text-primary"
                       >
                         {matrix.columns
                           .filter(
@@ -662,7 +737,7 @@ export function LiabilityMatrixTable({
                         type="button"
                         disabled={isAccelerating}
                         onClick={() => handleConfirmAccelerate(contract.parentContractId!)}
-                        className="px-2 py-0.5 rounded erp-btn-primary text-[10px] font-mono font-semibold disabled:opacity-50"
+                        className="px-2 py-0.5 rounded erp-btn-primary text-[10px] font-sans font-semibold disabled:opacity-50"
                       >
                         {isAccelerating ? "..." : "Settle"}
                       </button>
@@ -672,60 +747,107 @@ export function LiabilityMatrixTable({
               );
             })}
           </div>
+          {activePeriodPlans.length > 5 && (
+            <div className="px-4 py-2.5 border-t border-border-subtle bg-canvas/40 flex items-center justify-between">
+              <span className="text-[11px] font-sans text-text-tertiary">
+                {showAllPlans
+                  ? locale === "id"
+                    ? `Menampilkan semua ${activePeriodPlans.length} cicilan`
+                    : locale === "zh"
+                      ? `显示全部 ${activePeriodPlans.length} 项分期`
+                      : `Showing all ${activePeriodPlans.length} installment plans`
+                  : locale === "id"
+                    ? `Menampilkan 5 dari ${activePeriodPlans.length} cicilan`
+                    : locale === "zh"
+                      ? `已显示 ${activePeriodPlans.length} 项中的前 5 项`
+                      : `Showing 5 of ${activePeriodPlans.length} installment plans`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllPlans((prev) => !prev)}
+                className="px-2.5 py-1 rounded border border-border-subtle hover:border-border bg-surface hover:bg-surface-hover text-[11px] font-sans font-medium text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+              >
+                {showAllPlans
+                  ? locale === "id"
+                    ? "Tampilkan lebih sedikit"
+                    : locale === "zh"
+                      ? "收起列表"
+                      : "Show fewer"
+                  : locale === "id"
+                    ? `Tampilkan semua ${activePeriodPlans.length} cicilan`
+                    : locale === "zh"
+                      ? `查看全部 ${activePeriodPlans.length} 项`
+                      : `Show all ${activePeriodPlans.length} plans`}
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
 
       {/* Period-Scoped Breakdown Section 2: Single-Period Charges & P1 Repayments */}
       {singlePeriodItems.length > 0 && (
-        <div className="rounded-lg border border-border bg-surface overflow-hidden">
-          <div className="px-4 py-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 bg-surface-subtle/40">
-            <div>
-              <h3 className="text-xs font-semibold font-sans text-text-primary">
-                Single-Period Bills &amp; Savings Repayments in {currentCol.label} ({singlePeriodItems.length})
-              </h3>
-              <p className="text-[11px] font-sans text-text-tertiary mt-0.5">
-                One-time charges, recurring subscriptions, and period-specific savings repayments due strictly inside {currentCol.label}.
-              </p>
+        <ProgressiveSection
+          title={
+            locale === "id"
+              ? `Tagihan Sekali Jalan & Pelunasan di ${currentCol.label} (${singlePeriodItems.length})`
+              : locale === "zh"
+                ? `${currentCol.label} 单期账单与还款 (${singlePeriodItems.length})`
+                : `Single-Period Bills & Savings Repayments in ${currentCol.label} (${singlePeriodItems.length})`
+          }
+          summary={
+            locale === "id"
+              ? `${singlePeriodItems.length} item · Total ${formatRp(singlePeriodItems.reduce((s, i) => s + i.amount, 0))}`
+              : locale === "zh"
+                ? `${singlePeriodItems.length} 项 · 合计 ${formatRp(singlePeriodItems.reduce((s, i) => s + i.amount, 0))}`
+                : `${singlePeriodItems.length} item(s) · Period Total: ${formatRp(singlePeriodItems.reduce((s, i) => s + i.amount, 0))}`
+          }
+          actionLabel={
+            locale === "id"
+              ? "Lihat rincian"
+              : locale === "zh"
+                ? "查看明细"
+                : "Inspect items"
+          }
+          defaultOpen={false}
+          variant="hairline"
+        >
+          <div className="rounded-xl erp-card overflow-hidden">
+            <div className="divide-y divide-border-subtle">
+              {singlePeriodItems.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => setDrawerTarget({ column: currentCol, category: item.categoryType })}
+                  className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-surface-hover/20 cursor-pointer transition-colors"
+                >
+                  <div className="min-w-0 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium font-sans text-text-primary">
+                      {item.title}
+                    </span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-border-subtle bg-canvas text-text-tertiary whitespace-nowrap">
+                      {item.sourceBadge}
+                    </span>
+                    <span className="text-[10px] font-mono text-text-tertiary whitespace-nowrap">
+                      {item.dueLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span
+                      className={`text-[10px] font-mono whitespace-nowrap ${
+                        item.settled ? "text-delta-positive" : "text-text-tertiary"
+                      }`}
+                    >
+                      {item.settled ? "Settled" : "Scheduled"}
+                    </span>
+                    <span className="font-mono text-xs font-semibold tabular-nums text-text-primary whitespace-nowrap">
+                      {formatRp(item.amount)}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
-            <span className="text-[11px] font-mono tabular-nums text-text-secondary whitespace-nowrap">
-              Period Total: {formatRp(singlePeriodItems.reduce((s, i) => s + i.amount, 0))}
-            </span>
           </div>
-
-          <div className="divide-y divide-border-subtle">
-            {singlePeriodItems.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => setDrawerTarget({ column: currentCol, category: item.categoryType })}
-                className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-surface-hover/20 cursor-pointer transition-colors"
-              >
-                <div className="min-w-0 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium font-sans text-text-primary">
-                    {item.title}
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-border-subtle bg-canvas text-text-tertiary whitespace-nowrap">
-                    {item.sourceBadge}
-                  </span>
-                  <span className="text-[10px] font-mono text-text-tertiary whitespace-nowrap">
-                    {item.dueLabel}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span
-                    className={`text-[10px] font-mono whitespace-nowrap ${
-                      item.settled ? "text-delta-positive" : "text-text-tertiary"
-                    }`}
-                  >
-                    {item.settled ? "Settled" : "Scheduled"}
-                  </span>
-                  <span className="font-mono text-xs font-semibold tabular-nums text-text-primary whitespace-nowrap">
-                    {formatRp(item.amount)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        </ProgressiveSection>
       )}
     </div>
   );

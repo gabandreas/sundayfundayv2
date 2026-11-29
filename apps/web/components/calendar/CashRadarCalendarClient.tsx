@@ -741,8 +741,8 @@ export function CashRadarCalendarClient({
                     cx={hoveredCoord.x}
                     cy={hoveredCoord.y}
                     r={5.5}
-                    fill="#0c0e14"
-                    stroke={hoveredCoord.pt.closingBalanceRp < 0 ? "#ff3838" : "#10b78d"}
+                    fill="var(--erp-canvas)"
+                    stroke={hoveredCoord.pt.closingBalanceRp < 0 ? "var(--erp-negative)" : "var(--erp-positive)"}
                     strokeWidth="2.5"
                   />
                 </>

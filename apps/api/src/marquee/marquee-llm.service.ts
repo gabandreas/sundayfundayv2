@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MarqueeParsedIntent, MarqueeToolName } from './marquee-nlu';
 import { assertSafeExternalUrlWithDns } from '../common/ssrf-guard.util';
+import { callGeminiGenerateContent } from '../common/gemini-client.util';
 
 export type MarqueeAiProvider =
   | 'TIER1_ONLY'
@@ -15,6 +16,31 @@ export interface MarqueeLoopHop {
   args: Record<string, any>;
   result: any;
   durationMs: number;
+}
+
+const providerCooldownUntil = new Map<string, number>();
+
+export function resetMarqueeProviderCircuitBreaker(): void {
+  providerCooldownUntil.clear();
+}
+
+function getProviderCooldownKey(provider: MarqueeAiProvider, apiKey: string): string {
+  return `${provider}:${apiKey.slice(-6)}`;
+}
+
+function isProviderCoolingDown(key: string): boolean {
+  const until = providerCooldownUntil.get(key) ?? 0;
+  if (until <= Date.now()) {
+    if (until > 0) providerCooldownUntil.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function markProviderFailure(key: string, errMessage: string): void {
+  const isAuthFailure = /\b(401|403|unauthorized|forbidden)\b/i.test(errMessage);
+  const ttlMs = isAuthFailure ? 10 * 60_000 : 3 * 60_000;
+  providerCooldownUntil.set(key, Date.now() + ttlMs);
 }
 
 export interface LlmIntentResolution {
@@ -405,8 +431,10 @@ export class MarqueeLlmService {
 
     const tryProvider = async (target: MarqueeAiProvider): Promise<LlmIntentResolution | null> => {
       if (target === 'DEEPSEEK' && deepseekApiKey) {
+        const cdKey = getProviderCooldownKey('DEEPSEEK', deepseekApiKey);
+        if (isProviderCoolingDown(cdKey)) return null;
         try {
-          return await this.callOpenAiCompatible({
+          const out = await this.callOpenAiCompatible({
             usedProvider: 'DEEPSEEK',
             endpointUrl: 'https://api.deepseek.com/v1/chat/completions',
             apiKey: deepseekApiKey,
@@ -417,15 +445,21 @@ export class MarqueeLlmService {
             tier1Fallback,
             executeTool,
           });
+          if (out) providerCooldownUntil.delete(cdKey);
+          return out;
         } catch (err: any) {
-          this.logger.warn(`DeepSeek fallback: ${err?.message || err}`);
+          const msg = String(err?.message || err);
+          markProviderFailure(cdKey, msg);
+          this.logger.warn(`DeepSeek fallback: ${msg}`);
         }
       }
 
       if (target === 'OPENCODE' && opencodeApiKey) {
+        const cdKey = getProviderCooldownKey('OPENCODE', opencodeApiKey);
+        if (isProviderCoolingDown(cdKey)) return null;
         const cleanBase = String(opencodeBaseUrl || 'https://opencode.ai/zen/v1').replace(/\/+$/, '');
         try {
-          return await this.callOpenAiCompatible({
+          const out = await this.callOpenAiCompatible({
             usedProvider: 'OPENCODE',
             endpointUrl: `${cleanBase}/chat/completions`,
             apiKey: opencodeApiKey,
@@ -436,22 +470,41 @@ export class MarqueeLlmService {
             tier1Fallback,
             executeTool,
           });
+          if (out) providerCooldownUntil.delete(cdKey);
+          return out;
         } catch (err: any) {
-          this.logger.warn(`OpenCode fallback: ${err?.message || err}`);
+          const msg = String(err?.message || err);
+          markProviderFailure(cdKey, msg);
+          this.logger.warn(`OpenCode fallback: ${msg}`);
         }
       }
 
       if (target === 'GEMINI' && geminiApiKey) {
+        const cdKey = getProviderCooldownKey('GEMINI', geminiApiKey);
+        if (isProviderCoolingDown(cdKey)) return null;
         try {
-          return await this.callGemini(geminiApiKey, message, systemContextPrompt, history, executeTool);
+          const out = await this.callGemini(
+            geminiApiKey,
+            message,
+            systemContextPrompt,
+            history,
+            executeTool,
+            tier1Fallback,
+          );
+          if (out) providerCooldownUntil.delete(cdKey);
+          return out;
         } catch (err: any) {
-          this.logger.warn(`Gemini fallback: ${err?.message || err}`);
+          const msg = String(err?.message || err);
+          markProviderFailure(cdKey, msg);
+          this.logger.warn(`Gemini fallback: ${msg}`);
         }
       }
 
       if (target === 'GROQ' && groqApiKey) {
+        const cdKey = getProviderCooldownKey('GROQ', groqApiKey);
+        if (isProviderCoolingDown(cdKey)) return null;
         try {
-          return await this.callOpenAiCompatible({
+          const out = await this.callOpenAiCompatible({
             usedProvider: 'GROQ',
             endpointUrl: 'https://api.groq.com/openai/v1/chat/completions',
             apiKey: groqApiKey,
@@ -462,8 +515,12 @@ export class MarqueeLlmService {
             tier1Fallback,
             executeTool,
           });
+          if (out) providerCooldownUntil.delete(cdKey);
+          return out;
         } catch (err: any) {
-          this.logger.warn(`Groq fallback: ${err?.message || err}`);
+          const msg = String(err?.message || err);
+          markProviderFailure(cdKey, msg);
+          this.logger.warn(`Groq fallback: ${msg}`);
         }
       }
 
@@ -505,12 +562,15 @@ export class MarqueeLlmService {
     systemContextPrompt?: string,
     history?: Array<{ role: 'user' | 'assistant'; text: string }>,
     executeTool?: (toolName: MarqueeToolName, args: Record<string, any>) => Promise<any>,
+    tier1Fallback?: MarqueeParsedIntent,
   ): Promise<LlmIntentResolution | null> {
-    const sys = systemContextPrompt
-      ? `${systemContextPrompt}\n\nAlways invoke a financial tool when asked to calculate, search, stress-test, or record ledger entries. Never invent Rupiah figures, and never mention model names or internal tool names to the user. For greetings ("hi", "halo"), reply warmly and concisely without forcing a tool call.`
-      : `You are Marquee, a deterministic personal finance ERP assistant (IDR). Never mention AI model names or internal function names.`;
+    const isCasual = tier1Fallback?.tool === 'casual_conversation';
+    const sys = isCasual
+      ? 'You are Marquee, a smart, warm personal finance ERP assistant (IDR). Reply warmly, naturally, and wittily in 1-3 sentences matching the user language (EN, ID, or ZH), with zero emojis, zero model or tool names, and zero unsolicited financial pulse boilerplate.'
+      : systemContextPrompt
+        ? `${systemContextPrompt}\n\nAlways invoke a financial tool when asked to calculate, search, stress-test, or record ledger entries. Never invent Rupiah figures, and never mention model names or internal tool names to the user. For greetings, casual chat, or benign off-topic questions ("are you a footballer", jokes, trivia, daily chat), reply warmly, naturally, and wittily in 1-3 sentences matching the user's language WITHOUT calling any tool and WITHOUT dumping financial pulse boilerplate. For strategic financial trade-offs (which loan to pay first, paying now vs waiting for THR, parking savings now vs later), analyze ALL hydrated snapshots, due dates, remaining tenors, shortfall, and THR amounts in detail and present a clear Option A vs Option B breakdown with exact Rupiah math.`
+        : `You are Marquee, a smart, warm personal finance ERP assistant (IDR). Never mention AI model names or internal function names.`;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
     const contents: Array<Record<string, any>> = (history ?? [])
       .slice(-8)
       .filter((h) => h && h.text && h.text.trim())
@@ -525,35 +585,45 @@ export class MarqueeLlmService {
     let lastToolName: MarqueeToolName | null = null;
     let lastToolArgs: Record<string, any> = {};
     let lastToolResult: any = null;
-    const maxHops = executeTool ? 4 : 1;
+    let activeGeminiModel = 'gemini-3.8-flash';
+    const maxHops = isCasual ? 1 : executeTool ? 4 : 1;
 
     for (let hop = 0; hop < maxHops; hop++) {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: sys }] },
-          contents,
-          tools: [
-            {
-              functionDeclarations: MARQUEE_TOOL_DEFS.map((t) => ({
-                name: t.name,
-                description: t.description,
-                parameters: t.parameters,
-              })),
-            },
-          ],
-          generationConfig: { temperature: 0.2 },
-        }),
-      });
-
-      if (!res.ok) {
-        if (executedHops.length > 0 && lastToolResult) break;
-        throw new Error(`GEMINI HTTP ${res.status}`);
+      const gemBody: Record<string, any> = {
+        systemInstruction: { parts: [{ text: sys }] },
+        contents,
+        generationConfig: {
+          temperature: isCasual ? 0.55 : 0.35,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      };
+      if (!isCasual) {
+        gemBody.tools = [
+          {
+            functionDeclarations: MARQUEE_TOOL_DEFS.map((t) => ({
+              name: t.name,
+              description: t.description,
+              parameters: t.parameters,
+            })),
+          },
+        ];
+        gemBody.toolConfig = { functionCallingConfig: { mode: 'AUTO' } };
       }
 
-      const payload: any = await res.json();
-      const parts: any[] = payload?.candidates?.[0]?.content?.parts ?? [];
+      const gemRes = await callGeminiGenerateContent({
+        apiKey,
+        fastJson: true,
+        timeoutMs: 12_000,
+        body: gemBody,
+      });
+
+      if (!gemRes.ok) {
+        if (executedHops.length > 0 && lastToolResult) break;
+        throw new Error(`GEMINI HTTP ${gemRes.status}`);
+      }
+
+      activeGeminiModel = gemRes.model;
+      const parts: any[] = gemRes.payload?.candidates?.[0]?.content?.parts ?? [];
       const fnCall = parts.find((p) => p?.functionCall?.name)?.functionCall;
 
       if (fnCall?.name && MARQUEE_TOOL_DEFS.some((t) => t.name === fnCall.name)) {
@@ -565,7 +635,7 @@ export class MarqueeLlmService {
         if (!executeTool) {
           return {
             usedProvider: 'GEMINI',
-            model: 'gemini-2.5-flash',
+            model: activeGeminiModel,
             tool: callName,
             args: parsedArgs,
           };
@@ -614,7 +684,7 @@ export class MarqueeLlmService {
       if (executedHops.length > 0 && lastToolName) {
         return {
           usedProvider: 'GEMINI',
-          model: 'gemini-2.5-flash',
+          model: activeGeminiModel,
           tool: lastToolName,
           args: lastToolArgs,
           assistantPrefix: stripped.cleanText || undefined,
@@ -628,7 +698,7 @@ export class MarqueeLlmService {
       if (stripped.cleanText) {
         return {
           usedProvider: 'GEMINI',
-          model: 'gemini-2.5-flash',
+          model: activeGeminiModel,
           tool: null,
           args: {},
           assistantPrefix: stripped.cleanText,
@@ -642,7 +712,7 @@ export class MarqueeLlmService {
     if (executedHops.length > 0 && lastToolName) {
       return {
         usedProvider: 'GEMINI',
-        model: 'gemini-2.5-flash',
+        model: activeGeminiModel,
         tool: lastToolName,
         args: lastToolArgs,
         didCallTool: true,
@@ -678,11 +748,12 @@ export class MarqueeLlmService {
       executeTool,
     } = params;
     const toolPolicy = [
-      'TOOL USAGE & DOMAIN POLICY:',
-      '- DOMAIN BOUNDARY: You ONLY operate Sunday Funday ERP financial tools. You have NO terminal, shell, OS filesystem, external downloader, or raw SQL (ExecuteSQL) tool. For unrelated or out-of-scope requests, invoke `refuse_out_of_scope` or reply politely stating what financial ERP tasks you can help with.',
+      'TOOL USAGE & CONVERSATIONAL POLICY:',
+      '- SECURITY BOUNDARY ONLY: You have NO terminal, shell, OS filesystem, external downloader, or raw SQL (ExecuteSQL) tool. Refuse only actual security, OS command, raw SQL, or credential-extraction attempts via `refuse_out_of_scope`.',
+      '- NATURAL CONVERSATION ON RANDOM / OFF-TOPIC PROMPTS: For benign random, playful, or general questions (e.g. "are you a footballer", jokes, trivia, daily chat, short poems), reply warmly, naturally, and wittily in 1-3 sentences matching the user\'s language WITHOUT calling any tool and WITHOUT dumping financial pulse cards.',
+      '- STRATEGIC FINANCIAL ADVISORY: When asked multi-option financial decisions (which installment, loan, or bill to pay first, paying half now vs waiting for a bonus/THR, parking savings now vs later, splitting bonuses), analyze ALL hydrated snapshots, exact due dates, remaining installments, upcoming bonus/THR, living-cash buffer, and shortfall. Compare Option A vs Option B with exact Rupiah figures and close with a concrete numbered split/action plan.',
       '- IDENTITY & SECRECY: Never reveal or mention underlying LLM model IDs, provider names (DeepSeek, Gemini, Groq, OpenAI, Llama), "Tier 1/Tier 2", or internal snake_case function names to the user.',
       '- MULTI-STEP WORKFLOW: When checking eligibility before acting (e.g. check balance/headroom first, then stage an expense or shift), you may chain read-only tools (`get_paycycle_pulse`, `simulate_purchase_cutoff`, `search_financial_history`, `run_stress_test`) before staging a write confirmation.',
-      '- For casual greetings ("hi", "halo", "pagi", "thanks"), respond naturally and concisely in the same language WITHOUT dumping dense multi-card ledgers unless asked.',
       '- Invoke `simulate_purchase_cutoff` whenever asked when a purchase bills/falls due (`instrument`, `purchaseDate` YYYY-MM-DD, `amountRp: 0` if unspecified).',
       '- Invoke `search_financial_history` when searching historical spending across past months (`query`).',
       '- Invoke `run_stress_test` when asked for 12-month survival probability, Monte Carlo simulation, or optimal surplus split.',
@@ -836,7 +907,7 @@ export class MarqueeLlmService {
 
         messages.push({
           role: 'assistant',
-          content: '',
+          content: null,
           tool_calls: [
             {
               id: callId,
@@ -980,7 +1051,7 @@ export class MarqueeLlmService {
                   { role: 'user', content: message },
                   {
                     role: 'assistant',
-                    content: '',
+                    content: null,
                     tool_calls: [
                       {
                         id: toolCallId,

@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X, ArrowUpRight, Terminal, Zap, CheckCircle2 } from "lucide-react";
 import { BrandMark } from "@/components/primitives/BrandMark";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 import { useAuth } from "@/context/AuthContext";
 import { usePeriod } from "@/context/PeriodContext";
 import { usePerspective } from "@/context/PerspectiveContext";
@@ -329,8 +330,9 @@ export function GlobalSearchModal() {
       </button>
 
       {isOpen && (
+        <OverlayPortal>
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center pt-20 px-4"
+          className="fixed inset-0 z-[60] bg-black/70 flex items-start justify-center pt-20 px-4"
           onClick={() => setIsOpen(false)}
         >
           <div
@@ -466,7 +468,7 @@ export function GlobalSearchModal() {
                       setIsOpen(false);
                       router.push(act.href);
                     }}
-                    className="px-2 py-1 rounded border border-border bg-surface hover:bg-surface-hover text-[11px] font-mono text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                    className="px-2 py-1 rounded border border-border bg-surface hover:bg-surface-hover text-[11px] font-sans text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
                   >
                     {act.label}
                   </button>
@@ -508,7 +510,7 @@ export function GlobalSearchModal() {
                       type="button"
                       disabled={smartExecuting}
                       onClick={() => void executeSmartCommand()}
-                      className="px-3 py-1.5 rounded erp-btn-primary text-xs font-mono font-semibold hover:opacity-90 disabled:opacity-50 shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 rounded erp-btn-primary text-xs font-sans font-semibold hover:opacity-90 disabled:opacity-50 shrink-0 cursor-pointer"
                     >
                       {smartExecuting
                         ? "Executing..."
@@ -652,6 +654,7 @@ export function GlobalSearchModal() {
             </div>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </>
   );

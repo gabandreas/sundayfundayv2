@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { LiabilityMatrixColumn, createBridgeLoan } from "@/lib/api";
 import { formatRupiah, formatCurrencyInput, parseCurrencyInput } from "@/lib/utils";
 import { usePrivacyMask } from "@/context/PrivacyMaskContext";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 interface BridgeLoanModalProps {
   isOpen: boolean;
@@ -109,12 +110,15 @@ export function BridgeLoanModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65" onClick={onClose}>
-      <div
-        className="w-full sm:w-[560px] max-w-full max-h-[92vh] overflow-y-auto rounded-lg border border-border bg-canvas shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-5 py-4 border-b border-border bg-surface flex items-center justify-between">
+    <OverlayPortal>
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/65 erp-backdrop-enter" onClick={onClose}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="w-full sm:w-[560px] max-w-full max-h-[86dvh] flex flex-col overflow-hidden rounded-xl border border-border bg-canvas shadow-2xl erp-modal-enter"
+          onClick={(e) => e.stopPropagation()}
+        >
+        <div className="px-5 py-4 border-b border-border bg-surface flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-sm font-semibold font-sans text-text-primary">
               Record Bridge Loan & Cash Injection
@@ -133,7 +137,7 @@ export function BridgeLoanModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
           {errorMsg && (
             <div className="p-2.5 rounded erp-callout-urgency text-xs font-sans text-urgency">
               {errorMsg}
@@ -142,7 +146,7 @@ export function BridgeLoanModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-text-tertiary">
+              <label className="text-[11px] font-sans text-text-tertiary">
                 Loan Description
               </label>
               <input
@@ -154,7 +158,7 @@ export function BridgeLoanModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-text-tertiary">
+              <label className="text-[11px] font-sans text-text-tertiary">
                 Platform / Lender
               </label>
               <input
@@ -168,7 +172,7 @@ export function BridgeLoanModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-text-tertiary">
+              <label className="text-[11px] font-sans text-text-tertiary">
                 Principal Disbursed
               </label>
               <input
@@ -181,7 +185,7 @@ export function BridgeLoanModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-text-tertiary">
+              <label className="text-[11px] font-sans text-text-tertiary">
                 Monthly Installment
               </label>
               <input
@@ -194,7 +198,7 @@ export function BridgeLoanModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-text-tertiary">
+              <label className="text-[11px] font-sans text-text-tertiary">
                 Tenor (Months)
               </label>
               <input
@@ -211,7 +215,7 @@ export function BridgeLoanModal({
           {/* Cash Inflow Split */}
           <div className="p-3 rounded border border-border-subtle bg-surface-subtle space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <span className="text-[10px] font-mono text-text-tertiary">
+              <span className="text-[11px] font-sans font-medium text-text-tertiary">
                 Cash Inflow Split
               </span>
               <span className="text-[11px] font-mono tabular-nums text-text-secondary">
@@ -221,11 +225,11 @@ export function BridgeLoanModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="space-y-1">
-                <label className="text-[10px] font-mono text-text-tertiary">Inflow Period</label>
+                <label className="text-[11px] font-sans text-text-tertiary">Inflow Period</label>
                 <select
                   value={inflowKey}
                   onChange={(e) => setInflowKey(e.target.value)}
-                  className="w-full bg-canvas border border-border rounded px-2 py-1.5 text-xs font-mono text-text-primary"
+                  className="w-full bg-canvas border border-border rounded px-2 py-1.5 text-xs font-sans text-text-primary"
                 >
                   {columns.map((c) => (
                     <option key={c.key} value={c.key}>
@@ -235,7 +239,7 @@ export function BridgeLoanModal({
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-mono text-text-tertiary">Spending Pool</label>
+                <label className="text-[11px] font-sans text-text-tertiary">Spending Pool</label>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -245,7 +249,7 @@ export function BridgeLoanModal({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-mono text-text-tertiary">Routine Bills</label>
+                <label className="text-[11px] font-sans text-text-tertiary">Routine Bills</label>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -259,11 +263,11 @@ export function BridgeLoanModal({
             {routineAllocation > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-mono text-text-tertiary">Routine Slot</label>
+                  <label className="text-[11px] font-sans text-text-tertiary">Routine Slot</label>
                   <select
                     value={routineSlot}
                     onChange={(e) => setRoutineSlot(e.target.value as any)}
-                    className="w-full bg-canvas border border-border rounded px-2 py-1.5 text-xs font-mono text-text-primary"
+                    className="w-full bg-canvas border border-border rounded px-2 py-1.5 text-xs font-sans text-text-primary"
                   >
                     <option value="INTERNET">Internet / Slot 2</option>
                     <option value="TRANSPORT">Transport / Slot 1</option>
@@ -272,7 +276,7 @@ export function BridgeLoanModal({
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-mono text-text-tertiary">
+                  <label className="text-[11px] font-sans text-text-tertiary">
                     One-Off Label (Optional)
                   </label>
                   <input
@@ -290,13 +294,13 @@ export function BridgeLoanModal({
           {/* Repayment Schedule */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-text-tertiary">
+              <label className="text-[11px] font-sans text-text-tertiary">
                 1st Installment Period
               </label>
               <select
                 value={firstInstallmentKey}
                 onChange={(e) => setFirstInstallmentKey(e.target.value)}
-                className="w-full bg-surface-subtle border border-border rounded px-2.5 py-1.5 text-xs font-mono text-text-primary"
+                className="w-full bg-surface-subtle border border-border rounded px-2.5 py-1.5 text-xs font-sans text-text-primary"
               >
                 {columns.map((c) => (
                   <option key={c.key} value={c.key}>
@@ -319,7 +323,7 @@ export function BridgeLoanModal({
                 <select
                   value={earlyPayoffKey}
                   onChange={(e) => setEarlyPayoffKey(e.target.value)}
-                  className="w-full bg-surface-subtle border border-border rounded px-2.5 py-1.5 text-xs font-mono text-text-primary"
+                  className="w-full bg-surface-subtle border border-border rounded px-2.5 py-1.5 text-xs font-sans text-text-primary"
                 >
                   {columns.map((c) => (
                     <option key={c.key} value={c.key}>
@@ -350,5 +354,6 @@ export function BridgeLoanModal({
         </form>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

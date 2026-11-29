@@ -123,7 +123,7 @@ export function CreditCardOverviewCard({ summary }: CreditCardOverviewCardProps)
         </div>
         <div className="h-2 w-full bg-surface-subtle rounded-full overflow-hidden border border-border-subtle">
           <div
-            className={`h-full transition-all duration-300 rounded-full ${getMeterColor(
+            className={`h-full transition-[width,background-color] duration-300 rounded-full ${getMeterColor(
               utilizationPercent
             )}`}
             style={{ width: `${Math.min(100, Math.max(0, utilizationPercent))}%` }}

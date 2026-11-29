@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   MonthlySnapshot,
@@ -11,6 +11,9 @@ import {
 } from '@prisma/client';
 import { QueryAuditLogDto } from './dto/query-audit-log.dto';
 import { resolveStudioConfig } from '../config/studio.defaults';
+import { GoBridgeService, WithEngineMeta } from '../calculator/go-bridge.service';
+import { DoctorAuditResult, runDoctorAuditTs } from '../calculator/erp-engines';
+import { calculateCardDueAmountForMonth } from '../credit/credit.utils';
 
 export type HistoricalSnapshotWithRelations = MonthlySnapshot & {
   transactions: Transaction[];
@@ -27,7 +30,10 @@ export interface PaginatedAuditLogs {
 
 @Injectable()
 export class AuditSelectors {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly goBridge?: GoBridgeService,
+  ) {}
 
   /**
    * Retrieves all MonthlySnapshot records ordered chronologically (year asc, month asc).
@@ -148,6 +154,130 @@ export class AuditSelectors {
       page,
       limit,
       totalPages: Math.ceil(total / limit) || 1,
+    };
+  }
+
+  /**
+   * Runs the authoritative read-only ledger doctor verification for a single tenant
+   * via the Go engine / TS mirror (0 Rp sub-ledger, deduction, and waterfall drift check).
+   */
+  async getIntegrityReport(
+    userId: number = 1,
+  ): Promise<WithEngineMeta<DoctorAuditResult> & { periodCount: number; lineItemCount: number }> {
+    const [config, lineItems, bulkBills, cardTxs, snapshots] = await Promise.all([
+      this.prisma.globalConfig.findFirst({ where: { userId } }),
+      this.prisma.liabilityLineItem.findMany({
+        where: { userId },
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.monthlyBulkBill.findMany({
+        where: { userId },
+        orderBy: [{ year: 'asc' }, { month: 'asc' }],
+      }),
+      this.prisma.creditCardTransaction.findMany({
+        where: { userId },
+      }),
+      this.prisma.monthlySnapshot.findMany({
+        where: { userId },
+        orderBy: [{ year: 'asc' }, { month: 'asc' }],
+        include: {
+          transactions: true,
+          budgetRevisions: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+        },
+      }),
+    ]);
+
+    const studioConfig = resolveStudioConfig(userId, config?.formulaParamsJson, config);
+    const epochYm =
+      (studioConfig.paycycleFormulaConfig.ledgerEpochYear ?? 2026) * 12 +
+      (studioConfig.paycycleFormulaConfig.ledgerEpochMonth ?? 10);
+
+    const bulkByPeriod = new Map<string, MonthlyBulkBill>();
+    for (const b of bulkBills) {
+      bulkByPeriod.set(`${b.year}-${b.month}`, b);
+    }
+
+    const activeSnapshots = snapshots.filter((s) => s.year * 12 + s.month >= epochYm);
+    const doctorReq = {
+      lineItems: lineItems.map((li) => ({
+        id: li.id,
+        month: li.month,
+        year: li.year,
+        category: li.category,
+        amount: Math.round(li.monthlyAmount),
+      })),
+      bulkBills: bulkBills
+        .filter((b) => b.year * 12 + b.month >= epochYm)
+        .map((b) => ({
+          month: b.month,
+          year: b.year,
+          paylaterAmount: Math.round(b.paylaterAmount),
+          personalDebtAmount: Math.round(b.personalDebtAmount),
+          creditCardAmount: Math.round(b.creditCardAmount),
+          totalAmount: Math.round(b.amount),
+        })),
+      snapshots: activeSnapshots.map((s) => {
+        const bulk = bulkByPeriod.get(`${s.year}-${s.month}`);
+        const ccSum = cardTxs.reduce(
+          (sum, c) => sum + Math.round(calculateCardDueAmountForMonth(c as any, s.month, s.year)),
+          0,
+        );
+        const oneOffBills = Array.isArray(s.oneOffBillsJson) ? s.oneOffBillsJson : [];
+        const oneOffSum = oneOffBills.reduce<number>(
+          (sum, b: any) => sum + Math.max(0, Math.round(Number(b?.amount) || 0)),
+          0,
+        );
+        const fixedEssentials =
+          Math.round(s.transport ?? 0) +
+          Math.round(s.internet ?? 0) +
+          Math.round(s.vape ?? 0) +
+          Math.round(s.haircut ?? 0) +
+          oneOffSum;
+
+        let dailyTarget = Math.round(s.dailyOperational ?? 0);
+        if (Array.isArray(s.budgetRevisions) && s.budgetRevisions.length > 0) {
+          const revs = [...s.budgetRevisions].reverse();
+          const dRev = revs.find(
+            (r) =>
+              r.category === 'DAILY_OPERATIONAL' ||
+              r.bucketKey?.toLowerCase() === 'daily_operational',
+          );
+          if (dRev) dailyTarget = Math.round(dRev.newValue);
+        }
+
+        const expectedBulkDebt =
+          Math.round(bulk?.paylaterAmount ?? 0) +
+          Math.round(bulk?.personalDebtAmount ?? 0) +
+          ccSum;
+        const storedTotalDeductions = Math.round(s.totalDeductions ?? 0);
+
+        return {
+          month: s.month,
+          year: s.year,
+          finalTotalIncome: Math.round(s.finalTotalIncome ?? 0),
+          totalDeductions: storedTotalDeductions,
+          fixedEssentials,
+          dailyOperationalTarget: dailyTarget,
+          actualDailyOperational: Math.round(s.actualDailyOperational ?? 0),
+          bufferPocket: Math.round(s.bufferPocket ?? 0),
+          actualSavings: Math.round(s.actualSavings ?? 0),
+          selfReward: Math.round(s.selfReward ?? 0),
+          deficitUncovered: Math.round(s.deficitUncovered ?? 0),
+          manualDeductions: storedTotalDeductions - expectedBulkDebt,
+          expectedBulkDebt,
+          isManualOverride: Boolean(s.isManualOverride),
+        };
+      }),
+    };
+
+    const result = this.goBridge
+      ? await this.goBridge.runDoctorAudit(doctorReq)
+      : { ...runDoctorAuditTs(doctorReq), engineSource: 'TS_MIRROR' as const };
+
+    return {
+      ...result,
+      periodCount: activeSnapshots.length,
+      lineItemCount: lineItems.length,
     };
   }
 }

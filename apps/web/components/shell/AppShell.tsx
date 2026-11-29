@@ -8,7 +8,6 @@ import { AppHeader } from "./AppHeader";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { PerspectiveProvider } from "@/context/PerspectiveContext";
 import { PrivacyMaskProvider } from "@/context/PrivacyMaskContext";
-import { LanguageProvider } from "@/context/LanguageContext";
 import { PeriodProvider } from "@/context/PeriodContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { ToastViewport } from "@/components/primitives/ToastViewport";
@@ -22,9 +21,11 @@ import { MobileBottomNav } from "@/components/shell/MobileBottomNav";
 import { MarqueeCoPilotDrawer } from "@/components/marquee/MarqueeCoPilotDrawer";
 import { MarqueeFloatingLauncher } from "@/components/marquee/MarqueeFloatingLauncher";
 import { BrandMark } from "@/components/primitives/BrandMark";
-import { WorkspaceSkeleton } from "@/components/primitives/WorkspaceSkeleton";
-import { TopProgressBar } from "./TopProgressBar";
-import { useLanguage } from "@/context/LanguageContext";
+import { BrandKineticLoader } from "@/components/primitives/BrandKineticLoader";
+import { NavigationProvider } from "@/context/NavigationContext";
+import { WorkspaceRouteOverlay } from "./WorkspaceRouteOverlay";
+import { ThemeProvider } from "@/context/ThemeContext";
+import { LanguageProvider, useLanguage } from "@/context/LanguageContext";
 
 const AUTH_SHELLLESS_ROUTES = new Set([
   "/login",
@@ -100,36 +101,19 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
 
   if (isSigningOut) {
     return (
-      <div className="min-h-screen w-screen bg-canvas text-text-primary flex flex-col items-center justify-center gap-3">
-        <BrandMark size={24} />
-        <p className="text-xs font-sans text-text-secondary">{t("auth.signingOut")}</p>
+      <div className="min-h-screen w-screen bg-canvas text-text-primary flex items-center justify-center">
+        <BrandKineticLoader variant="splash" label={t("auth.signingOut")} />
       </div>
     );
   }
 
   if (isLoading || !user) {
     return (
-      <div className="flex h-screen w-screen overflow-hidden bg-canvas text-text-primary">
-        <div className="hidden lg:flex w-64 h-screen bg-surface-subtle border-r border-border shrink-0 p-5 flex-col gap-4 animate-pulse">
-          <div className="flex items-center gap-2.5">
-            <BrandMark size={20} />
-            <div className="h-4 w-28 rounded bg-surface-elevated" />
-          </div>
-          <div className="space-y-2 pt-3">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="h-7 w-full rounded bg-surface" />
-            ))}
-          </div>
-        </div>
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="h-14 border-b border-border bg-canvas/95 px-6 flex items-center justify-between animate-pulse">
-            <div className="h-4 w-40 rounded bg-surface" />
-            <div className="h-7 w-48 rounded bg-surface" />
-          </div>
-          <div className="p-6 lg:p-8 flex-1 overflow-hidden">
-            <WorkspaceSkeleton rows={4} cards={4} />
-          </div>
-        </div>
+      <div
+        data-testid="brand-splash-loader"
+        className="min-h-screen w-screen bg-canvas text-text-primary flex items-center justify-center"
+      >
+        <BrandKineticLoader variant="splash" />
       </div>
     );
   }
@@ -138,12 +122,8 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
     <PerspectiveProvider>
       <PrivacyMaskProvider>
         <Suspense fallback={null}>
+          <NavigationProvider>
           <PeriodProvider>
-            <div className="print-hidden">
-          <Suspense fallback={null}>
-            <TopProgressBar />
-          </Suspense>
-        </div>
         <div className="flex h-screen w-screen overflow-hidden print:h-auto print:w-auto print:overflow-visible bg-canvas text-text-primary">
           <a href="#main-content" className="erp-skip-link">
             Skip to main content
@@ -176,12 +156,12 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
             <div className="fixed inset-0 z-50 lg:hidden flex print-hidden">
               {/* Backdrop */}
               <div
-                className="fixed inset-0 bg-black/75 transition-opacity"
+                className="fixed inset-0 bg-black/75 erp-backdrop-enter"
                 onClick={() => setIsMobileDrawerOpen(false)}
                 aria-hidden="true"
               />
               {/* Drawer Content */}
-              <div className="relative w-72 max-w-[85vw] h-full bg-surface-subtle shadow-2xl flex flex-col z-10">
+              <div className="relative w-72 max-w-[85vw] h-full bg-surface-subtle shadow-2xl flex flex-col z-10 erp-drawer-left-enter">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-border">
                   <div className="flex items-center gap-2">
                     <BrandMark size={18} />
@@ -216,14 +196,17 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
             {/* Integrated Content Header with Account Header Badge + Month/Year Switcher + Hamburger */}
             <AppHeader onToggleMobileDrawer={() => setIsMobileDrawerOpen((prev) => !prev)} />
 
-            {/* Scrollable View Area */}
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className="flex-1 overflow-y-auto overflow-x-hidden print:overflow-visible print:p-0 p-4 pb-24 sm:p-6 sm:pb-24 lg:py-7 lg:pl-7 lg:pr-20 lg:pb-24 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
-            >
-              {children}
-            </main>
+            {/* Scrollable View Area with Right-Pane Route Transition Overlay */}
+            <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden print:overflow-visible">
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="flex-1 overflow-y-auto overflow-x-hidden print:overflow-visible print:p-0 p-4 pb-28 sm:p-6 sm:pb-28 lg:py-7 lg:pl-7 lg:pr-20 lg:pb-24 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+              >
+                {children}
+              </main>
+              <WorkspaceRouteOverlay />
+            </div>
           </div>
         </div>
 
@@ -245,6 +228,7 @@ function AppShellProtected({ children }: { children: React.ReactNode }) {
               onClose={() => setIsMarqueeOpen(false)}
             />
           </PeriodProvider>
+          </NavigationProvider>
         </Suspense>
       </PrivacyMaskProvider>
     </PerspectiveProvider>
@@ -256,33 +240,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (AUTH_SHELLLESS_ROUTES.has(pathname)) {
     return (
+      <ThemeProvider>
+        <ToastProvider>
+          <LanguageProvider>
+            <ConfirmDialogProvider>
+              <AuthProvider>
+                <div className="min-h-screen w-full overflow-y-auto overflow-x-hidden bg-canvas text-text-primary">
+                  {children}
+                </div>
+                <ToastViewport />
+                <ConfirmDialogHost />
+              </AuthProvider>
+            </ConfirmDialogProvider>
+          </LanguageProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    );
+  }
+
+  return (
+    <ThemeProvider>
       <ToastProvider>
         <LanguageProvider>
           <ConfirmDialogProvider>
             <AuthProvider>
-              <div className="min-h-screen w-full overflow-y-auto overflow-x-hidden bg-canvas text-text-primary">
-                {children}
-              </div>
+              <AppShellProtected>{children}</AppShellProtected>
               <ToastViewport />
               <ConfirmDialogHost />
             </AuthProvider>
           </ConfirmDialogProvider>
         </LanguageProvider>
       </ToastProvider>
-    );
-  }
-
-  return (
-    <ToastProvider>
-      <LanguageProvider>
-        <ConfirmDialogProvider>
-          <AuthProvider>
-            <AppShellProtected>{children}</AppShellProtected>
-            <ToastViewport />
-            <ConfirmDialogHost />
-          </AuthProvider>
-        </ConfirmDialogProvider>
-      </LanguageProvider>
-    </ToastProvider>
+    </ThemeProvider>
   );
 }

@@ -1,18 +1,26 @@
 import {
   Controller,
   Get,
+  Post,
+  Put,
+  Body,
   Query,
   Req,
   BadRequestException,
 } from '@nestjs/common';
 import { ReportsSelectors } from './reports.selectors';
+import { ReportsService } from './reports.service';
 import { ReportScope } from '../calculator/reports';
 import { getUserIdOrThrow } from '../auth/auth.utils';
 import { getPayrollPeriodForDate } from '../calculator/pacing';
+import { SaveTaxProfileDto, TaxEstimateRequestDto } from './dto/tax-profile.dto';
 
 @Controller('api/reports')
 export class ReportsController {
-  constructor(private readonly reportsSelectors: ReportsSelectors) {}
+  constructor(
+    private readonly reportsSelectors: ReportsSelectors,
+    private readonly reportsService: ReportsService,
+  ) {}
 
   @Get()
   async getExecutiveReport(
@@ -135,5 +143,17 @@ export class ReportsController {
     }
     const userId = getUserIdOrThrow(req);
     return this.reportsSelectors.getAnnualSummary(year, userId);
+  }
+
+  @Post('tax-estimate')
+  async estimateAnnualTax(@Body() dto: TaxEstimateRequestDto, @Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.reportsSelectors.estimateAnnualTaxForUser(dto.year, dto, userId);
+  }
+
+  @Put('tax-profile')
+  async saveTaxProfile(@Body() dto: SaveTaxProfileDto, @Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.reportsService.saveTaxProfile(dto, userId);
   }
 }

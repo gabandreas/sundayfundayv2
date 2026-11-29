@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AdminService } from './admin.service';
+import { HousekeepingService } from '../cron/housekeeping.service';
 import { PlatformOwnerGuard } from '../auth/roles.guard';
 import { extractClientIp, getUserIdOrThrow } from '../auth/auth.utils';
 import { CreateClientDto } from './dto/create-client.dto';
@@ -33,7 +34,10 @@ import { RestoreBackupDto } from './dto/restore-backup.dto';
 @Controller('api/admin')
 @UseGuards(PlatformOwnerGuard)
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly housekeepingService: HousekeepingService,
+  ) {}
 
   @Get('users')
   async getUsers() {
@@ -191,5 +195,35 @@ export class AdminController {
   async restoreBackup(@Body() dto: RestoreBackupDto, @Req() req: any) {
     const userId = getUserIdOrThrow(req);
     return this.adminService.restoreFullBackup(dto, userId);
+  }
+
+  @Get('hygiene/status')
+  async getHygieneStatus() {
+    return this.housekeepingService.getStatusSnapshot();
+  }
+
+  @Patch('hygiene/policy')
+  async updateHygienePolicy(
+    @Body()
+    body: {
+      sessionIdleRevokeDays?: number;
+      sessionMaxAgeDays?: number;
+      expiredTokenPurgeDays?: number;
+      auditLogRetentionDays?: number;
+      notificationRetentionDays?: number;
+    },
+    @Req() req: any,
+  ) {
+    const actorUserId = getUserIdOrThrow(req);
+    const policy = await this.housekeepingService.updateRetentionPolicy(body ?? {}, actorUserId);
+    return { success: true, policy };
+  }
+
+  @Post('hygiene/run')
+  @HttpCode(HttpStatus.OK)
+  async runHygiene(@Body() body?: { dryRun?: boolean }) {
+    return this.housekeepingService.runHygieneSweep({
+      dryRun: Boolean(body?.dryRun),
+    });
   }
 }

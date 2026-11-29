@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { usePerspective } from "@/context/PerspectiveContext";
 import { X, Send, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 import { createCustomRequest } from "@/lib/api";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 import Link from "next/link";
 
 export function CustomRuleRequestModal() {
@@ -78,8 +79,9 @@ export function CustomRuleRequestModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-xl rounded-lg border border-border bg-surface p-6 shadow-2xl space-y-6 animate-in zoom-in-95 duration-150">
+    <OverlayPortal>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-4 erp-backdrop-enter">
+      <div role="dialog" aria-modal="true" className="w-full max-w-xl max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-2xl space-y-6 erp-modal-enter">
         {/* Modal Header */}
         <div className="flex items-start justify-between pb-4 border-b border-border-subtle">
           <div>
@@ -244,6 +246,7 @@ export function CustomRuleRequestModal() {
         )}
       </div>
     </div>
+    </OverlayPortal>
   );
 }
 

@@ -6,8 +6,10 @@ import { CreditSelectors } from '../credit/credit.selectors';
 import { GoBridgeService, WithEngineMeta } from '../calculator/go-bridge.service';
 import {
   ExecutiveHorizonResult,
+  estimateAnnualTaxTs,
   formatHybridPeriodLabel,
 } from '../calculator/hybrid-engine';
+import { SaveTaxProfileDto } from './dto/tax-profile.dto';
 import {
   SnapshotStatus,
   TransactionType,
@@ -951,10 +953,14 @@ export class ReportsSelectors {
             bridgeInflow,
           totalDebtAndBillsPaid: totalCreditBills,
           debtShareOfIncomePercent:
-            Math.round((totalCreditBills / incomeDenom) * 1000) / 10,
+            totalPoolIncome > 0
+              ? Math.round((totalCreditBills / totalPoolIncome) * 1000) / 10
+              : 0,
           livingAndRoutineSpend,
           livingShareOfIncomePercent:
-            Math.round((livingAndRoutineSpend / incomeDenom) * 1000) / 10,
+            totalPoolIncome > 0
+              ? Math.round((livingAndRoutineSpend / totalPoolIncome) * 1000) / 10
+              : 0,
           netSavedAndLeftover,
         },
         driversAndSpikes,
@@ -1747,6 +1753,13 @@ export class ReportsSelectors {
     const unsettledRemainingRp =
       paylaterRemainingRp + personalDebtRemainingRp + creditCardRemainingRp;
 
+    const { taxProfile, taxEstimate } = await this.estimateAnnualTaxForUser(
+      year,
+      undefined,
+      userId,
+      snapshots,
+    );
+
     return {
       year,
       periodsTracked: snapshots.length,
@@ -1768,6 +1781,94 @@ export class ReportsSelectors {
         personalDebtRemainingRp,
         creditCardRemainingRp,
       },
+      taxProfile,
+      taxEstimate,
+    };
+  }
+
+  async estimateAnnualTaxForUser(
+    year: number,
+    overrides?: SaveTaxProfileDto,
+    userId: number = 1,
+    prefetchedSnapshots?: any[],
+  ) {
+    const [config, snapshots] = await Promise.all([
+      typeof (this.prisma as any).globalConfig?.findFirst === 'function'
+        ? (this.prisma as any).globalConfig.findFirst({ where: { userId } })
+        : Promise.resolve(null),
+      prefetchedSnapshots
+        ? Promise.resolve(prefetchedSnapshots)
+        : this.prisma.monthlySnapshot.findMany({
+            where: { userId, year },
+            orderBy: { month: 'asc' },
+          }),
+    ]);
+
+    const savedProfile = ((config?.formulaParamsJson as any)?.taxProfile ?? {}) as Record<
+      string,
+      any
+    >;
+    const taxProfile = {
+      ptkpCode: overrides?.ptkpCode ?? savedProfile.ptkpCode ?? 'TK/0',
+      workMode: overrides?.workMode ?? savedProfile.workMode ?? 'EMPLOYEE',
+      hasNpwp: overrides?.hasNpwp ?? savedProfile.hasNpwp ?? true,
+      annualEmployeeWithheldRp: Math.max(
+        0,
+        Math.round(
+          overrides?.annualEmployeeWithheldRp ?? savedProfile.annualEmployeeWithheldRp ?? 0,
+        ),
+      ),
+      annualEmployeePensionRp: Math.max(
+        0,
+        Math.round(
+          overrides?.annualEmployeePensionRp ?? savedProfile.annualEmployeePensionRp ?? 0,
+        ),
+      ),
+      annualFreelanceGrossRp: Math.max(
+        0,
+        Math.round(overrides?.annualFreelanceGrossRp ?? savedProfile.annualFreelanceGrossRp ?? 0),
+      ),
+      freelanceUseNorma: overrides?.freelanceUseNorma ?? savedProfile.freelanceUseNorma ?? false,
+      freelanceNormaPct: overrides?.freelanceNormaPct ?? savedProfile.freelanceNormaPct ?? 50,
+      freelanceWithheldRp: Math.max(
+        0,
+        Math.round(overrides?.freelanceWithheldRp ?? savedProfile.freelanceWithheldRp ?? 0),
+      ),
+    };
+
+    const monthlyGrossEmployeeRp = new Array<number>(12).fill(0);
+    for (const s of snapshots ?? []) {
+      const mIdx = Number(s.month) - 1;
+      if (mIdx >= 0 && mIdx < 12) {
+        const gross =
+          Math.round(Number(s.finalTotalIncome) || 0) +
+          Math.round(Number(s.bpjsDeduction) || 0);
+        monthlyGrossEmployeeRp[mIdx] = Math.max(0, gross);
+      }
+    }
+
+    const req = {
+      year,
+      ptkpCode: taxProfile.ptkpCode,
+      workMode: taxProfile.workMode,
+      hasNpwp: taxProfile.hasNpwp,
+      monthlyGrossEmployeeRp,
+      annualEmployeeWithheldRp: taxProfile.annualEmployeeWithheldRp,
+      annualEmployeePensionRp: taxProfile.annualEmployeePensionRp,
+      annualFreelanceGrossRp: taxProfile.annualFreelanceGrossRp,
+      freelanceUseNorma: taxProfile.freelanceUseNorma,
+      freelanceNormaPct: taxProfile.freelanceNormaPct,
+      freelanceWithheldRp: taxProfile.freelanceWithheldRp,
+    };
+
+    const taxEstimate =
+      typeof (this.goBridge as any)?.estimateAnnualTax === 'function'
+        ? await this.goBridge.estimateAnnualTax(req)
+        : estimateAnnualTaxTs(req);
+
+    return {
+      taxProfile,
+      taxEstimate,
     };
   }
 }

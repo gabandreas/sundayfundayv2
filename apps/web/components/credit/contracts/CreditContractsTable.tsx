@@ -218,7 +218,7 @@ export function CreditContractsTable({
                             <select
                               value={targetMonthYear}
                               onChange={(e) => setTargetMonthYear(e.target.value)}
-                              className="bg-canvas border border-border rounded px-1.5 py-1 text-[10px] font-mono text-text-primary"
+                              className="bg-canvas border border-border rounded px-1.5 py-1 text-[10px] font-sans text-text-primary"
                             >
                               {futureMonthOptions.map((opt) => (
                                 <option key={opt.key} value={opt.key}>
@@ -230,7 +230,7 @@ export function CreditContractsTable({
                               type="button"
                               disabled={busyId === row.id}
                               onClick={() => handleAccelerate(row.parentContractId!, row.id)}
-                              className="px-2 py-1 rounded erp-btn-primary text-[10px] font-mono font-semibold disabled:opacity-40"
+                              className="px-2 py-1 rounded erp-btn-primary text-[10px] font-sans font-semibold disabled:opacity-40"
                             >
                               {busyId === row.id ? "..." : "Settle"}
                             </button>
@@ -239,7 +239,7 @@ export function CreditContractsTable({
                           <button
                             type="button"
                             onClick={() => setAcceleratingId(row.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border hover:bg-surface-hover text-[11px] font-mono text-text-secondary hover:text-text-primary"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border hover:bg-surface-hover text-[11px] font-sans text-text-secondary hover:text-text-primary"
                           >
                             <FastForward className="w-3 h-3" /> Early Payoff
                           </button>

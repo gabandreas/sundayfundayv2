@@ -27,7 +27,7 @@ export function MultiWalletMirrorCard() {
         : "Multi-Wallet Balance Mirror";
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-5 space-y-3">
+    <section className="rounded-xl erp-card p-5 space-y-3">
       <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
         <h3 className="text-sm font-sans font-semibold text-text-primary">{title}</h3>
         <span className="font-mono tabular-nums text-sm font-semibold text-text-primary">

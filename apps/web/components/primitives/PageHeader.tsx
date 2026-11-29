@@ -29,8 +29,12 @@ export function PageHeader({
     <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-border-subtle">
       <div className="min-w-[260px] flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          {showBrand && <BrandMark size={20} className="shrink-0" />}
-          <h1 className="text-lg sm:text-xl font-bold font-sans tracking-tight text-text-primary">
+          {showBrand && (
+            <span className="lg:hidden inline-flex shrink-0">
+              <BrandMark size={20} interactive />
+            </span>
+          )}
+          <h1 className="text-xl sm:text-2xl font-semibold font-display tracking-tight text-text-primary">
             {title}
           </h1>
           {periodLabel && (

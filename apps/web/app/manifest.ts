@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Personal finance ERP for payroll waterfall allocation, 12-month rolling liability tracking, and daily cash pacing.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0c0e14",
-    theme_color: "#0c0e14",
+    background_color: "#0a0b0e",
+    theme_color: "#0a0b0e",
     icons: [
       {
         src: "/icon.svg",

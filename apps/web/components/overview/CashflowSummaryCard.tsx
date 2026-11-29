@@ -14,24 +14,35 @@ interface CashflowSummaryCardProps {
 
 export function CashflowSummaryCard({ snapshot, pacing }: CashflowSummaryCardProps) {
   const { isAmountsMasked } = usePrivacyMask();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { studioConfig } = usePerspective();
-  const savingsTierLabel = resolvePriorityTierLabel(studioConfig, "SAVINGS", "Core Savings");
-  const surplusTierLabel = resolvePriorityTierLabel(studioConfig, "DISCRETIONARY", "Discretionary");
+  const savingsTierLabel = resolvePriorityTierLabel(
+    studioConfig,
+    "SAVINGS",
+    locale === "id" ? "Tabungan Inti" : locale === "zh" ? "核心储蓄" : "Core Savings",
+  );
+  const surplusTierLabel = resolvePriorityTierLabel(
+    studioConfig,
+    "DISCRETIONARY",
+    locale === "id" ? "Dana Fleksibel" : locale === "zh" ? "灵活预算" : "Flexible Spend",
+  );
   const totalIncome = snapshot.finalTotalIncome ?? snapshot.netSalaryIncome ?? 0;
   const totalDeductions = snapshot.totalDeductions ?? 0;
   const dailySpent = pacing?.totalDailySpent ?? 0;
   const netSurplus = totalIncome - totalDeductions;
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 flex flex-col justify-between">
+    <div className="rounded-xl erp-card p-5 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-border-subtle">
           <span className="text-[11px] font-semibold text-text-tertiary font-sans">
             {t("overview.cashflowSummary")}
           </span>
-          <span className="text-[10px] font-mono text-text-tertiary">
-            Period {snapshot.month}/{snapshot.year}
+          <span className="text-[11px] font-sans text-text-tertiary">
+            {locale === "id" ? "Periode" : locale === "zh" ? "账期" : "Period"}{" "}
+            <span className="font-mono tabular-nums">
+              {snapshot.month}/{snapshot.year}
+            </span>
           </span>
         </div>
 
@@ -70,7 +81,13 @@ export function CashflowSummaryCard({ snapshot, pacing }: CashflowSummaryCardPro
           {/* Consumption Cycle Daily Spending (tracked against Operational Budget) */}
           {pacing && (
             <div className="flex items-center justify-between pt-1 border-t border-border-subtle/60 text-[11px] text-text-tertiary">
-              <span>Daily spending in consumption cycle ({pacing.cycleDateLabel})</span>
+              <span>
+                {locale === "id"
+                  ? `Belanja harian siklus ini (${pacing.cycleDateLabel})`
+                  : locale === "zh"
+                    ? `本周期日常支出 (${pacing.cycleDateLabel})`
+                    : `Daily spend this cycle (${pacing.cycleDateLabel})`}
+              </span>
               <span className="erp-tabular-currency text-text-secondary">
                 {formatRupiah(dailySpent, isAmountsMasked)}
               </span>
@@ -78,10 +95,14 @@ export function CashflowSummaryCard({ snapshot, pacing }: CashflowSummaryCardPro
           )}
         </div>
 
-        {/* Waterfall Pillar Allocation Breakdown */}
+        {/* Allocation Split Breakdown */}
         <div className="mt-4 pt-3 border-t border-border-subtle">
           <div className="text-[11px] font-sans text-text-tertiary mb-2">
-            Waterfall Allocations Status
+            {locale === "id"
+              ? "Pembagian Alokasi"
+              : locale === "zh"
+                ? "资金分配去向"
+                : "Allocation Split"}
           </div>
           <div className="grid grid-cols-3 divide-x divide-border-subtle border-y border-border-subtle py-2.5 text-center">
             <div className="px-2 min-w-0">
@@ -96,16 +117,22 @@ export function CashflowSummaryCard({ snapshot, pacing }: CashflowSummaryCardPro
                 <span>{formatRupiah(snapshot.selfReward ?? 0, isAmountsMasked)}</span>
                 {(snapshot.selfReward ?? 0) === 0 && (snapshot.selfRewardTarget ?? 0) > 0 && (
                   <span
-                    title={`Target ${formatRupiah(snapshot.selfRewardTarget, isAmountsMasked)} was consumed by higher priority commitments`}
-                    className="text-[9px] font-mono text-caution"
+                    title={`Target ${formatRupiah(snapshot.selfRewardTarget, isAmountsMasked)} was covered by higher-priority bills`}
+                    className="text-[10px] font-sans text-caution"
                   >
-                    (squeezed)
+                    ({locale === "id" ? "terpangkas" : locale === "zh" ? "已压缩" : "reduced"})
                   </span>
                 )}
               </div>
             </div>
             <div className="px-2 min-w-0">
-              <div className="text-[10px] text-text-tertiary font-sans truncate">Emergency Buffer</div>
+              <div className="text-[10px] text-text-tertiary font-sans truncate">
+                {locale === "id"
+                  ? "Dana Cadangan"
+                  : locale === "zh"
+                    ? "应急缓冲"
+                    : "Emergency Reserve"}
+              </div>
               <div className="erp-tabular-currency text-xs font-medium text-text-primary mt-0.5">
                 {formatRupiah(snapshot.bufferPocket ?? 0, isAmountsMasked)}
               </div>

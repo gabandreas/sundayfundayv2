@@ -59,10 +59,12 @@ describe('PortfolioModule (TDD RED->GREEN)', () => {
 
     await expect(service.update(h1.id, { currentValueRp: 100 }, 1)).rejects.toThrow(ForbiddenException);
 
-    const view = await selectors.listForUser(2);
+    const view = await selectors.listForUser(2, 1_000_000);
     expect(view.summary.totalCostBasisRp).toBe(5_000_000);
     expect(view.summary.totalCurrentValueRp).toBe(5_170_000);
     expect(view.summary.unrealizedGainLossRp).toBe(170_000);
+    expect(typeof view.summary.overallAnnualizedReturnPct).toBe('number');
     expect(view.allocationByClass.length).toBe(2);
+    expect(view.topUpSuggestions.length).toBe(2);
   });
 });

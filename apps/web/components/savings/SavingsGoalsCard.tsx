@@ -12,6 +12,7 @@ import { formatRupiah } from "@/lib/utils";
 import { useToast } from "@/context/ToastContext";
 import { useConfirmDialog } from "@/context/ConfirmDialogContext";
 import { usePrivacyGuard } from "@/hooks/usePrivacyGuard";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 interface SavingsGoalsCardProps {
   goals: EnrichedSavingsGoal[];
@@ -195,7 +196,7 @@ export function SavingsGoalsCard({
             return (
               <div
                 key={goal.id}
-                className={`p-4 rounded-lg border transition-all ${
+                className={`p-4 rounded-lg border transition-colors ${
                   goal.isCompleted
                     ? "bg-surface-subtle/40 border-border-subtle opacity-70"
                     : "bg-surface border-border hover:border-border-strong"
@@ -270,7 +271,7 @@ export function SavingsGoalsCard({
                   </div>
                   <div className="w-full h-2 rounded bg-surface-subtle overflow-hidden">
                     <div
-                      className={`h-full rounded transition-all duration-300 ${
+                      className={`h-full rounded transition-[width,background-color] duration-300 ${
                         goal.isCompleted || goal.progressPercent >= 100
                           ? "bg-delta-positive"
                           : "bg-surface-active"
@@ -314,8 +315,9 @@ export function SavingsGoalsCard({
 
       {/* Goal Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-lg border border-border bg-surface p-5 space-y-4 shadow-xl">
+        <OverlayPortal>
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-3 sm:p-4 erp-backdrop-enter">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface p-5 space-y-4 shadow-xl erp-modal-enter">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="text-sm font-semibold text-text-primary">
                 {editingGoal ? "Edit Savings Goal" : "Create New Savings Goal"}
@@ -331,7 +333,7 @@ export function SavingsGoalsCard({
 
             <form onSubmit={handleSubmit} className="space-y-3 text-xs font-sans">
               <div>
-                <label className="text-[11px] font-mono text-text-tertiary block mb-1">
+                <label className="text-[11px] font-sans text-text-tertiary block mb-1">
                   Goal Name
                 </label>
                 <input
@@ -346,7 +348,7 @@ export function SavingsGoalsCard({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] font-mono text-text-tertiary block mb-1">
+                  <label className="text-[11px] font-sans text-text-tertiary block mb-1">
                     Target Amount (Rp)
                   </label>
                   <input
@@ -360,7 +362,7 @@ export function SavingsGoalsCard({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-mono text-text-tertiary block mb-1">
+                  <label className="text-[11px] font-sans text-text-tertiary block mb-1">
                     Current Allocated (Rp)
                   </label>
                   <input
@@ -375,13 +377,13 @@ export function SavingsGoalsCard({
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="text-[11px] font-mono text-text-tertiary block mb-1">
+                  <label className="text-[11px] font-sans text-text-tertiary block mb-1">
                     Target Month
                   </label>
                   <select
                     value={targetMonth}
                     onChange={(e) => setTargetMonth(e.target.value)}
-                    className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border text-text-primary font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                    className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border text-text-primary font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                       <option key={m} value={m}>
@@ -392,13 +394,13 @@ export function SavingsGoalsCard({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-mono text-text-tertiary block mb-1">
+                  <label className="text-[11px] font-sans text-text-tertiary block mb-1">
                     Target Year
                   </label>
                   <select
                     value={targetYear}
                     onChange={(e) => setTargetYear(e.target.value)}
-                    className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border text-text-primary font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                    className="w-full px-2 py-1.5 rounded bg-surface-subtle border border-border text-text-primary font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                   >
                     {[2026, 2027, 2028, 2029, 2030].map((y) => (
                       <option key={y} value={y}>
@@ -409,7 +411,7 @@ export function SavingsGoalsCard({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-mono text-text-tertiary block mb-1">
+                  <label className="text-[11px] font-sans text-text-tertiary block mb-1">
                     Category
                   </label>
                   <select
@@ -458,6 +460,7 @@ export function SavingsGoalsCard({
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

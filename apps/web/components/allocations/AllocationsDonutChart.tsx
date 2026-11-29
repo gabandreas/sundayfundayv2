@@ -27,91 +27,70 @@ export function AllocationsDonutChart({
   const { isAmountsMasked } = usePrivacyMask();
 
   const validTotal = totalIncome > 0 ? totalIncome : 1;
-  const radius = 70;
-  const circumference = 2 * Math.PI * radius;
-
-  // Filter out zero-amount slices for the SVG rendering
   const activeSlices = slices.filter((s) => s.amount > 0);
 
-  let accumulatedPercent = 0;
-
   return (
-    <div className="bg-surface border border-border-subtle rounded-lg p-6 flex flex-col md:flex-row items-center justify-between gap-8">
-      {/* SVG Donut Visual */}
-      <div className="relative flex items-center justify-center shrink-0">
-        <svg
-          width="220"
-          height="220"
-          viewBox="0 0 200 200"
-          className="transform -rotate-90"
-        >
-          {/* Background track circle */}
-          <circle
-            cx="100"
-            cy="100"
-            r={radius}
-            fill="none"
-            stroke="#1c202b"
-            strokeWidth="20"
-          />
-
-          {/* Slices */}
-          {activeSlices.map((slice) => {
-            const slicePercent = slice.amount / validTotal;
-            const strokeDasharray = `${slicePercent * circumference} ${circumference}`;
-            const strokeDashoffset = -(accumulatedPercent * circumference);
-            accumulatedPercent += slicePercent;
-
-            const isHovered = hoveredSlice?.id === slice.id;
-
-            return (
-              <circle
-                key={slice.id}
-                cx="100"
-                cy="100"
-                r={radius}
-                fill="none"
-                stroke={slice.color}
-                strokeWidth={isHovered ? 24 : 20}
-                strokeDasharray={strokeDasharray}
-                strokeDashoffset={strokeDashoffset}
-                strokeLinecap="butt"
-                className="transition-all duration-200 cursor-pointer"
-                onMouseEnter={() => setHoveredSlice(slice)}
-                onMouseLeave={() => setHoveredSlice(null)}
-              />
-            );
-          })}
-        </svg>
-
-        {/* Centerpiece Text Inside Donut */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-          <span className="text-[10px] font-sans font-medium text-text-tertiary">
-            {hoveredSlice ? hoveredSlice.label : "Total Allocated"}
-          </span>
-          <span className="font-display text-lg font-normal text-text-primary tracking-tight mt-0.5">
+    <div className="space-y-5">
+      {/* Open-Canvas Allocation Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-xs font-sans text-text-secondary">
+            {hoveredSlice ? hoveredSlice.label : "Total monthly allocation"}
+          </div>
+          <div className="font-display text-3xl sm:text-[40px] font-semibold tracking-[-0.03em] text-text-primary leading-none erp-tabular-currency">
             {hoveredSlice
               ? formatRupiah(hoveredSlice.amount, isAmountsMasked)
               : formatRupiah(totalIncome, isAmountsMasked)}
-          </span>
-          <span className="text-[10px] font-mono text-text-tertiary mt-0.5">
-            {hoveredSlice
-              ? `${((hoveredSlice.amount / validTotal) * 100).toFixed(1)}% of total`
-              : "100% Accounted"}
-          </span>
-        </div>
-      </div>
-
-      {/* Slices Legend Table alongside the Donut */}
-      <div className="flex-1 w-full space-y-2.5">
-        <div className="flex items-center justify-between pb-2 border-b border-border-subtle text-[10px] font-mono text-text-tertiary">
-          <span>Priority & Pocket</span>
-          <div className="flex items-center gap-6">
-            <span>Share</span>
-            <span className="w-28 text-right">Amount</span>
           </div>
         </div>
 
+        <div className="flex items-center gap-3 text-xs font-sans">
+          <span className="text-positive font-medium erp-tabular-currency">
+            {hoveredSlice
+              ? `${((hoveredSlice.amount / validTotal) * 100).toFixed(1)}% of cycle inflow`
+              : "100% allocated"}
+          </span>
+          {bufferPocket > 0 && (
+            <span className="text-text-tertiary border-l border-border-subtle pl-3 erp-tabular-currency">
+              Emergency buffer: {formatRupiah(bufferPocket, isAmountsMasked)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Unified Full-Width Gapped Horizontal Segmented Allocation Bar */}
+      <div
+        data-testid="allocations-segmented-bar"
+        className="w-full h-2.5 flex items-stretch gap-1 rounded-full overflow-hidden"
+        role="img"
+        aria-label="Monthly income allocation bar"
+      >
+        {activeSlices.length > 0 ? (
+          activeSlices.map((slice) => {
+            const pct = Math.max(2, (slice.amount / validTotal) * 100);
+            const isDimmed = hoveredSlice !== null && hoveredSlice.id !== slice.id;
+            return (
+              <div
+                key={slice.id}
+                onMouseEnter={() => setHoveredSlice(slice)}
+                onMouseLeave={() => setHoveredSlice(null)}
+                style={{
+                  width: `${pct}%`,
+                  backgroundColor: slice.color,
+                  opacity: isDimmed ? 0.38 : 1,
+                }}
+                className="h-full rounded-full transition-opacity duration-150 cursor-pointer"
+                title={`${slice.label}: ${((slice.amount / validTotal) * 100).toFixed(1)}%`}
+              />
+            );
+          })
+        ) : (
+          <div className="w-full h-full rounded-full bg-surface-active" />
+        )}
+      </div>
+
+      {/* Borderless Hairline-Separated Breakdown Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 pt-4 border-t border-border-subtle">
         {slices.map((slice) => {
           const percent = totalIncome > 0 ? (slice.amount / totalIncome) * 100 : 0;
           const isHovered = hoveredSlice?.id === slice.id;
@@ -121,44 +100,33 @@ export function AllocationsDonutChart({
               key={slice.id}
               onMouseEnter={() => setHoveredSlice(slice)}
               onMouseLeave={() => setHoveredSlice(null)}
-              className={`flex items-center justify-between py-1.5 px-2 rounded cursor-pointer transition-colors text-xs font-sans ${
-                isHovered ? "bg-surface-subtle" : "hover:bg-surface-subtle/50"
+              className={`rounded-lg px-2 py-1.5 -mx-2 transition-colors cursor-pointer space-y-1 ${
+                isHovered ? "bg-surface-hover/70" : ""
               }`}
             >
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-sm shrink-0"
-                  style={{ backgroundColor: slice.color }}
-                />
-                <div>
-                  <span className="font-medium text-text-primary block">
-                    {slice.label}
-                  </span>
-                  <span className="text-[10px] text-text-tertiary block">
-                    {slice.priority}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-6">
-                <span className="text-xs font-mono text-text-secondary tabular-nums">
+              <div className="flex items-center justify-between gap-2 text-xs font-sans">
+                <span className="inline-flex items-center gap-2 text-text-secondary truncate">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: slice.color }}
+                  />
+                  <span className="truncate">{slice.label}</span>
+                </span>
+                <span className="text-text-tertiary font-medium erp-tabular-currency shrink-0">
                   {percent.toFixed(1)}%
                 </span>
-                <span className="w-28 text-right font-mono font-medium text-text-primary tabular-nums">
-                  {formatRupiah(slice.amount, isAmountsMasked)}
-                </span>
+              </div>
+
+              <div className="font-display text-xl font-semibold tracking-tight text-text-primary erp-tabular-currency">
+                {formatRupiah(slice.amount, isAmountsMasked)}
+              </div>
+
+              <div className="text-[11px] font-sans text-text-tertiary truncate">
+                {slice.priority}
               </div>
             </div>
           );
         })}
-
-        {/* Emergency buffer status line alongside (mirroring V1) */}
-        <div className="pt-2 border-t border-border-subtle flex items-center justify-between text-xs font-sans text-text-tertiary">
-          <span>Emergency Buffer Pocket:</span>
-          <span className="font-mono text-text-secondary">
-            {formatRupiah(bufferPocket, isAmountsMasked)}
-          </span>
-        </div>
       </div>
     </div>
   );

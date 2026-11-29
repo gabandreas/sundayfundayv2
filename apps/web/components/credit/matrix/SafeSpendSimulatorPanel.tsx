@@ -227,7 +227,7 @@ export function SafeSpendSimulatorPanel({
         : "erp-callout-positive text-delta-positive";
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
+    <div className="rounded-lg border border-border bg-surface p-5 space-y-4 erp-section-reveal">
       <div className="flex items-start justify-between pb-3 border-b border-border-subtle">
         <div>
           <h3 className="text-sm font-semibold font-sans text-text-primary">
@@ -250,7 +250,7 @@ export function SafeSpendSimulatorPanel({
       {/* Controls Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         <div className="lg:col-span-3 space-y-1">
-          <label className="text-[10px] font-mono text-text-tertiary">
+          <label className="text-[10px] font-sans text-text-tertiary">
             Planned Item
           </label>
           <input
@@ -262,7 +262,7 @@ export function SafeSpendSimulatorPanel({
         </div>
 
         <div className="lg:col-span-2 space-y-1">
-          <label className="text-[10px] font-mono text-text-tertiary">
+          <label className="text-[10px] font-sans text-text-tertiary">
             Amount (Rp)
           </label>
           <input
@@ -275,7 +275,7 @@ export function SafeSpendSimulatorPanel({
         </div>
 
         <div className="lg:col-span-3 space-y-1">
-          <label className="text-[10px] font-mono text-text-tertiary">
+          <label className="text-[10px] font-sans text-text-tertiary">
             Instrument
           </label>
           <div className="grid grid-cols-4 gap-1">
@@ -284,7 +284,7 @@ export function SafeSpendSimulatorPanel({
                 key={inst}
                 type="button"
                 onClick={() => setInstrument(inst)}
-                className={`py-1.5 rounded border text-[10px] font-mono transition-colors cursor-pointer ${
+                className={`py-1.5 rounded border text-[10px] font-sans transition-colors cursor-pointer ${
                   instrument === inst
                     ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
                     : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
@@ -303,7 +303,7 @@ export function SafeSpendSimulatorPanel({
         </div>
 
         <div className="lg:col-span-2 space-y-1">
-          <label className="text-[10px] font-mono text-text-tertiary">Tenor</label>
+          <label className="text-[10px] font-sans text-text-tertiary">Tenor</label>
           <div className="grid grid-cols-4 gap-1">
             {[1, 3, 6, 12].map((t) => (
               <button
@@ -324,7 +324,7 @@ export function SafeSpendSimulatorPanel({
         </div>
 
         <div className="lg:col-span-2 space-y-1">
-          <label className="text-[10px] font-mono text-text-tertiary">
+          <label className="text-[10px] font-sans text-text-tertiary">
             Purchase Date
           </label>
           <ErpDatePicker
@@ -364,7 +364,7 @@ export function SafeSpendSimulatorPanel({
             <button
               type="button"
               onClick={() => setHoldPastCutoff((prev) => !prev)}
-              className="px-2.5 py-1 rounded border border-current/40 bg-canvas/50 text-[11px] font-mono hover:bg-canvas transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded border border-current/40 bg-canvas/50 text-[11px] font-sans hover:bg-canvas transition-colors cursor-pointer"
             >
               {holdPastCutoff ? "Revert to Purchase Date" : "Simulate Hold Past Cutoff (+1 Cycle)"}
             </button>
@@ -389,7 +389,7 @@ export function SafeSpendSimulatorPanel({
           <select
             value={windfallColKey}
             onChange={(e) => setWindfallColKey(e.target.value)}
-            className="bg-canvas border border-border rounded px-2 py-1 text-xs font-mono text-text-primary"
+            className="bg-canvas border border-border rounded px-2 py-1 text-xs font-sans text-text-primary"
           >
             {horizonCols.map((c) => (
               <option key={c.key} value={c.key}>

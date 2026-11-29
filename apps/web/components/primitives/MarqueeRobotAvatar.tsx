@@ -11,10 +11,9 @@ interface MarqueeRobotAvatarProps {
 }
 
 /**
- * Custom geometric mecha co-pilot vector emblem for Marquee.
- * Built intentionally for Sunday Funday ERP's dark-slate aesthetic:
- * animated antenna radar pulse, horizontal scanning visor beam on active
- * thinking/analyzing states, and articulated optical iris alignment.
+ * Architectural precision compass-aperture emblem for Marquee Financial Co-Pilot.
+ * Machined octagonal housing, calibrated axis ticks, rotating kinetic reticle during
+ * thinking/analyzing states, and a focused diamond core matching Sunday Funday's aesthetic.
  */
 export function MarqueeRobotAvatar({
   state = "idle",
@@ -22,12 +21,12 @@ export function MarqueeRobotAvatar({
   className = "",
 }: MarqueeRobotAvatarProps) {
   const isBusy = state === "thinking" || state === "analyzing";
-  const eyeColor =
+  const accentColor =
     state === "analyzing"
       ? "#e59b2c"
       : state === "thinking"
         ? "#38bdf8"
-        : "#10b78d";
+        : "var(--erp-accent, #22c58b)";
 
   return (
     <span
@@ -44,109 +43,56 @@ export function MarqueeRobotAvatar({
         xmlns="http://www.w3.org/2000/svg"
         className="overflow-visible"
       >
-        {/* Antenna stem & signal beacon */}
-        <line
-          x1="16"
-          y1="7"
-          x2="16"
-          y2="3"
-          stroke={isBusy ? eyeColor : "#6b7280"}
-          strokeWidth="1.6"
+        {/* Machined octagonal outer bezel */}
+        <path
+          d="M11 3.5H21L28.5 11V21L21 28.5H11L3.5 21V11L11 3.5Z"
+          fill="var(--erp-canvas)"
+          stroke={isBusy ? accentColor : "var(--erp-border-strong)"}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+
+        {/* Calibrated cardinal crosshair ticks */}
+        <path
+          d="M16 6.2V8.2M16 23.8V25.8M6.2 16H8.2M23.8 16H25.8"
+          stroke="var(--erp-text-tertiary)"
+          strokeOpacity="0.65"
+          strokeWidth="1.25"
           strokeLinecap="round"
+        />
+
+        {/* Rotating segmented aperture ring when thinking/analyzing */}
+        <g className={isBusy ? "marquee-orbit-spin" : "marquee-ring-breathe"}>
+          <path
+            d="M16 9.2A6.8 6.8 0 0 1 22.8 16"
+            stroke={accentColor}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16 22.8A6.8 6.8 0 0 1 9.2 16"
+            stroke={isBusy ? accentColor : "var(--erp-text-secondary)"}
+            strokeOpacity={isBusy ? "0.85" : "0.55"}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </g>
+
+        {/* Sculpted central compass diamond & telemetry core */}
+        <path
+          d="M16 11.4L20.6 16L16 20.6L11.4 16L16 11.4Z"
+          fill={accentColor}
+          fillOpacity={isBusy ? "0.22" : "0.14"}
+          stroke={accentColor}
+          strokeWidth="1.45"
+          strokeLinejoin="round"
+          className={isBusy || state === "confirmed" ? "marquee-core-pulse" : ""}
         />
         <circle
           cx="16"
-          cy="2.5"
-          r="1.8"
-          fill={isBusy ? eyeColor : "#10b78d"}
-          className={isBusy ? "marquee-antenna-pulse" : ""}
-        />
-
-        {/* Chamfered chassis head */}
-        <path
-          d="M7 9.5L9.5 7H22.5L25 9.5V22.5L22.5 25H9.5L7 22.5V9.5Z"
-          fill="#11141c"
-          stroke={isBusy ? eyeColor : "#384054"}
-          strokeWidth="1.4"
-        />
-
-        {/* Side ear actuator plates */}
-        <rect x="4.5" y="12.5" width="2" height="7" rx="0.8" fill="#282e3d" />
-        <rect x="25.5" y="12.5" width="2" height="7" rx="0.8" fill="#282e3d" />
-
-        {/* Optical visor aperture */}
-        <rect
-          x="9.5"
-          y="11"
-          width="13"
-          height="6.5"
-          rx="1.5"
-          fill="#0c0e14"
-          stroke="#282e3d"
-          strokeWidth="1"
-        />
-
-        {/* Scanning beam when thinking/analyzing */}
-        {isBusy && (
-          <rect
-            x="10.2"
-            y="12"
-            width="3.2"
-            height="4.5"
-            rx="0.7"
-            fill={eyeColor}
-            fillOpacity="0.45"
-            className="marquee-visor-scan"
-          />
-        )}
-
-        {/* Dual optical eyes */}
-        <rect
-          x="11.5"
-          y="13"
-          width="2.6"
-          height="2.5"
-          rx="0.6"
-          fill={eyeColor}
-          className={state === "idle" ? "marquee-eye-blink" : ""}
-        />
-        <rect
-          x="17.9"
-          y="13"
-          width="2.6"
-          height="2.5"
-          rx="0.6"
-          fill={eyeColor}
-          className={state === "idle" ? "marquee-eye-blink" : ""}
-        />
-
-        {/* Lower telemetry equalizer mouth */}
-        <rect
-          x="11.5"
-          y="20.2"
-          width="2.2"
-          height="1.8"
-          rx="0.5"
-          fill={isBusy ? eyeColor : "#4b5563"}
-          className={isBusy ? "marquee-eq-bar-1" : ""}
-        />
-        <rect
-          x="14.9"
-          y="20.2"
-          width="2.2"
-          height="1.8"
-          rx="0.5"
-          fill={isBusy ? eyeColor : "#6b7280"}
-          className={isBusy ? "marquee-eq-bar-2" : ""}
-        />
-        <rect
-          x="18.3"
-          y="20.2"
-          width="2.2"
-          height="1.8"
-          rx="0.5"
-          fill={isBusy ? eyeColor : "#4b5563"}
-          className={isBusy ? "marquee-eq-bar-3" : ""}
+          cy="16"
+          r="2"
+          fill={accentColor}
         />
       </svg>
     </span>

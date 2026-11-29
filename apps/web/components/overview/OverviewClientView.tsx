@@ -29,6 +29,7 @@ import {
   OverviewIntelligenceStrip,
 } from "@/components/finance/OverviewGoWidgets";
 import { usePeriodSlice } from "@/hooks/usePeriodSlice";
+import { useIntelligenceBundle } from "@/hooks/useIntelligenceBundle";
 import { useLanguage } from "@/context/LanguageContext";
 import { CashflowSummaryCard } from "@/components/overview/CashflowSummaryCard";
 import { RecentTransactionsTable } from "@/components/overview/RecentTransactionsTable";
@@ -42,6 +43,7 @@ import { SelfRewardBufferCard } from "@/components/overview/SelfRewardBufferCard
 import { RecordExpenseCard } from "@/components/overview/RecordExpenseCard";
 import { BillSettlementChecklistCard } from "@/components/overview/BillSettlementChecklistCard";
 import { OverviewDensityWrapper } from "@/components/overview/OverviewDensityWrapper";
+import { ProgressiveSection } from "@/components/primitives/ProgressiveSection";
 import { PreBoundaryNotice } from "@/components/shell/PreBoundaryNotice";
 import { usePrivacyMask } from "@/context/PrivacyMaskContext";
 import { formatRupiah, formatSnapshotStatus } from "@/lib/utils";
@@ -67,7 +69,7 @@ export function OverviewClientView({
   initialYear,
   initialData,
 }: OverviewClientViewProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { isAmountsMasked } = usePrivacyMask();
   const [activeTripEvents, setActiveTripEvents] = useState<TripEventPlanDto[]>([]);
   const { month, year, revisionTick, data, setData, isPreBoundary } =
@@ -106,6 +108,7 @@ export function OverviewClientView({
             prev.killSwitches,
           intelligence:
             getCached<IntelligenceBundleResponse | null>(`intelligence:${m}:${y}:0`) ??
+            prev.intelligence ??
             null,
         };
       },
@@ -122,9 +125,17 @@ export function OverviewClientView({
           ]);
         if (config) setCached("globalConfig", config);
         if (killSwitches) setCached("killSwitches", killSwitches);
+        if (intelligence) setCached(`intelligence:${m}:${y}:0`, intelligence);
         return { snapshot, pacing, transactions, vault, config, killSwitches, intelligence };
       },
     });
+
+  const { intel: resilientIntel, isLoading: intelLoading } = useIntelligenceBundle(
+    month,
+    year,
+    revisionTick,
+    data.intelligence ?? initialData.intelligence ?? null,
+  );
 
   useEffect(() => {
     const handleOptimisticRoutine = (e: Event) => {
@@ -166,24 +177,12 @@ export function OverviewClientView({
     };
   }, [month, year, revisionTick]);
 
-  useEffect(() => {
-    if (data.intelligence && revisionTick === 0) return;
-    let active = true;
-    fetchIntelligenceBundle(month, year).then((intel) => {
-      if (!active || !intel) return;
-      setCached(`intelligence:${month}:${year}:0`, intel);
-      setData((prev) => ({ ...prev, intelligence: intel }));
-    });
-    return () => {
-      active = false;
-    };
-  }, [month, year, revisionTick, data.intelligence, setData]);
-
   if (isPreBoundary) {
     return <PreBoundaryNotice month={month} year={year} />;
   }
 
-  const { snapshot, pacing, transactions, vault, killSwitches, intelligence } = data;
+  const { snapshot, pacing, transactions, vault, killSwitches } = data;
+  const intelligence = resilientIntel ?? data.intelligence ?? null;
   const trueHourlyWageRp = intelligence?.lifeenergy?.trueNetHourlyWageRp;
   const isLocked = snapshot?.status === "LOCKED";
   const deficitUncovered = snapshot?.deficitUncovered ?? 0;
@@ -206,8 +205,16 @@ export function OverviewClientView({
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-sm font-medium font-sans text-text-primary whitespace-nowrap">
             {pacing?.cycleDateLabel
-              ? `Active Cycle: ${pacing.cycleDateLabel}`
-              : `Period: ${month}/${year}`}
+              ? `${
+                  locale === "id"
+                    ? "Siklus Aktif"
+                    : locale === "zh"
+                      ? "当前账期"
+                      : "Active Cycle"
+                }: ${pacing.cycleDateLabel}`
+              : `${
+                  locale === "id" ? "Periode" : locale === "zh" ? "账期" : "Period"
+                }: ${month}/${year}`}
           </span>
           <span
             className={`px-2 py-0.5 rounded text-[11px] font-sans font-medium border whitespace-nowrap ${
@@ -220,6 +227,16 @@ export function OverviewClientView({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <Link
+            href={`/payroll?sub=closing&month=${month}&year=${year}`}
+            className="text-xs font-sans font-medium text-accent hover:underline shrink-0"
+          >
+            {locale === "id"
+              ? "Checklist eksekusi gajian ->"
+              : locale === "zh"
+                ? "发薪日执行清单 ->"
+                : "Payday execution checklist ->"}
+          </Link>
           {snapshot && (
             <ClosePeriodModal
               snapshotId={snapshot.id}
@@ -248,22 +265,9 @@ export function OverviewClientView({
       {/* Renewal Notice Alert Banner (rendered strictly when action is required) */}
       <SubscriptionKillSwitchBanner initialData={killSwitches} />
 
-      {/* Subtle Shortcut to Post-Payday Payment Strategy */}
-      <div className="rounded-lg border border-border-subtle bg-surface/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
-        <span className="text-text-secondary">
-          Plan upcoming paycheck allocation before paying bills so daily operational cash stays protected.
-        </span>
-        <Link
-          href={`/payroll?sub=closing&month=${month}&year=${year}`}
-          className="font-medium text-accent hover:underline shrink-0"
-        >
-          Post-Payday Payment Strategy -&gt;
-        </Link>
-      </div>
-
       {/* Conditional Active Trip / Event Budget Strip */}
       {activeTripEvents.length > 0 && (
-        <div className="rounded-lg border border-border bg-surface px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-xl erp-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[11px] font-sans font-medium px-2 py-0.5 rounded bg-accent/15 text-accent">
               Active Event Budget
@@ -299,7 +303,11 @@ export function OverviewClientView({
       >
         <section className="space-y-3">
           <div className="text-[11px] font-sans text-text-tertiary font-semibold">
-            Monthly Budget Overview
+            {locale === "id"
+              ? "Ringkasan Anggaran Bulanan"
+              : locale === "zh"
+                ? "月度预算总览"
+                : "Monthly Budget Overview"}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)_minmax(0,1fr)] gap-5 items-stretch">
@@ -329,6 +337,8 @@ export function OverviewClientView({
                   year={year}
                   isLocked={isLocked}
                   trueHourlyWageRp={trueHourlyWageRp}
+                  remainingBudget={pacing?.remainingBudget}
+                  daysRemaining={pacing?.daysRemaining}
                 />
               </div>
               <div className="lg:hidden flex flex-col">
@@ -337,6 +347,8 @@ export function OverviewClientView({
                   year={year}
                   isLocked={isLocked}
                   trueHourlyWageRp={trueHourlyWageRp}
+                  remainingBudget={pacing?.remainingBudget}
+                  daysRemaining={pacing?.daysRemaining}
                 />
               </div>
             </div>
@@ -362,18 +374,57 @@ export function OverviewClientView({
         </section>
       </OverviewDensityWrapper>
 
-      {/* SECTION C: FINANCIAL OUTLOOK & DEBT PAYOFF TRAJECTORY */}
-      <section className="space-y-3">
-        <div className="text-[11px] font-sans text-text-tertiary font-semibold">
-          {t("intel.outlookTitle")}
-        </div>
-        <OverviewIntelligenceStrip intel={intelligence ?? null} />
-      </section>
+      {/* SECTION C: FINANCIAL POSITION & PAYOFF TRAJECTORY */}
+      <ProgressiveSection
+        title={t("intel.outlookTitle")}
+        summary={
+          intelligence
+            ? `${intelligence.envelopes.ageOfMoneyDays}d ${locale === "id" ? "cadangan" : locale === "zh" ? "缓冲天数" : "runway"} · ${locale === "id" ? "Target lunas" : locale === "zh" ? "结清目标" : "Payoff target"}: ${intelligence.dynamicMilestone?.targetDateLabel ?? intelligence.forecaster.spinjamFreedomDate}`
+            : intelLoading
+              ? locale === "id"
+                ? "Memuat proyeksi siklus..."
+                : locale === "zh"
+                  ? "正在加载周期趋势..."
+                  : "Loading cycle trajectory..."
+              : locale === "id"
+                ? "Proyeksi kas & target pelunasan"
+                : locale === "zh"
+                  ? "现金流与负债结清趋势"
+                  : "Cash coverage & debt payoff timeline"
+        }
+        actionLabel={
+          locale === "id"
+            ? "Lihat proyeksi"
+            : locale === "zh"
+              ? "查看趋势"
+              : "View trajectory"
+        }
+        tone={deficitUncovered > 0 ? "caution" : "default"}
+        defaultOpen={deficitUncovered > 0}
+        variant="hairline"
+      >
+        {intelligence ? (
+          <OverviewIntelligenceStrip intel={intelligence} />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-28 rounded-xl border border-border-subtle bg-surface-subtle/50 animate-pulse"
+              />
+            ))}
+          </div>
+        )}
+      </ProgressiveSection>
 
       {/* Section D: Cashflow breakdown, bill reservation checklist, and recent transactions */}
       <section className="space-y-4">
         <div className="text-[11px] font-sans text-text-tertiary font-semibold">
-          Ledger Activity &amp; Cashflow Breakdown
+          {locale === "id"
+            ? "Aktivitas Catatan & Ringkasan Arus Kas"
+            : locale === "zh"
+              ? "账本记录与现金流明细"
+              : "Ledger Activity & Cashflow Breakdown"}
         </div>
 
         <BillSettlementChecklistCard

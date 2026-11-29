@@ -82,7 +82,7 @@ function FirstLoginPasswordForm() {
           </div>
           <LanguageSwitcher compact />
         </div>
-        <h1 className="text-2xl font-serif text-text-primary font-normal tracking-tight mt-3">
+        <h1 className="text-2xl font-display font-semibold text-text-primary tracking-tight mt-3">
           {t("auth.firstLoginTitle")}
         </h1>
         <p className="text-xs text-text-secondary mt-1 leading-relaxed">

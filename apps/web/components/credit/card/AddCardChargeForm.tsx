@@ -254,7 +254,7 @@ export function AddCardChargeForm({
               <select
                 value={tenor}
                 onChange={(e) => setTenor(e.target.value)}
-                className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               >
                 <option value="3">3 mo</option>
                 <option value="6">6 mo</option>
@@ -357,7 +357,7 @@ export function AddCardChargeForm({
               </p>
             </div>
             <div className="sm:col-span-3">
-              <label className="block text-[10px] font-mono text-text-tertiary mb-1">
+              <label className="block text-[10px] font-sans text-text-tertiary mb-1">
                 End Month (1-12)
               </label>
               <input
@@ -371,7 +371,7 @@ export function AddCardChargeForm({
               />
             </div>
             <div className="sm:col-span-3">
-              <label className="block text-[10px] font-mono text-text-tertiary mb-1">
+              <label className="block text-[10px] font-sans text-text-tertiary mb-1">
                 End Year
               </label>
               <input

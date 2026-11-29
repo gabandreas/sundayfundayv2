@@ -2899,20 +2899,37 @@ export interface ErpExistingBillItem {
 }
 
 export interface StatementDiffRequest {
+  instrument?: string;
+  reportedStatementTotalRp?: number;
   statementLines: StatementExtractedLine[];
   existingItems: ErpExistingBillItem[];
 }
 
 export interface StatementDiffEntry {
-  status: 'MATCHED' | 'AMOUNT_DIFF' | 'MISSING_IN_ERP' | 'DUPLICATE_IN_ERP';
+  status:
+    | 'MATCHED'
+    | 'AMOUNT_DIFF'
+    | 'MISSING_IN_ERP'
+    | 'DUPLICATE_IN_ERP'
+    | 'SELF_TRANSFER_IGNORED';
   statementLine?: StatementExtractedLine;
   existingItem?: ErpExistingBillItem;
-  suggestedAction: 'NONE' | 'UPDATE_AMOUNT' | 'CREATE_ITEM' | 'DEFER_TO_NEXT_CYCLE';
+  suggestedAction:
+    | 'NONE'
+    | 'UPDATE_AMOUNT'
+    | 'CREATE_ITEM'
+    | 'DEFER_TO_NEXT_CYCLE'
+    | 'IGNORE_SELF_TRANSFER';
   deltaRp: number;
 }
 
 export interface StatementDiffResult {
   statementTotalRp: number;
+  reportedStatementTotalRp?: number;
+  mathVarianceRp: number;
+  mathVerified: boolean;
+  overlapRemovedCount: number;
+  selfTransferIgnoredCount: number;
   erpCurrentTotalRp: number;
   netDeltaRp: number;
   postApplyTotalRp: number;
@@ -2948,7 +2965,46 @@ function tokenOverlapScoreTs(a: string, b: string): number {
   return inter / union.size;
 }
 
+export function dedupeExtractedLinesTs(lines: StatementExtractedLine[]): {
+  deduped: StatementExtractedLine[];
+  removed: number;
+} {
+  const seen = new Set<string>();
+  const deduped: StatementExtractedLine[] = [];
+  let removed = 0;
+  for (const ln of lines) {
+    const key = `${ln.dateIso}|${normalizeDiffLabelTs(ln.label)}|${Math.trunc(ln.amountRp || 0)}`;
+    if (seen.has(key)) {
+      removed++;
+      continue;
+    }
+    seen.add(key);
+    deduped.push(ln);
+  }
+  return { deduped, removed };
+}
+
+function isSelfTransferLabelTs(label: string): boolean {
+  const norm = normalizeDiffLabelTs(label);
+  if (!norm) return false;
+  const keywords = [
+    'rekening sendiri',
+    'pindah dana',
+    'transfer ke saku',
+    'pindah ke pocket',
+    'topup rdpu',
+    'bibit',
+    'bareksa',
+    'tabungan sendiri',
+    'self transfer',
+  ];
+  return keywords.some((kw) => norm.includes(kw));
+}
+
 export function diffStatementItemsTs(req: StatementDiffRequest): StatementDiffResult {
+  const { deduped: dedupedLines, removed: overlapRemovedCount } = dedupeExtractedLinesTs(
+    req.statementLines ?? [],
+  );
   const existing = req.existingItems ?? [];
   const usedExisting = new Array<boolean>(existing.length).fill(false);
   let statementTotalRp = 0;
@@ -2964,8 +3020,22 @@ export function diffStatementItemsTs(req: StatementDiffRequest): StatementDiffRe
   let diffCount = 0;
   let missingCount = 0;
   let duplicateCount = 0;
+  let selfTransferIgnoredCount = 0;
 
-  for (const stmt of req.statementLines ?? []) {
+  const isBank = String(req.instrument || '').trim().toUpperCase() === 'BANK_ACCOUNT';
+
+  for (const stmt of dedupedLines) {
+    if (isBank && isSelfTransferLabelTs(stmt.label)) {
+      selfTransferIgnoredCount++;
+      entries.push({
+        status: 'SELF_TRANSFER_IGNORED',
+        statementLine: { ...stmt },
+        suggestedAction: 'IGNORE_SELF_TRANSFER',
+        deltaRp: 0,
+      });
+      continue;
+    }
+
     const stmtAmt = Math.trunc(stmt.amountRp || 0);
     statementTotalRp += stmtAmt;
     let bestIdx = -1;
@@ -3033,8 +3103,17 @@ export function diffStatementItemsTs(req: StatementDiffRequest): StatementDiffRe
     }
   }
 
+  const reported = Math.trunc(req.reportedStatementTotalRp || 0);
+  const mathVarianceRp = reported > 0 ? statementTotalRp - reported : 0;
+  const mathVerified = reported > 0 && Math.abs(mathVarianceRp) <= 10;
+
   return {
     statementTotalRp,
+    ...(reported > 0 ? { reportedStatementTotalRp: reported } : {}),
+    mathVarianceRp,
+    mathVerified,
+    overlapRemovedCount,
+    selfTransferIgnoredCount,
     erpCurrentTotalRp,
     netDeltaRp: statementTotalRp - erpCurrentTotalRp,
     postApplyTotalRp,
@@ -3044,6 +3123,1385 @@ export function diffStatementItemsTs(req: StatementDiffRequest): StatementDiffRe
     duplicateCount,
     entries,
   };
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Engine: Ledger Zero-Drift Doctor Audit (parity with internal/doctor/doctor.go)
+// ───────────────────────────────────────────────────────────────────────────
+
+export interface DoctorLineItemInput {
+  id: number;
+  month: number;
+  year: number;
+  category: string;
+  amount: number;
+}
+
+export interface DoctorBulkBillInput {
+  month: number;
+  year: number;
+  paylaterAmount: number;
+  personalDebtAmount: number;
+  creditCardAmount: number;
+  totalAmount: number;
+}
+
+export interface DoctorSnapshotBalanceInput {
+  month: number;
+  year: number;
+  finalTotalIncome: number;
+  totalDeductions: number;
+  fixedEssentials: number;
+  dailyOperationalTarget?: number;
+  actualDailyOperational: number;
+  bufferPocket: number;
+  actualSavings: number;
+  selfReward: number;
+  deficitUncovered: number;
+  manualDeductions: number;
+  expectedBulkDebt: number;
+  isManualOverride?: boolean;
+}
+
+export interface DoctorAuditRequest {
+  lineItems: DoctorLineItemInput[];
+  bulkBills: DoctorBulkBillInput[];
+  snapshots: DoctorSnapshotBalanceInput[];
+}
+
+export interface DoctorPeriodDriftFinding {
+  month: number;
+  year: number;
+  subLedgerDrift: number;
+  deductionDrift: number;
+  waterfallDrift: number;
+  message: string;
+}
+
+export interface DoctorAuditResult {
+  isHealthy: boolean;
+  totalSubLedgerDrift: number;
+  totalDeductionDrift: number;
+  totalWaterfallDrift: number;
+  findings: DoctorPeriodDriftFinding[];
+}
+
+export function runDoctorAuditTs(req: DoctorAuditRequest): DoctorAuditResult {
+  const plSums = new Map<string, number>();
+  const pdSums = new Map<string, number>();
+
+  for (const li of req.lineItems || []) {
+    const k = `${li.year}-${li.month}`;
+    const amt = Math.trunc(li.amount || 0);
+    if (li.category === 'PAYLATER') {
+      plSums.set(k, (plSums.get(k) ?? 0) + amt);
+    } else if (li.category === 'PERSONAL_DEBT' || li.category === 'P1_VAULT_REFUND') {
+      pdSums.set(k, (pdSums.get(k) ?? 0) + amt);
+    }
+  }
+
+  const findings: DoctorPeriodDriftFinding[] = [];
+  let totalSub = 0;
+  let totalDed = 0;
+  let totalWat = 0;
+
+  for (const b of req.bulkBills || []) {
+    const k = `${b.year}-${b.month}`;
+    if (plSums.has(k) && plSums.get(k)! !== b.paylaterAmount) {
+      const d = Math.abs(b.paylaterAmount - plSums.get(k)!);
+      totalSub += d;
+      findings.push({
+        month: b.month,
+        year: b.year,
+        subLedgerDrift: d,
+        deductionDrift: 0,
+        waterfallDrift: 0,
+        message: `${b.month}/${b.year} PayLater bulk=${b.paylaterAmount} != lineItems=${plSums.get(k)}`,
+      });
+    }
+    if (pdSums.has(k) && pdSums.get(k)! !== b.personalDebtAmount) {
+      const d = Math.abs(b.personalDebtAmount - pdSums.get(k)!);
+      totalSub += d;
+      findings.push({
+        month: b.month,
+        year: b.year,
+        subLedgerDrift: d,
+        deductionDrift: 0,
+        waterfallDrift: 0,
+        message: `${b.month}/${b.year} PersonalDebt bulk=${b.personalDebtAmount} != lineItems=${pdSums.get(k)}`,
+      });
+    }
+  }
+
+  for (const s of req.snapshots || []) {
+    const expectedDed = (s.manualDeductions || 0) + (s.expectedBulkDebt || 0);
+    const dedDrift = Math.abs((s.totalDeductions || 0) - expectedDed);
+
+    let watDrift = 0;
+    if (s.isManualOverride) {
+      watDrift = 0;
+    } else if ((s.deficitUncovered || 0) === 0) {
+      const allocated =
+        (s.totalDeductions || 0) +
+        (s.fixedEssentials || 0) +
+        (s.bufferPocket || 0) +
+        (s.actualDailyOperational || 0) +
+        (s.actualSavings || 0) +
+        (s.selfReward || 0);
+      watDrift = Math.abs((s.finalTotalIncome || 0) - allocated);
+    } else {
+      let eq1Drift = 0;
+      let eq2Drift = 0;
+      if ((s.finalTotalIncome || 0) >= (s.totalDeductions || 0) + (s.fixedEssentials || 0)) {
+        const remAfterDaily =
+          (s.finalTotalIncome || 0) -
+          (s.totalDeductions || 0) -
+          (s.fixedEssentials || 0) -
+          (s.actualDailyOperational || 0);
+        let fundedBuffer = 0;
+        if (remAfterDaily > 0) {
+          fundedBuffer = Math.min(remAfterDaily, s.bufferPocket || 0);
+        }
+        const cashAllocated =
+          (s.totalDeductions || 0) +
+          (s.fixedEssentials || 0) +
+          fundedBuffer +
+          (s.actualDailyOperational || 0) +
+          (s.actualSavings || 0) +
+          (s.selfReward || 0);
+        eq1Drift = Math.abs((s.finalTotalIncome || 0) - cashAllocated);
+      }
+      if ((s.dailyOperationalTarget || 0) > 0) {
+        const plannedNeed =
+          (s.totalDeductions || 0) +
+          (s.fixedEssentials || 0) +
+          (s.bufferPocket || 0) +
+          (s.dailyOperationalTarget || 0) +
+          (s.actualSavings || 0) +
+          (s.selfReward || 0);
+        eq2Drift = Math.abs((s.finalTotalIncome || 0) + (s.deficitUncovered || 0) - plannedNeed);
+      }
+      watDrift = Math.max(eq1Drift, eq2Drift);
+    }
+
+    totalDed += dedDrift;
+    totalWat += watDrift;
+    if (dedDrift > 0 || watDrift > 0) {
+      findings.push({
+        month: s.month,
+        year: s.year,
+        subLedgerDrift: 0,
+        deductionDrift: dedDrift,
+        waterfallDrift: watDrift,
+        message: `${s.month}/${s.year} deductionDrift=${dedDrift} waterfallDrift=${watDrift}`,
+      });
+    }
+  }
+
+  return {
+    isHealthy: totalSub === 0 && totalDed === 0 && totalWat === 0,
+    totalSubLedgerDrift: totalSub,
+    totalDeductionDrift: totalDed,
+    totalWaterfallDrift: totalWat,
+    findings,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Engine 16: Deterministic Notification & Cron Alert Evaluator (Go Parity)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface UnpaidObligationInput {
+  id: number;
+  title: string;
+  category: string;
+  merchantOrPlatform: string;
+  month: number;
+  year: number;
+  dueDateIso: string;
+  monthlyAmount: number;
+  isSettled: boolean;
+}
+
+export interface KillSwitchNotifierInput {
+  id: number;
+  label: string;
+  promoLabel: string;
+  promoEndDateIso: string;
+  postPromoNormalAmount: number;
+  providerCancelConfirmed: boolean;
+}
+
+export interface WeeklyPaceNotifierInput {
+  includeDigest: boolean;
+  isoWeek: string;
+  status: string;
+  safeToSpendTodayRp: number;
+  remainingLivingPoolRp: number;
+  daysRemaining: number;
+  upcoming7DaysRp: number;
+  netSavingsRatePct: number;
+}
+
+export interface NotifierRequest {
+  userId: number;
+  referenceDateIso: string;
+  locale: 'EN' | 'ID' | 'ZH' | string;
+  dueLeadDays: number[];
+  creditStatementDay: number;
+  creditDueDay: number;
+  paylaterCutoffDay: number;
+  paylaterDueDay: number;
+  killSwitchLeadDays: number;
+  availableCashRp: number;
+  unpaidLineItems: UnpaidObligationInput[];
+  killSwitchCards: KillSwitchNotifierInput[];
+  weeklyPace?: WeeklyPaceNotifierInput;
+}
+
+export interface NotificationCandidate {
+  dedupeKey: string;
+  type:
+    | 'BILL_DUE_REMINDER'
+    | 'BILL_OVERDUE'
+    | 'CUTOFF_ALERT'
+    | 'KILL_SWITCH_ALERT'
+    | 'WEEKLY_PACE_DIGEST';
+  severity: 'INFO' | 'CAUTION' | 'URGENCY';
+  title: string;
+  body: string;
+  actionPayload: Record<string, any>;
+}
+
+export interface NotifierResult {
+  candidates: NotificationCandidate[];
+  upcomingCount: number;
+  overdueCount: number;
+  totalUpcomingRp: number;
+  cashSufficient: boolean;
+  cashGapRp: number;
+}
+
+function parseUtcDateOnly(iso: string): Date | null {
+  const s = String(iso || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== m - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return dt;
+}
+
+function formatUtcDateOnly(dt: Date): string {
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function daysLeftForDom(refDate: Date, targetDay: number): number {
+  if (targetDay < 1 || targetDay > 28) return -1;
+  let candidate = new Date(
+    Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), targetDay),
+  );
+  if (refDate.getUTCDate() > targetDay) {
+    candidate = new Date(
+      Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth() + 1, targetDay),
+    );
+  }
+  return Math.round((candidate.getTime() - refDate.getTime()) / 86400000);
+}
+
+export function evaluateNotificationsTs(req: NotifierRequest): NotifierResult {
+  const candidates: NotificationCandidate[] = [];
+  const rawLoc = String(req.locale || 'EN').trim().toUpperCase();
+  const loc: 'EN' | 'ID' | 'ZH' =
+    rawLoc === 'ID' ? 'ID' : rawLoc === 'ZH' ? 'ZH' : 'EN';
+
+  const now = new Date();
+  const refDate =
+    parseUtcDateOnly(req.referenceDateIso) ??
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const refIso = formatUtcDateOnly(refDate);
+
+  const leadDays = req.dueLeadDays?.length ? req.dueLeadDays : [3, 1, 0];
+  const maxLead = Math.max(3, ...leadDays);
+  const ksLead = req.killSwitchLeadDays > 0 ? req.killSwitchLeadDays : 14;
+
+  let upcomingCount = 0;
+  let overdueCount = 0;
+  let totalDueRp = 0;
+
+  for (const item of req.unpaidLineItems || []) {
+    if (item.isSettled) continue;
+    const amt = goRound(item.monthlyAmount || 0);
+    if (amt <= 0) continue;
+    const dueDate = parseUtcDateOnly(item.dueDateIso);
+    if (!dueDate) continue;
+    const daysRemaining = Math.round(
+      (dueDate.getTime() - refDate.getTime()) / 86400000,
+    );
+    const dueIso = formatUtcDateOnly(dueDate);
+    const rpFmt = `Rp ${formatRpId(amt)}`;
+
+    if (daysRemaining < 0 && daysRemaining >= -30) {
+      overdueCount++;
+      totalDueRp += amt;
+      const lateDays = -daysRemaining;
+      const title =
+        loc === 'ID'
+          ? `Tagihan lewat jatuh tempo (${lateDays} hari): ${item.title}`
+          : loc === 'ZH'
+            ? `账单已逾期 (${lateDays} 天): ${item.title}`
+            : `Overdue bill (${lateDays}d late): ${item.title}`;
+      const body =
+        loc === 'ID'
+          ? `${item.merchantOrPlatform} sebesar ${rpFmt} jatuh tempo pada ${dueIso}. Segera lunasi atau geser ke siklus berikutnya.`
+          : loc === 'ZH'
+            ? `${item.merchantOrPlatform} 账单 ${rpFmt} 原定到期日为 ${dueIso}。请标记已付或顺延至下一周期。`
+            : `${item.merchantOrPlatform} obligation of ${rpFmt} was due on ${dueIso}. Mark paid if settled or defer to next cycle.`;
+      candidates.push({
+        dedupeKey: `BILL_OVERDUE:${item.id}:${item.year}-${String(item.month).padStart(2, '0')}`,
+        type: 'BILL_OVERDUE',
+        severity: 'URGENCY',
+        title,
+        body,
+        actionPayload: {
+          kind: 'LIABILITY_LINE_ITEM',
+          lineItemId: item.id,
+          month: item.month,
+          year: item.year,
+          amountRp: amt,
+          category: item.category,
+          title: item.title,
+          dueDateIso: dueIso,
+          deepLink: `/credit?month=${item.month}&year=${item.year}`,
+        },
+      });
+      continue;
+    }
+
+    if (daysRemaining >= 0 && daysRemaining <= maxLead) {
+      upcomingCount++;
+      totalDueRp += amt;
+      const severity: 'URGENCY' | 'CAUTION' =
+        daysRemaining <= 1 ? 'URGENCY' : 'CAUTION';
+      const title =
+        loc === 'ID'
+          ? daysRemaining === 0
+            ? `Jatuh tempo hari ini: ${item.title}`
+            : `Jatuh tempo H-${daysRemaining}: ${item.title}`
+          : loc === 'ZH'
+            ? daysRemaining === 0
+              ? `今日到期: ${item.title}`
+              : `${daysRemaining} 天后到期: ${item.title}`
+            : daysRemaining === 0
+              ? `Due today: ${item.title}`
+              : `Due in ${daysRemaining} day(s): ${item.title}`;
+      const body =
+        loc === 'ID'
+          ? `Tagihan ${item.merchantOrPlatform} sebesar ${rpFmt} (batas ${dueIso}). Klik Tandai Lunas jika sudah dibayar.`
+          : loc === 'ZH'
+            ? `${item.merchantOrPlatform} 账单金额 ${rpFmt}（到期日 ${dueIso}）。如已付款可直接标记已付。`
+            : `${item.merchantOrPlatform} bill for ${rpFmt} is due on ${dueIso}. Mark paid if already settled.`;
+      candidates.push({
+        dedupeKey: `BILL_DUE:${item.id}:${dueIso}:H-${daysRemaining}`,
+        type: 'BILL_DUE_REMINDER',
+        severity,
+        title,
+        body,
+        actionPayload: {
+          kind: 'LIABILITY_LINE_ITEM',
+          lineItemId: item.id,
+          month: item.month,
+          year: item.year,
+          amountRp: amt,
+          category: item.category,
+          title: item.title,
+          dueDateIso: dueIso,
+          daysRemaining,
+          deepLink: `/credit?month=${item.month}&year=${item.year}`,
+        },
+      });
+    }
+  }
+
+  const plCutoff = req.paylaterCutoffDay > 0 ? req.paylaterCutoffDay : 15;
+  const plDays = daysLeftForDom(refDate, plCutoff);
+  if (plDays >= 0 && plDays <= 2) {
+    const title =
+      loc === 'ID'
+        ? `Jendela cutoff PayLater dalam ${plDays} hari (tgl ${plCutoff})`
+        : loc === 'ZH'
+          ? `PayLater 账单截断日还有 ${plDays} 天（${plCutoff}日）`
+          : `PayLater cutoff window in ${plDays} day(s) (day ${plCutoff})`;
+    const body =
+      loc === 'ID'
+        ? 'Pembelian baru setelah tanggal cutoff otomatis masuk ke siklus tagihan bulan berikutnya.'
+        : loc === 'ZH'
+          ? '截断日之后的新增消费将自动计入下一付款周期。'
+          : "New charges after the cutoff day roll into next month's liability cycle.";
+    candidates.push({
+      dedupeKey: `CUTOFF:PAYLATER:${refIso.slice(0, 7)}`,
+      type: 'CUTOFF_ALERT',
+      severity: 'CAUTION',
+      title,
+      body,
+      actionPayload: { kind: 'CUTOFF', deepLink: '/credit?sub=simulator' },
+    });
+  }
+
+  const ccDays = daysLeftForDom(refDate, req.creditStatementDay || 0);
+  if (ccDays >= 0 && ccDays <= 2) {
+    const title =
+      loc === 'ID'
+        ? `Cetak tagihan kartu kredit dalam ${ccDays} hari (tgl ${req.creditStatementDay})`
+        : loc === 'ZH'
+          ? `信用卡账单日还有 ${ccDays} 天（${req.creditStatementDay}日）`
+          : `Credit card statement cutoff in ${ccDays} day(s) (day ${req.creditStatementDay})`;
+    const body =
+      loc === 'ID'
+        ? 'Periksa total cicilan dan langganan sebelum statement dicetak.'
+        : loc === 'ZH'
+          ? '请在出账前核对本期分期与循环订阅金额。'
+          : 'Review active installments and subscriptions before statement generation.';
+    candidates.push({
+      dedupeKey: `CUTOFF:CREDIT_CARD:${refIso.slice(0, 7)}`,
+      type: 'CUTOFF_ALERT',
+      severity: 'CAUTION',
+      title,
+      body,
+      actionPayload: { kind: 'CUTOFF', deepLink: '/credit' },
+    });
+  }
+
+  for (const ks of req.killSwitchCards || []) {
+    if (ks.providerCancelConfirmed) continue;
+    const endDate = parseUtcDateOnly(ks.promoEndDateIso);
+    if (!endDate) continue;
+    const daysLeft = Math.round(
+      (endDate.getTime() - refDate.getTime()) / 86400000,
+    );
+    if (daysLeft < 0 || daysLeft > ksLead) continue;
+    const endIso = formatUtcDateOnly(endDate);
+    const normalFmt = `Rp ${formatRpId(ks.postPromoNormalAmount || 0)}`;
+    candidates.push({
+      dedupeKey: `KILL_SWITCH:${ks.id}:${endIso}`,
+      type: 'KILL_SWITCH_ALERT',
+      severity: daysLeft <= 3 ? 'URGENCY' : 'CAUTION',
+      title:
+        loc === 'ID'
+          ? `Kill-Switch ${daysLeft} hari lagi: ${ks.label}`
+          : loc === 'ZH'
+            ? `订阅止损倒计时 ${daysLeft} 天: ${ks.label}`
+            : `Kill-Switch in ${daysLeft} day(s): ${ks.label}`,
+      body:
+        loc === 'ID'
+          ? `Masa promo berakhir ${endIso}. Batalkan sebelum perpanjangan otomatis tarif normal ${normalFmt}/bln.`
+          : loc === 'ZH'
+            ? `优惠期将于 ${endIso} 结束，未取消将按 ${normalFmt}/月 自动续费。`
+            : `Promo ends ${endIso}. Cancel before auto-renewal at ${normalFmt}/mo.`,
+      actionPayload: {
+        kind: 'KILL_SWITCH',
+        cardId: ks.id,
+        deepLink: '/preferences?tab=notifications',
+      },
+    });
+  }
+
+  if (req.weeklyPace?.includeDigest) {
+    const wp = req.weeklyPace;
+    const sev: 'INFO' | 'CAUTION' | 'URGENCY' =
+      wp.status === 'CAUTION'
+        ? 'CAUTION'
+        : wp.status === 'BURNING_FAST' || wp.status === 'DEFICIT'
+          ? 'URGENCY'
+          : 'INFO';
+    const safeFmt = `Rp ${formatRpId(goRound(wp.safeToSpendTodayRp))}`;
+    const poolFmt = `Rp ${formatRpId(goRound(wp.remainingLivingPoolRp))}`;
+    const upFmt = `Rp ${formatRpId(goRound(wp.upcoming7DaysRp))}`;
+    const rateStr = wp.netSavingsRatePct.toFixed(1);
+    candidates.push({
+      dedupeKey: `WEEKLY_PACE:${wp.isoWeek}`,
+      type: 'WEEKLY_PACE_DIGEST',
+      severity: sev,
+      title:
+        loc === 'ID'
+          ? `Ringkasan Mingguan (${wp.isoWeek}): Batas Aman ${safeFmt}/hari`
+          : loc === 'ZH'
+            ? `每周消费节奏简报 (${wp.isoWeek}): 今日安全额度 ${safeFmt}/天`
+            : `Weekly Pace Digest (${wp.isoWeek}): Safe-to-Spend ${safeFmt}/day`,
+      body:
+        loc === 'ID'
+          ? `Sisa pool harian ${poolFmt} untuk ${wp.daysRemaining} hari ke depan. Tagihan 7 hari mendatang: ${upFmt}. Rasio tabungan: ${rateStr}%.`
+          : loc === 'ZH'
+            ? `剩余 ${wp.daysRemaining} 天可用预算 ${poolFmt}，未来7天待付账单 ${upFmt}，净储蓄率 ${rateStr}%。`
+            : `Remaining living pool ${poolFmt} across ${wp.daysRemaining} days left. Bills due in 7d: ${upFmt}. Net savings rate: ${rateStr}%.`,
+      actionPayload: { kind: 'WEEKLY_DIGEST', deepLink: '/reports' },
+    });
+  }
+
+  const avail = goRound(req.availableCashRp || 0);
+  const cashSufficient = avail >= totalDueRp;
+  const cashGapRp = cashSufficient ? 0 : totalDueRp - avail;
+
+  return {
+    candidates,
+    upcomingCount,
+    overdueCount,
+    totalUpcomingRp: totalDueRp,
+    cashSufficient,
+    cashGapRp,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Engine 17: Smart Merchant Auto-Categorization Rules Engine (Go Parity)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface TransactionRuleInput {
+  id: number;
+  name: string;
+  pattern: string;
+  matchField: 'LABEL' | 'MERCHANT' | 'ANY' | string;
+  targetType: 'EXPENSE' | 'INCOME' | 'ROUTINE_BILL' | 'CREDIT_CARD' | 'PAYLATER' | string;
+  targetCategory: string;
+  targetBucketKey?: string | null;
+  fixedEssentialCategory?: string | null;
+  markRecurring: boolean;
+  priority: number;
+  isActive: boolean;
+}
+
+export interface RuleEvalItem {
+  refId: string;
+  label: string;
+  merchant?: string;
+}
+
+export interface RulesMatchRequest {
+  rules: TransactionRuleInput[];
+  items: RuleEvalItem[];
+}
+
+export interface RuleEvalMatch {
+  refId: string;
+  matched: boolean;
+  ruleId?: number;
+  ruleName?: string;
+  targetType?: string;
+  targetCategory?: string;
+  targetBucketKey?: string;
+  fixedEssentialCategory?: string;
+  markRecurring: boolean;
+}
+
+export interface RulesMatchResult {
+  matches: RuleEvalMatch[];
+}
+
+function rulePatternMatches(pattern: string, haystack: string): boolean {
+  if (!pattern.trim() || !haystack.trim()) return false;
+  const parts = pattern.split('|');
+  let hasPositive = false;
+  let positiveMatched = false;
+
+  for (const rawTok of parts) {
+    const tok = rawTok.toLowerCase().trim();
+    if (!tok) continue;
+    if (tok.startsWith('!')) {
+      const excluded = tok.slice(1).trim();
+      if (excluded && haystack.includes(excluded)) return false;
+      continue;
+    }
+    hasPositive = true;
+    if (haystack.includes(tok)) {
+      positiveMatched = true;
+    }
+  }
+  return hasPositive && positiveMatched;
+}
+
+export function matchTransactionRulesTs(req: RulesMatchRequest): RulesMatchResult {
+  const active = (req.rules || [])
+    .filter((r) => r.isActive && String(r.pattern || '').trim().length > 0)
+    .sort((a, b) => (a.priority !== b.priority ? a.priority - b.priority : a.id - b.id));
+
+  const matches: RuleEvalMatch[] = [];
+  for (const item of req.items || []) {
+    const lbl = String(item.label || '').toLowerCase().trim();
+    const merch = String(item.merchant || '').toLowerCase().trim();
+    const combined = `${lbl} ${merch}`.trim();
+
+    let res: RuleEvalMatch = { refId: item.refId, matched: false, markRecurring: false };
+    for (const rule of active) {
+      const mf = String(rule.matchField || 'ANY').toUpperCase().trim();
+      const haystack = mf === 'LABEL' ? lbl : mf === 'MERCHANT' ? merch : combined;
+      if (rulePatternMatches(rule.pattern, haystack)) {
+        res = {
+          refId: item.refId,
+          matched: true,
+          ruleId: rule.id,
+          ruleName: rule.name,
+          targetType: rule.targetType,
+          targetCategory: rule.targetCategory,
+          ...(rule.targetBucketKey ? { targetBucketKey: rule.targetBucketKey } : {}),
+          ...(rule.fixedEssentialCategory
+            ? { fixedEssentialCategory: rule.fixedEssentialCategory }
+            : {}),
+          markRecurring: Boolean(rule.markRecurring),
+        };
+        break;
+      }
+    }
+    matches.push(res);
+  }
+  return { matches };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Engine 18: Goal Target Backsolver (Parity with internal/backsolver/backsolver.go)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface GoalBacksolveRequest {
+  targetAmountRp: number;
+  currentSavedRp: number;
+  targetMonths: number;
+  monthlyNetIncomeRp: number;
+  monthlyFixedObligationsRp: number;
+  currentMonthlyLivingRp: number;
+  monthlyBaselineSavingsRp: number;
+  expectedAnnualYieldPct: number;
+  minSafeDailyLivingRp: number;
+}
+
+export interface GoalMonthlyPoint {
+  monthIndex: number;
+  baselineBalanceRp: number;
+  requiredBalanceRp: number;
+  targetRp: number;
+}
+
+export interface GoalBacksolveResult {
+  targetAmountRp: number;
+  currentSavedRp: number;
+  targetMonths: number;
+  requiredMonthlySavingsRp: number;
+  monthlyGapRp: number;
+  recommendedDailyLivingCapRp: number;
+  currentDailyLivingRp: number;
+  dailyCutNeededRp: number;
+  feasibleBySpendingAlone: boolean;
+  extraMonthlyIncomeNeededRp: number;
+  baselineMonthsToTarget: number;
+  points: GoalMonthlyPoint[];
+}
+
+function simulateGoalBalanceTs(
+  initialRp: number,
+  monthlyAdd: number,
+  monthlyRate: number,
+  months: number,
+): number {
+  let bal = initialRp;
+  for (let m = 0; m < months; m++) {
+    bal = bal * (1 + monthlyRate) + monthlyAdd;
+  }
+  return bal;
+}
+
+export function solveGoalTargetTs(req: GoalBacksolveRequest): GoalBacksolveResult {
+  let months = Math.trunc(req.targetMonths || 1);
+  if (months < 1) months = 1;
+  if (months > 120) months = 120;
+
+  const target = Math.max(0, Math.trunc(req.targetAmountRp || 0));
+  const current = Math.max(0, Math.trunc(req.currentSavedRp || 0));
+
+  let yieldPct = Number(req.expectedAnnualYieldPct || 0);
+  if (yieldPct < 0) yieldPct = 0;
+  if (yieldPct > 60) yieldPct = 60;
+  const monthlyRate = yieldPct / 100.0 / 12.0;
+
+  let minDaily = Math.trunc(req.minSafeDailyLivingRp || 0);
+  if (minDaily <= 0) minDaily = 50000;
+  const minMonthlyLiving = minDaily * 30;
+
+  let requiredMonthly = 0;
+  if (simulateGoalBalanceTs(current, 0, monthlyRate, months) >= target) {
+    requiredMonthly = 0;
+  } else {
+    let lo = 0;
+    let hi = Math.max(1000000, target - current);
+    for (let i = 0; i < 64; i++) {
+      const mid = (lo + hi) * 0.5;
+      if (simulateGoalBalanceTs(current, mid, monthlyRate, months) >= target) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    requiredMonthly = hi;
+  }
+
+  const reqMonthlyRp = goRound(requiredMonthly);
+  const baselineSavings = Math.max(0, Math.trunc(req.monthlyBaselineSavingsRp || 0));
+  const monthlyGapRp = Math.max(0, reqMonthlyRp - baselineSavings);
+
+  const maxDisposableBeforeLiving = Math.max(
+    0,
+    Math.trunc(req.monthlyNetIncomeRp || 0) - Math.trunc(req.monthlyFixedObligationsRp || 0),
+  );
+  const maxPossibleSavings = Math.max(0, maxDisposableBeforeLiving - minMonthlyLiving);
+  const feasibleBySpendingAlone = reqMonthlyRp <= maxPossibleSavings;
+  const extraMonthlyIncomeNeededRp = feasibleBySpendingAlone ? 0 : reqMonthlyRp - maxPossibleSavings;
+
+  const targetMonthlyLiving = Math.max(
+    minMonthlyLiving,
+    Math.trunc(req.currentMonthlyLivingRp || 0) - monthlyGapRp,
+  );
+  const recommendedDailyLivingCapRp = Math.max(minDaily, goRound(targetMonthlyLiving / 30.0));
+  const currentDailyLivingRp = goRound(Math.trunc(req.currentMonthlyLivingRp || 0) / 30.0);
+  const dailyCutNeededRp = Math.max(0, currentDailyLivingRp - recommendedDailyLivingCapRp);
+
+  let baselineMonthsToTarget = -1;
+  if (current >= target) {
+    baselineMonthsToTarget = 0;
+  } else if (baselineSavings > 0 || (current > 0 && monthlyRate > 0)) {
+    let sim = current;
+    for (let m = 1; m <= 360; m++) {
+      sim = sim * (1 + monthlyRate) + baselineSavings;
+      if (sim >= target) {
+        baselineMonthsToTarget = m;
+        break;
+      }
+    }
+  }
+
+  const points: GoalMonthlyPoint[] = [];
+  let baseBal = current;
+  let reqBal = current;
+  for (let m = 1; m <= months; m++) {
+    baseBal = baseBal * (1 + monthlyRate) + baselineSavings;
+    reqBal = reqBal * (1 + monthlyRate) + reqMonthlyRp;
+    points.push({
+      monthIndex: m,
+      baselineBalanceRp: goRound(baseBal),
+      requiredBalanceRp: goRound(reqBal),
+      targetRp: target,
+    });
+  }
+
+  return {
+    targetAmountRp: target,
+    currentSavedRp: current,
+    targetMonths: months,
+    requiredMonthlySavingsRp: reqMonthlyRp,
+    monthlyGapRp,
+    recommendedDailyLivingCapRp,
+    currentDailyLivingRp,
+    dailyCutNeededRp,
+    feasibleBySpendingAlone,
+    extraMonthlyIncomeNeededRp,
+    baselineMonthsToTarget,
+    points,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Engine 19: Multi-Currency Portfolio & Annualized Return (Go Parity)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface PortfolioTxInput {
+  type: 'BUY' | 'SELL' | 'DIVIDEND' | 'COUPON' | string;
+  txDateIso: string;
+  amountIdr: number;
+  feeIdr?: number;
+}
+
+export interface PortfolioHoldingInput {
+  id: number;
+  name: string;
+  assetClass: string;
+  currencyCode: string;
+  fxRateToIdr: number;
+  costBasisRp: number;
+  currentValueRp: number;
+  targetWeightPct: number;
+  acquiredDateIso?: string;
+  transactions?: PortfolioTxInput[];
+}
+
+export interface PortfolioAnalyzeRequest {
+  asOfDateIso: string;
+  plannedTopUpRp: number;
+  holdings: PortfolioHoldingInput[];
+}
+
+export interface HoldingMetric {
+  holdingId: number;
+  name: string;
+  assetClass: string;
+  currencyCode: string;
+  currentValueRp: number;
+  costBasisRp: number;
+  gainRp: number;
+  simpleReturnPct: number;
+  annualizedReturnPct: number;
+  actualWeightPct: number;
+  targetWeightPct: number;
+  driftPct: number;
+}
+
+export interface TopUpSuggestion {
+  holdingId: number;
+  name: string;
+  suggestedTopUpRp: number;
+  postTopUpWeightPct: number;
+}
+
+export interface PortfolioAnalyzeResult {
+  totalValueRp: number;
+  totalCostBasisRp: number;
+  totalGainRp: number;
+  overallAnnualizedReturnPct: number;
+  holdings: HoldingMetric[];
+  topUpSuggestions: TopUpSuggestion[];
+}
+
+function parsePortfolioDays(iso: string | undefined, fallbackDays: number): number {
+  const dt = parseUtcDateOnly(iso || '');
+  return dt ? dt.getTime() / 86400000 : fallbackDays;
+}
+
+function xirrPctTs(
+  flows: Array<{ days: number; amount: number }>,
+  fallbackSimplePct: number,
+): number {
+  if (flows.length < 2) return round2(fallbackSimplePct);
+  let minD = flows[0].days;
+  let maxD = flows[0].days;
+  let hasPos = false;
+  let hasNeg = false;
+  for (const f of flows) {
+    if (f.days < minD) minD = f.days;
+    if (f.days > maxD) maxD = f.days;
+    if (f.amount > 0) hasPos = true;
+    if (f.amount < 0) hasNeg = true;
+  }
+  if (!hasPos || !hasNeg || maxD - minD < 30.0) {
+    return round2(fallbackSimplePct);
+  }
+  const npv = (rate: number): number => {
+    const base = 1.0 + rate;
+    if (base <= 1e-6) return Number.NaN;
+    let sum = 0;
+    for (const f of flows) {
+      const yr = (f.days - minD) / 365.0;
+      sum += f.amount / Math.pow(base, yr);
+    }
+    return sum;
+  };
+  let lo = -0.95;
+  let hi = 5.0;
+  let fLo = npv(lo);
+  const fHi = npv(hi);
+  if (Number.isNaN(fLo) || Number.isNaN(fHi) || fLo * fHi > 0) {
+    return round2(fallbackSimplePct);
+  }
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) * 0.5;
+    const fMid = npv(mid);
+    if (Number.isNaN(fMid)) break;
+    if (Math.abs(fMid) < 1e-4) {
+      lo = mid;
+      hi = mid;
+      break;
+    }
+    if (fLo * fMid <= 0) {
+      hi = mid;
+    } else {
+      lo = mid;
+      fLo = fMid;
+    }
+  }
+  let rate = ((lo + hi) * 0.5) * 100.0;
+  if (rate > 500) rate = 500;
+  if (rate < -95) rate = -95;
+  return round2(rate);
+}
+
+export function analyzePortfolioTs(req: PortfolioAnalyzeRequest): PortfolioAnalyzeResult {
+  const defaultDays = Date.UTC(2026, 10, 29) / 86400000;
+  const asOfDays = parsePortfolioDays(req.asOfDateIso, defaultDays);
+
+  let totalValueRp = 0;
+  let totalCostBasisRp = 0;
+  const allFlows: Array<{ days: number; amount: number }> = [];
+  const holdings: HoldingMetric[] = [];
+
+  for (const h of req.holdings || []) {
+    const val = Math.trunc(h.currentValueRp || 0);
+    const cost = Math.trunc(h.costBasisRp || 0);
+    totalValueRp += val;
+    totalCostBasisRp += cost;
+
+    const simplePct = cost > 0 ? ((val - cost) / cost) * 100.0 : 0.0;
+    const flows: Array<{ days: number; amount: number }> = [];
+    const txs = h.transactions ?? [];
+    if (txs.length > 0) {
+      for (const tx of txs) {
+        const d = parsePortfolioDays(tx.txDateIso, asOfDays);
+        const amt = Math.trunc(tx.amountIdr || 0);
+        const fee = Math.trunc(tx.feeIdr || 0);
+        const kind = String(tx.type || '').trim().toUpperCase();
+        if (kind === 'BUY') {
+          const cf = { days: d, amount: -(amt + fee) };
+          flows.push(cf);
+          allFlows.push(cf);
+        } else if (kind === 'SELL' || kind === 'DIVIDEND' || kind === 'COUPON') {
+          const cf = { days: d, amount: amt - fee };
+          flows.push(cf);
+          allFlows.push(cf);
+        }
+      }
+    } else if (cost > 0 && String(h.acquiredDateIso || '').trim() !== '') {
+      const acqD = parsePortfolioDays(h.acquiredDateIso, asOfDays);
+      const cf = { days: acqD, amount: -cost };
+      flows.push(cf);
+      allFlows.push(cf);
+    }
+
+    if (val > 0) {
+      flows.push({ days: asOfDays, amount: val });
+    }
+
+    holdings.push({
+      holdingId: h.id,
+      name: h.name,
+      assetClass: h.assetClass,
+      currencyCode: h.currencyCode,
+      currentValueRp: val,
+      costBasisRp: cost,
+      gainRp: val - cost,
+      simpleReturnPct: round2(simplePct),
+      annualizedReturnPct: xirrPctTs(flows, simplePct),
+      actualWeightPct: 0,
+      targetWeightPct: round2(h.targetWeightPct || 0),
+      driftPct: 0,
+    });
+  }
+
+  if (totalValueRp > 0) {
+    allFlows.push({ days: asOfDays, amount: totalValueRp });
+  }
+  const overallSimple =
+    totalCostBasisRp > 0 ? ((totalValueRp - totalCostBasisRp) / totalCostBasisRp) * 100.0 : 0.0;
+  const overallAnnualizedReturnPct = xirrPctTs(allFlows, overallSimple);
+
+  let totalTarget = 0;
+  for (const m of holdings) {
+    m.actualWeightPct = totalValueRp > 0 ? round2((m.currentValueRp / totalValueRp) * 100.0) : 0;
+    m.driftPct = round2(m.actualWeightPct - m.targetWeightPct);
+    if (m.targetWeightPct > 0) totalTarget += m.targetWeightPct;
+  }
+
+  const topUpSuggestions: TopUpSuggestion[] = [];
+  const planned = Math.max(0, Math.trunc(req.plannedTopUpRp || 0));
+  if (holdings.length > 0) {
+    const postTotal = totalValueRp + planned;
+    const deficits: number[] = [];
+    let totalDeficit = 0;
+    for (const m of holdings) {
+      let normTarget = m.targetWeightPct;
+      if (totalTarget <= 0) {
+        normTarget = 100.0 / holdings.length;
+      } else if (Math.abs(totalTarget - 100.0) > 1e-3) {
+        normTarget = (m.targetWeightPct / totalTarget) * 100.0;
+      }
+      const desired = postTotal * (normTarget / 100.0);
+      const def = Math.max(0, desired - m.currentValueRp);
+      deficits.push(def);
+      totalDeficit += def;
+    }
+
+    const allocated = new Array<number>(holdings.length).fill(0);
+    let allocatedSum = 0;
+    if (planned > 0 && totalDeficit > 0) {
+      const rems: Array<{ idx: number; frac: number }> = [];
+      for (let i = 0; i < holdings.length; i++) {
+        const exact = planned * (deficits[i] / totalDeficit);
+        const fl = Math.floor(exact);
+        allocated[i] = fl;
+        allocatedSum += fl;
+        rems.push({ idx: i, frac: exact - fl });
+      }
+      let rem = planned - allocatedSum;
+      rems.sort((a, b) => b.frac - a.frac);
+      for (let k = 0; k < rems.length && rem > 0; k++) {
+        allocated[rems[k].idx]++;
+        rem--;
+      }
+    }
+
+    for (let i = 0; i < holdings.length; i++) {
+      const m = holdings[i];
+      topUpSuggestions.push({
+        holdingId: m.holdingId,
+        name: m.name,
+        suggestedTopUpRp: allocated[i],
+        postTopUpWeightPct:
+          postTotal > 0 ? round2(((m.currentValueRp + allocated[i]) / postTotal) * 100.0) : 0,
+      });
+    }
+  }
+
+  return {
+    totalValueRp,
+    totalCostBasisRp,
+    totalGainRp: totalValueRp - totalCostBasisRp,
+    overallAnnualizedReturnPct,
+    holdings,
+    topUpSuggestions,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Engine 20: Annual PPh 21 & TER Tax Estimator (Parity with internal/tax/tax.go)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface TaxEstimateRequest {
+  year: number;
+  ptkpCode: string;
+  workMode: 'EMPLOYEE' | 'FREELANCE' | 'BOTH' | string;
+  hasNpwp: boolean;
+  monthlyGrossEmployeeRp: number[];
+  annualEmployeeWithheldRp?: number;
+  annualEmployeePensionRp?: number;
+  annualFreelanceGrossRp?: number;
+  freelanceUseNorma?: boolean;
+  freelanceNormaPct?: number;
+  freelanceWithheldRp?: number;
+}
+
+export interface TaxMonthlyRow {
+  month: number;
+  grossRp: number;
+  terRatePct: number;
+  estimatedTerTaxRp: number;
+}
+
+export interface TaxEstimateResult {
+  year: number;
+  ptkpCode: string;
+  ptkpRp: number;
+  terCategory: string;
+  workMode: string;
+  annualGrossRp: number;
+  jobExpenseDeductionRp: number;
+  taxableIncomeRp: number;
+  annualTaxDueRp: number;
+  estimatedWithheldRp: number;
+  yearEndDeltaRp: number;
+  status: 'SETTLED' | 'UNDERPAID' | 'OVERPAID' | string;
+  recommendedMonthlyReserveRp: number;
+  monthlyBreakdown: TaxMonthlyRow[];
+}
+
+const TER_CAT_A_TS: Array<[number, number]> = [
+  [5400000, 0], [5650000, 0.25], [5950000, 0.5], [6300000, 0.75], [6750000, 1.0],
+  [7500000, 1.25], [8550000, 1.5], [9650000, 1.75], [10050000, 2.0], [10350000, 2.25],
+  [10700000, 2.5], [11050000, 3.0], [11600000, 3.5], [12500000, 4.0], [13750000, 5.0],
+  [15100000, 6.0], [16950000, 7.0], [19750000, 8.0], [24150000, 9.0], [26450000, 10.0],
+  [28000000, 11.0], [30050000, 12.0], [32400000, 13.0], [35400000, 14.0], [39100000, 15.0],
+  [43850000, 16.0], [47800000, 17.0], [51400000, 18.0], [56300000, 19.0], [62200000, 20.0],
+  [68600000, 21.0], [77500000, 22.0], [89000000, 23.0], [103000000, 24.0], [125000000, 25.0],
+  [157000000, 26.0], [206000000, 27.0], [337000000, 28.0], [454000000, 29.0], [550000000, 30.0],
+  [695000000, 31.0], [910000000, 32.0], [1400000000, 33.0], [Number.MAX_SAFE_INTEGER, 34.0],
+];
+
+const TER_CAT_B_TS: Array<[number, number]> = [
+  [6200000, 0], [6500000, 0.25], [6850000, 0.5], [7300000, 0.75], [9200000, 1.0],
+  [10750000, 1.5], [11250000, 2.0], [11600000, 2.5], [12600000, 3.0], [13600000, 4.0],
+  [14950000, 5.0], [16400000, 6.0], [18450000, 7.0], [21850000, 8.0], [26000000, 9.0],
+  [27700000, 10.0], [29350000, 11.0], [31450000, 12.0], [33950000, 13.0], [37100000, 14.0],
+  [41100000, 15.0], [45800000, 16.0], [49500000, 17.0], [53800000, 18.0], [58500000, 19.0],
+  [64000000, 20.0], [71000000, 21.0], [80000000, 22.0], [93000000, 23.0], [109000000, 24.0],
+  [129000000, 25.0], [163000000, 26.0], [211000000, 27.0], [374000000, 28.0], [459000000, 29.0],
+  [555000000, 30.0], [704000000, 31.0], [957000000, 32.0], [1405000000, 33.0], [Number.MAX_SAFE_INTEGER, 34.0],
+];
+
+const TER_CAT_C_TS: Array<[number, number]> = [
+  [6600000, 0], [6950000, 0.25], [7350000, 0.5], [7800000, 0.75], [8850000, 1.0],
+  [9800000, 1.25], [10950000, 1.5], [11200000, 1.75], [12050000, 2.0], [12950000, 3.0],
+  [14150000, 4.0], [15550000, 5.0], [17050000, 6.0], [19500000, 7.0], [22700000, 8.0],
+  [26600000, 9.0], [28100000, 10.0], [30100000, 11.0], [32600000, 12.0], [35400000, 13.0],
+  [38900000, 14.0], [43000000, 15.0], [47400000, 16.0], [51200000, 17.0], [55800000, 18.0],
+  [60400000, 19.0], [66700000, 20.0], [74500000, 21.0], [83200000, 22.0], [95600000, 23.0],
+  [110000000, 24.0], [134000000, 25.0], [169000000, 26.0], [221000000, 27.0], [390000000, 28.0],
+  [463000000, 29.0], [561000000, 30.0], [709000000, 31.0], [965000000, 32.0], [1419000000, 33.0],
+  [Number.MAX_SAFE_INTEGER, 34.0],
+];
+
+function resolvePtkpTs(code: string): [string, number, string] {
+  const norm = String(code || '').trim().toUpperCase();
+  if (norm === 'TK/1') return ['TK/1', 58500000, 'A'];
+  if (norm === 'K/0') return ['K/0', 58500000, 'A'];
+  if (norm === 'TK/2') return ['TK/2', 63000000, 'B'];
+  if (norm === 'K/1') return ['K/1', 63000000, 'B'];
+  if (norm === 'TK/3') return ['TK/3', 67500000, 'B'];
+  if (norm === 'K/2') return ['K/2', 67500000, 'B'];
+  if (norm === 'K/3') return ['K/3', 72000000, 'C'];
+  return ['TK/0', 54000000, 'A'];
+}
+
+function lookupTerRateTs(cat: string, grossRp: number): number {
+  if (grossRp <= 0) return 0;
+  const table = cat === 'B' ? TER_CAT_B_TS : cat === 'C' ? TER_CAT_C_TS : TER_CAT_A_TS;
+  for (const [maxRp, rate] of table) {
+    if (grossRp <= maxRp) return rate;
+  }
+  return 34.0;
+}
+
+function calcPasal17TaxTs(pkpRp: number): number {
+  if (pkpRp <= 0) return 0;
+  let rem = pkpRp;
+  let tax = 0;
+  const apply = (capAmt: number, rate: number) => {
+    if (rem <= 0) return;
+    const slice = capAmt > 0 && rem > capAmt ? capAmt : rem;
+    tax += slice * rate;
+    rem -= slice;
+  };
+  apply(60000000, 0.05);
+  apply(190000000, 0.15);
+  apply(250000000, 0.25);
+  apply(4500000000, 0.30);
+  apply(0, 0.35);
+  return goRound(tax);
+}
+
+export function estimateAnnualTaxTs(req: TaxEstimateRequest): TaxEstimateResult {
+  const [ptkpCode, ptkpRp, terCategory] = resolvePtkpTs(req.ptkpCode);
+  const rawMode = String(req.workMode || '').trim().toUpperCase();
+  const workMode = rawMode === 'FREELANCE' || rawMode === 'BOTH' ? rawMode : 'EMPLOYEE';
+
+  const empMonthly = new Array<number>(12).fill(0);
+  let annualEmpGross = 0;
+  let activeMonths = 0;
+  for (let i = 0; i < 12; i++) {
+    const val = Math.trunc(req.monthlyGrossEmployeeRp?.[i] || 0);
+    if (val > 0) {
+      empMonthly[i] = val;
+      annualEmpGross += val;
+      activeMonths++;
+    }
+  }
+
+  let estimatedEmpTerJanNov = 0;
+  const monthlyBreakdown: TaxMonthlyRow[] = [];
+  for (let m = 0; m < 12; m++) {
+    const g = empMonthly[m];
+    const rate = lookupTerRateTs(terCategory, g);
+    const terAmt = goRound(g * (rate / 100.0));
+    if (m < 11) estimatedEmpTerJanNov += terAmt;
+    monthlyBreakdown.push({
+      month: m + 1,
+      grossRp: g,
+      terRatePct: rate,
+      estimatedTerTaxRp: terAmt,
+    });
+  }
+
+  let jobExpenseDeductionRp = 0;
+  let empPkp = 0;
+  let annualEmpTax = 0;
+  const pension = Math.max(0, Math.trunc(req.annualEmployeePensionRp || 0));
+  if (workMode === 'EMPLOYEE' || workMode === 'BOTH') {
+    const rawJobExp = goRound(annualEmpGross * 0.05);
+    const maxJobExp = Math.min(6000000, activeMonths * 500000);
+    jobExpenseDeductionRp = Math.min(rawJobExp, maxJobExp);
+    const netEmp = Math.max(0, annualEmpGross - jobExpenseDeductionRp - pension);
+    if (workMode === 'EMPLOYEE') {
+      empPkp = Math.floor(Math.max(0, netEmp - ptkpRp) / 1000) * 1000;
+      annualEmpTax = calcPasal17TaxTs(empPkp);
+      if (!req.hasNpwp && annualEmpTax > 0) {
+        annualEmpTax = goRound(annualEmpTax * 1.2);
+      }
+    }
+  }
+
+  const freelanceGross = Math.max(0, Math.trunc(req.annualFreelanceGrossRp || 0));
+  const empWithheldOverride = Math.trunc(req.annualEmployeeWithheldRp || 0);
+  const freelanceWithheld = Math.trunc(req.freelanceWithheldRp || 0);
+
+  let annualGrossRp = 0;
+  let taxableIncomeRp = 0;
+  let annualTaxDueRp = 0;
+  let estimatedWithheldRp = 0;
+
+  if (workMode === 'EMPLOYEE') {
+    annualGrossRp = annualEmpGross;
+    taxableIncomeRp = empPkp;
+    annualTaxDueRp = annualEmpTax;
+    estimatedWithheldRp =
+      empWithheldOverride > 0 ? empWithheldOverride : estimatedEmpTerJanNov;
+  } else if (workMode === 'FREELANCE') {
+    annualGrossRp = freelanceGross;
+    if (req.freelanceUseNorma) {
+      const normaPct =
+        req.freelanceNormaPct && req.freelanceNormaPct > 0 && req.freelanceNormaPct <= 100
+          ? req.freelanceNormaPct
+          : 50.0;
+      const netFree = goRound(freelanceGross * (normaPct / 100.0));
+      taxableIncomeRp = Math.floor(Math.max(0, netFree - ptkpRp) / 1000) * 1000;
+    } else {
+      taxableIncomeRp = Math.floor(goRound(freelanceGross * 0.5) / 1000) * 1000;
+    }
+    annualTaxDueRp = calcPasal17TaxTs(taxableIncomeRp);
+    if (!req.hasNpwp && annualTaxDueRp > 0) {
+      annualTaxDueRp = goRound(annualTaxDueRp * 1.2);
+    }
+    estimatedWithheldRp = freelanceWithheld;
+  } else {
+    annualGrossRp = annualEmpGross + freelanceGross;
+    const normaPct =
+      req.freelanceUseNorma &&
+      req.freelanceNormaPct &&
+      req.freelanceNormaPct > 0 &&
+      req.freelanceNormaPct <= 100
+        ? req.freelanceNormaPct
+        : 50.0;
+    const netEmp = Math.max(0, annualEmpGross - jobExpenseDeductionRp - pension);
+    const netFree = goRound(freelanceGross * (normaPct / 100.0));
+    taxableIncomeRp = Math.floor(Math.max(0, netEmp + netFree - ptkpRp) / 1000) * 1000;
+    annualTaxDueRp = calcPasal17TaxTs(taxableIncomeRp);
+    if (!req.hasNpwp && annualTaxDueRp > 0) {
+      annualTaxDueRp = goRound(annualTaxDueRp * 1.2);
+    }
+    estimatedWithheldRp =
+      (empWithheldOverride > 0 ? empWithheldOverride : estimatedEmpTerJanNov) + freelanceWithheld;
+  }
+
+  const yearEndDeltaRp = annualTaxDueRp - estimatedWithheldRp;
+  let status: 'SETTLED' | 'UNDERPAID' | 'OVERPAID' = 'SETTLED';
+  let recommendedMonthlyReserveRp = 0;
+  if (yearEndDeltaRp > 1000) {
+    status = 'UNDERPAID';
+    recommendedMonthlyReserveRp = goRound(yearEndDeltaRp / 12.0);
+  } else if (yearEndDeltaRp < -1000) {
+    status = 'OVERPAID';
+  }
+
+  return {
+    year: req.year,
+    ptkpCode,
+    ptkpRp,
+    terCategory,
+    workMode,
+    annualGrossRp,
+    jobExpenseDeductionRp,
+    taxableIncomeRp,
+    annualTaxDueRp,
+    estimatedWithheldRp,
+    yearEndDeltaRp,
+    status,
+    recommendedMonthlyReserveRp,
+    monthlyBreakdown,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Engine 21: Group Split-Bill Minimal Transfers (Parity with internal/splitsolve)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface GroupExpenseItem {
+  paidBy: string;
+  amountRp: number;
+  participants: string[];
+}
+
+export interface SplitSimplifyRequest {
+  expenses: GroupExpenseItem[];
+}
+
+export interface PersonNetBalance {
+  person: string;
+  netBalanceRp: number;
+}
+
+export interface MinimalTransfer {
+  from: string;
+  to: string;
+  amountRp: number;
+}
+
+export interface SplitSimplifyResult {
+  balances: PersonNetBalance[];
+  transfers: MinimalTransfer[];
+}
+
+export function simplifyGroupDebtsTs(req: SplitSimplifyRequest): SplitSimplifyResult {
+  const netMap = new Map<string, number>();
+  for (const exp of req.expenses || []) {
+    const payer = String(exp.paidBy || '').trim();
+    const amt = Math.trunc(exp.amountRp || 0);
+    if (!payer || amt <= 0 || !Array.isArray(exp.participants) || exp.participants.length === 0) {
+      continue;
+    }
+    const validParts = exp.participants.map((p) => String(p || '').trim()).filter(Boolean);
+    const n = validParts.length;
+    if (n === 0) continue;
+    netMap.set(payer, (netMap.get(payer) ?? 0) + amt);
+    const baseShare = Math.trunc(amt / n);
+    const rem = amt % n;
+    for (let idx = 0; idx < n; idx++) {
+      const share = baseShare + (idx < rem ? 1 : 0);
+      const p = validParts[idx];
+      netMap.set(p, (netMap.get(p) ?? 0) - share);
+    }
+  }
+
+  const names = Array.from(netMap.keys()).sort();
+  const balances: PersonNetBalance[] = [];
+  const creditors: Array<{ name: string; amt: number }> = [];
+  const debtors: Array<{ name: string; amt: number }> = [];
+
+  for (const name of names) {
+    const bal = netMap.get(name) ?? 0;
+    balances.push({ person: name, netBalanceRp: bal });
+    if (bal > 0) creditors.push({ name, amt: bal });
+    else if (bal < 0) debtors.push({ name, amt: -bal });
+  }
+
+  creditors.sort((a, b) => (a.amt === b.amt ? a.name.localeCompare(b.name) : b.amt - a.amt));
+  debtors.sort((a, b) => (a.amt === b.amt ? a.name.localeCompare(b.name) : b.amt - a.amt));
+
+  const transfers: MinimalTransfer[] = [];
+  let ci = 0;
+  let di = 0;
+  while (ci < creditors.length && di < debtors.length) {
+    const pay = Math.min(creditors[ci].amt, debtors[di].amt);
+    if (pay > 0) {
+      transfers.push({
+        from: debtors[di].name,
+        to: creditors[ci].name,
+        amountRp: pay,
+      });
+    }
+    creditors[ci].amt -= pay;
+    debtors[di].amt -= pay;
+    if (creditors[ci].amt === 0) ci++;
+    if (debtors[di].amt === 0) di++;
+  }
+
+  return { balances, transfers };
 }
 
 export * from './formula-dsl';

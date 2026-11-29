@@ -334,7 +334,7 @@ export function AdaptiveDailyPacingCard({
     : t("overview.status.onTrack");
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 flex flex-col justify-between h-full space-y-4">
+    <div className="rounded-xl erp-card p-5 flex flex-col justify-between h-full space-y-4">
       <div>
         {/* Header & Pacing Mode Selector */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -404,7 +404,7 @@ export function AdaptiveDailyPacingCard({
         {/* Centerpiece Balance Display */}
         <div className="mt-2.5">
           <div className="whitespace-nowrap inline-flex items-baseline gap-2">
-            <div className="font-serif text-[42px] leading-tight font-normal tracking-tight text-text-primary tabular-nums whitespace-nowrap">
+            <div className="font-display text-[40px] sm:text-[44px] leading-none font-semibold tracking-[-0.03em] text-text-primary tabular-nums whitespace-nowrap">
               {isPrePayday
                 ? formatIdr(pacing?.totalOperationalBudget ?? totalOperationalBudget)
                 : isCompletedCycle
@@ -496,7 +496,7 @@ export function AdaptiveDailyPacingCard({
                 setShowSyncPanel(true);
                 setTimeout(() => walletInputRef.current?.focus(), 20);
               }}
-              className="font-mono text-[10px] text-accent hover:underline shrink-0 cursor-pointer"
+              className="font-sans text-[10px] text-accent hover:underline shrink-0 cursor-pointer"
             >
               Update Bank Balance
             </button>
@@ -578,7 +578,7 @@ export function AdaptiveDailyPacingCard({
             </div>
             <div className="relative h-1.5 w-full rounded-full bg-surface-subtle">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
+                className={`h-full rounded-full transition-[width,background-color] duration-300 ${
                   isPrePayday
                     ? "bg-border-strong"
                     : cycleUsedPct >= 100
@@ -744,7 +744,7 @@ export function AdaptiveDailyPacingCard({
                   disabled={isLocked || isSavingGuard || parsedBankBalance === null}
                   onClick={handleSaveWalletCheckIn}
                   title="Verify bank balance against unpaid cycle bills"
-                  className="px-2.5 py-1.5 rounded text-[11px] font-mono border border-border-default bg-canvas text-text-secondary hover:text-text-primary hover:border-text-secondary transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1.5 rounded text-xs font-sans font-medium border border-border-default bg-canvas text-text-secondary hover:text-text-primary hover:border-text-secondary transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <ShieldCheck className="w-3 h-3" />
                   {isSavingGuard ? "..." : "Check"}

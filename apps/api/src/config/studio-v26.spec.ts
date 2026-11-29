@@ -1,5 +1,6 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { resolveStudioConfig } from './studio.defaults';
+import { ConfigSelectors } from './config.selectors';
 import { SavingsService } from '../savings/savings.service';
 import { AuthService } from '../auth/auth.service';
 import { hashPassword } from '../auth/auth.utils';
@@ -274,5 +275,86 @@ describe('V2.6 Configurable Priorities, Savings Pockets, Account Password, Go Sc
     });
     expect(custom.eventCategoriesTable).toHaveLength(1);
     expect(custom.eventCategoriesTable[0].code).toBe('TEAM_RETREAT');
+  });
+
+  it('sanitizes and preserves user-configured monthly categoryBudgets caps cleanly', () => {
+    const def = resolveStudioConfig(4, {});
+    expect(Array.isArray(def.categoryBudgets)).toBe(true);
+    expect(def.categoryBudgets).toHaveLength(0);
+
+    const resolved = resolveStudioConfig(4, {
+      studioConfig: {
+        categoryBudgets: [
+          {
+            id: 'cat_food',
+            category: 'Food & Dining',
+            monthlyCapRp: 900_000,
+            keywords: ['makan', 'lunch', 'gofood'],
+            active: true,
+          },
+          {
+            id: 'cat_bad',
+            category: '   ',
+            monthlyCapRp: -500,
+            keywords: [],
+            active: true,
+          },
+        ],
+      },
+    });
+    expect(resolved.categoryBudgets).toHaveLength(1);
+    expect(resolved.categoryBudgets[0]).toEqual({
+      id: 'cat_food',
+      category: 'Food & Dining',
+      monthlyCapRp: 900_000,
+      keywords: ['makan', 'lunch', 'gofood'],
+      active: true,
+    });
+  });
+
+  it('redacts encrypted Marquee AI & Telegram secret blobs inside ConfigSelectors.exportFullBackup', async () => {
+    const mockPrisma: any = {
+      globalConfig: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 1,
+            userId: 4,
+            killSwitchSmtpAppPassword: 'enc-smtp',
+            killSwitchWaApiKey: 'enc-wa',
+            financialPolicyJson: {
+              marqueeAi: {
+                provider: 'AUTO',
+                geminiApiKeyEnc: 'secret-gcm-gemini',
+                deepseekApiKeyEnc: 'secret-gcm-ds',
+                webhookTokenHash: 'secret-sha256',
+              },
+              telegramBot: {
+                enabled: true,
+                botTokenEnc: 'secret-gcm-tg',
+                webhookSecretHash: 'secret-tg-sha',
+              },
+            },
+          },
+        ]),
+      },
+      monthlySnapshot: { findMany: jest.fn().mockResolvedValue([]) },
+      transaction: { findMany: jest.fn().mockResolvedValue([]) },
+      budgetRevision: { findMany: jest.fn().mockResolvedValue([]) },
+      creditContract: { findMany: jest.fn().mockResolvedValue([]) },
+      scheduledBill: { findMany: jest.fn().mockResolvedValue([]) },
+      creditCardTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+      monthlyBulkBill: { findMany: jest.fn().mockResolvedValue([]) },
+      savingsManualTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+      wishlistItem: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const selectors = new ConfigSelectors(mockPrisma);
+    const exported = await selectors.exportFullBackup(4);
+    const jsonText = JSON.stringify(exported);
+    expect(jsonText).not.toContain('secret-gcm-gemini');
+    expect(jsonText).not.toContain('secret-gcm-ds');
+    expect(jsonText).not.toContain('secret-sha256');
+    expect(jsonText).not.toContain('secret-gcm-tg');
+    expect(jsonText).not.toContain('secret-tg-sha');
   });
 });

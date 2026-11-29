@@ -1,564 +1,854 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo } from "react";
-import { Plus, Lock, Check } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { formatRupiah } from "@/lib/utils";
+
+const cn = (...parts: Array<string | false | null | undefined>) =>
+  parts.filter(Boolean).join(" ");
 import {
-  createExpenseTransaction,
   FixedEssentialCategory,
+  commitQuickAdd,
+  createExpenseTransaction,
 } from "@/lib/api";
-import {
-  formatCurrencyInput,
-  getJakartaDateParts,
-  parseCurrencyInput,
-  resolveInstrumentLandingPeriodClient,
-} from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
-import { usePerspective } from "@/context/PerspectiveContext";
 import { useToast } from "@/context/ToastContext";
+import { usePerspective } from "@/context/PerspectiveContext";
 import { ErpDatePicker } from "@/components/primitives/ErpDatePicker";
+import {
+  buildExpenseBucketOptions,
+  inferExpenseBucketId,
+  localTodayIso,
+  localYesterdayIso,
+} from "@/components/overview/expense-categories";
+import { Calendar, Clock, Plus, RotateCcw, Users } from "lucide-react";
+
+type EntryMode =
+  | "OPERATIONAL"
+  | "FIXED_ESSENTIAL"
+  | "SPLIT_BILL"
+  | "OPERATIONAL_REFUND";
+
+type PaymentMethod = "CASH" | "PAYLATER" | "CC";
 
 interface RecordExpenseCardProps {
   month: number;
   year: number;
   isLocked: boolean;
   trueHourlyWageRp?: number;
+  remainingBudget?: number;
+  daysRemaining?: number;
 }
 
-type ExpenseMode = "OPERATIONAL" | "FIXED_ESSENTIAL" | "OPERATIONAL_REFUND";
-
-const PRESET_AMOUNTS = [
+const PRESETS = [
   { label: "15k", value: 15000 },
   { label: "25k", value: 25000 },
   { label: "50k", value: 50000 },
   { label: "100k", value: 100000 },
+  { label: "250k", value: 250000 },
 ];
+
+const TENORS = [1, 3, 6, 12];
+const FIXED_CATEGORIES: FixedEssentialCategory[] = [
+  "TRANSPORT",
+  "INTERNET",
+  "VAPE",
+  "HAIRCUT",
+];
+
+function computeSuggestedBillingCycle(
+  isoDate: string,
+  paymentMethod: PaymentMethod,
+): { month: number; year: number } {
+  const parsed = new Date(`${isoDate}T12:00:00`);
+  const d = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const day = d.getDate();
+  let m = d.getMonth() + 1;
+  let y = d.getFullYear();
+  const cutoff =
+    paymentMethod === "PAYLATER" ? 15 : paymentMethod === "CC" ? 25 : 31;
+  const offset = day > cutoff ? 2 : 1;
+  m += offset;
+  while (m > 12) {
+    m -= 12;
+    y += 1;
+  }
+  return { month: m, year: y };
+}
+
+function formatAmountDisplay(num: number): string {
+  if (!Number.isFinite(num) || num <= 0) return "";
+  return new Intl.NumberFormat("id-ID").format(Math.round(num));
+}
+
+function parseAmountInput(raw: string): number {
+  const digits = raw.replace(/\D/g, "");
+  return digits ? Number(digits) : 0;
+}
 
 export function RecordExpenseCard({
   month,
   year,
   isLocked,
-  trueHourlyWageRp,
+  trueHourlyWageRp = 0,
+  remainingBudget,
+  daysRemaining,
 }: RecordExpenseCardProps) {
-  const { t } = useLanguage();
+  const router = useRouter();
+  const { locale } = useLanguage();
   const { toast } = useToast();
-  const {
-    studioConfig,
-    getRoutineLabel,
-    isBespokeWorkspace,
-    isModuleEnabled,
-  } = usePerspective();
-  const hasCreditInstruments =
-    isBespokeWorkspace ||
-    isModuleEnabled("credit_liabilities") ||
-    (studioConfig?.instrumentsTable?.some((i) => i.active) ?? false);
-  const routineEssentialOptions: Array<{
-    value: FixedEssentialCategory;
-    label: string;
-  }> = [
-    { value: "TRANSPORT", label: getRoutineLabel("transport") },
-    { value: "INTERNET", label: getRoutineLabel("internet") },
-    { value: "VAPE", label: getRoutineLabel("vape") },
-    { value: "HAIRCUT", label: getRoutineLabel("haircut") },
-  ];
-  const descInputRef = useRef<HTMLInputElement>(null);
-  const [label, setLabel] = useState("");
-  const [amount, setAmount] = useState<string>("");
-  const [expenseMode, setExpenseMode] = useState<ExpenseMode>("OPERATIONAL");
-  const [fixedEssentialCategory, setFixedEssentialCategory] =
+  const { studioConfig, getRoutineLabel } = usePerspective();
+
+  const [mode, setMode] = useState<EntryMode>("OPERATIONAL");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [paylaterTenor, setPaylaterTenor] = useState<number>(3);
+  const [fixedCategory, setFixedCategory] =
     useState<FixedEssentialCategory>("TRANSPORT");
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "PAYLATER" | "CC">("CASH");
-  const [paylaterTenor, setPaylaterTenor] = useState<number>(1);
-  const [holdPastCutoff, setHoldPastCutoff] = useState<boolean>(false);
-  const [purchaseDate, setPurchaseDate] = useState<string>(() => getJakartaDateParts().isoDate);
-  const [billingCycleOverride, setBillingCycleOverride] = useState<string>("auto");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const submitLockRef = useRef(false);
-
-  const cycleOptions = useMemo(() => {
-    const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const baseTotal = year * 12 + (month - 1);
-    return [-1, 0, 1, 2, 3].map((delta) => {
-      const tot = baseTotal + delta;
-      const m = (tot % 12) + 1;
-      const y = Math.floor(tot / 12);
-      return {
-        key: `${y}-${m}`,
-        month: m,
-        year: y,
-        label: `${SHORT[m - 1]} ${y}`,
-      };
-    });
-  }, [month, year]);
-
-  const activeInstrumentRule = useMemo(() => {
-    const targetType = paymentMethod === "CC" ? "CREDIT_CARD" : "PAYLATER";
-    return (studioConfig?.instrumentsTable ?? []).find(
-      (i) => i.active && i.type === targetType,
-    );
-  }, [studioConfig, paymentMethod]);
-
-  const autoLandingPreview = useMemo(
-    () =>
-      resolveInstrumentLandingPeriodClient(
-        activeInstrumentRule,
-        purchaseDate,
-        holdPastCutoff,
-      ),
-    [activeInstrumentRule, purchaseDate, holdPastCutoff],
+  const [label, setLabel] = useState("");
+  const [amountInput, setAmountInput] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState<string>(() =>
+    localTodayIso(),
   );
-  const [fieldErrors, setFieldErrors] = useState<{
-    label?: string;
-    amount?: string;
-    general?: string;
-  }>({});
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [manualBucketId, setManualBucketId] = useState<string | null>(null);
+  const [billingOverride, setBillingOverride] = useState<string>("AUTO");
 
-  // Keyboard shortcut "N" to focus Quick Expense input
-  useEffect(() => {
-    if (isLocked) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
+  // Split bill state
+  const [counterparty, setCounterparty] = useState("");
+  const [splitRatio, setSplitRatio] = useState<number>(0.5);
+  const [customMyShareInput, setCustomMyShareInput] = useState<string>("");
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const bucketOptions = useMemo(
+    () => buildExpenseBucketOptions(studioConfig?.categoryBudgets),
+    [studioConfig?.categoryBudgets],
+  );
+
+  const inferredBucketId = useMemo(
+    () => inferExpenseBucketId(label, bucketOptions),
+    [label, bucketOptions],
+  );
+  const activeBucketId = manualBucketId ?? inferredBucketId;
+
+  const numericAmount = useMemo(
+    () => parseAmountInput(amountInput),
+    [amountInput],
+  );
+  const todayIso = useMemo(() => localTodayIso(), []);
+  const yesterdayIso = useMemo(() => localYesterdayIso(), []);
+
+  const splitBreakdown = useMemo(() => {
+    if (numericAmount <= 0) return { myShare: 0, theirShare: 0 };
+    const customVal = parseAmountInput(customMyShareInput);
+    const myShare =
+      customVal > 0 && customVal < numericAmount
+        ? customVal
+        : Math.round(numericAmount * splitRatio);
+    const theirShare = Math.max(0, numericAmount - myShare);
+    return { myShare, theirShare };
+  }, [numericAmount, customMyShareInput, splitRatio]);
+
+  const billingOptions = useMemo(() => {
+    const out: Array<{
+      value: string;
+      label: string;
+      month: number;
+      year: number;
+    }> = [];
+    for (let i = 0; i < 6; i++) {
+      let m = month + i;
+      let y = year;
+      while (m > 12) {
+        m -= 12;
+        y += 1;
       }
-      if (e.key === "n" || e.key === "N") {
-        e.preventDefault();
-        descInputRef.current?.focus();
-      }
+      const d = new Date(y, m - 1, 1);
+      const short = d.toLocaleDateString(
+        locale === "id" ? "id-ID" : locale === "zh" ? "zh-CN" : "en-US",
+        { month: "short", year: "2-digit" },
+      );
+      out.push({ value: `${y}-${m}`, label: short, month: m, year: y });
+    }
+    return out;
+  }, [month, year, locale]);
+
+  const suggestedCycle = useMemo(
+    () => computeSuggestedBillingCycle(purchaseDate, paymentMethod),
+    [purchaseDate, paymentMethod],
+  );
+
+  const selectedCycleOverride = useMemo(() => {
+    if (billingOverride === "AUTO") return null;
+    const found = billingOptions.find((opt) => opt.value === billingOverride);
+    return found ? { month: found.month, year: found.year } : null;
+  }, [billingOverride, billingOptions]);
+
+  const txImpact = useMemo(() => {
+    const outlay =
+      mode === "SPLIT_BILL" ? splitBreakdown.myShare : numericAmount;
+    const hours =
+      trueHourlyWageRp > 0 && outlay > 0 ? outlay / trueHourlyWageRp : 0;
+    const perDayAfter =
+      remainingBudget !== undefined &&
+      daysRemaining &&
+      daysRemaining > 0 &&
+      outlay > 0
+        ? Math.round((remainingBudget - outlay) / daysRemaining)
+        : null;
+    const installmentRp =
+      paymentMethod !== "CASH" && paylaterTenor > 0 && numericAmount > 0
+        ? Math.round(numericAmount / paylaterTenor)
+        : 0;
+    return { outlay, hours, perDayAfter, installmentRp };
+  }, [
+    mode,
+    splitBreakdown.myShare,
+    numericAmount,
+    trueHourlyWageRp,
+    remainingBudget,
+    daysRemaining,
+    paymentMethod,
+    paylaterTenor,
+  ]);
+
+  const copy = useMemo(() => {
+    if (locale === "id") {
+      return {
+        title: "Catat Transaksi",
+        locked: "Periode terkunci",
+        modes: {
+          OPERATIONAL: "Harian",
+          FIXED_ESSENTIAL: "Rutin",
+          SPLIT_BILL: "Patungan",
+          OPERATIONAL_REFUND: "Refund",
+        },
+        methods: { CASH: "Bank / QRIS", PAYLATER: "PayLater", CC: "Kartu Kredit" },
+        quickLabel: "Cepat:",
+        descPlaceholder: "Keterangan (mis. Makan siang)",
+        amountPlaceholder: "Nominal",
+        today: "Hari Ini",
+        yesterday: "Kemarin",
+        dateAria: "Tanggal Transaksi",
+        categoryLabel: "Kategori",
+        routineLabel: "Pos Rutin",
+        tenorLabel: "Tenor",
+        cycleLabel: "Tagihan Masuk",
+        cycleAuto: "Otomatis (Cutoff)",
+        friendPlaceholder: "Nama teman (mis. Budi)",
+        mySharePlaceholder: "Porsi saya (opsional)",
+        yourShare: "Porsi saya",
+        friendOwes: "Ditagih ke teman",
+        impactAfter: "Sisa/hari setelah ini",
+        workHours: "jam kerja",
+        refundImpact: "Masuk kembali ke saldo harian",
+        installmentImpact: "Cicilan",
+        installmentUnit: "/bln",
+        submitDaily: "Catat Pengeluaran",
+        submitRoutine: "Catat Biaya Rutin",
+        submitSplit: "Catat Split Bill",
+        submitRefund: "Catat Pengembalian",
+        submitting: "Menyimpan...",
+        errInvalid: "Isi keterangan dan nominal lebih dari 0.",
+        errFriend: "Isi nama teman dan porsi tagihan minimal Rp 100.",
+        okRecorded: "Transaksi berhasil dicatat.",
+        okSplit: "Split bill dan piutang berhasil dicatat.",
+      };
+    }
+    if (locale === "zh") {
+      return {
+        title: "记录交易",
+        locked: "账期已锁定",
+        modes: {
+          OPERATIONAL: "日常",
+          FIXED_ESSENTIAL: "固定",
+          SPLIT_BILL: "均摊",
+          OPERATIONAL_REFUND: "退款",
+        },
+        methods: { CASH: "银行 / QRIS", PAYLATER: "先享后付", CC: "信用卡" },
+        quickLabel: "快捷:",
+        descPlaceholder: "说明（如：午餐）",
+        amountPlaceholder: "金额",
+        today: "今天",
+        yesterday: "昨天",
+        dateAria: "交易日期",
+        categoryLabel: "分类标签",
+        routineLabel: "固定项目",
+        tenorLabel: "分期",
+        cycleLabel: "入账周期",
+        cycleAuto: "自动 (账单截止)",
+        friendPlaceholder: "分摊对象（如：小李）",
+        mySharePlaceholder: "我方承担（可选）",
+        yourShare: "我方承担",
+        friendOwes: "应收对方",
+        impactAfter: "记录后日均可用",
+        workHours: "工时",
+        refundImpact: "返还至日常可用额度",
+        installmentImpact: "每期",
+        installmentUnit: "/月",
+        submitDaily: "记录支出",
+        submitRoutine: "记录固定支出",
+        submitSplit: "记录均摊账单",
+        submitRefund: "记录退款",
+        submitting: "保存中...",
+        errInvalid: "请输入说明与大于 0 的金额。",
+        errFriend: "请输入分摊对象且应收金额至少 Rp 100。",
+        okRecorded: "交易已记录。",
+        okSplit: "均摊账单与应收款已记录。",
+      };
+    }
+    return {
+      title: "Record Expense",
+      locked: "Period locked",
+      modes: {
+        OPERATIONAL: "Daily",
+        FIXED_ESSENTIAL: "Routine",
+        SPLIT_BILL: "Split Bill",
+        OPERATIONAL_REFUND: "Refund",
+      },
+      methods: { CASH: "Bank / QRIS", PAYLATER: "PayLater", CC: "Credit Card" },
+      quickLabel: "Quick:",
+      descPlaceholder: "Description (e.g. Lunch)",
+      amountPlaceholder: "Amount",
+      today: "Today",
+      yesterday: "Yesterday",
+      dateAria: "Purchase Date",
+      categoryLabel: "Category",
+      routineLabel: "Routine Slot",
+      tenorLabel: "Tenor",
+      cycleLabel: "Billing Cycle",
+      cycleAuto: "Auto (Cutoff)",
+      friendPlaceholder: "Friend name (e.g. Budi)",
+      mySharePlaceholder: "Your share override",
+      yourShare: "Your share",
+      friendOwes: "Friend owes",
+      impactAfter: "Projected safe/day",
+      workHours: "hrs work",
+      refundImpact: "Returned to daily living pool",
+      installmentImpact: "Installment",
+      installmentUnit: "/mo",
+      submitDaily: "Record Expense",
+      submitRoutine: "Record Routine Bill",
+      submitSplit: "Record Split Bill",
+      submitRefund: "Record Refund",
+      submitting: "Saving...",
+      errInvalid: "Enter a description and an amount above 0.",
+      errFriend: "Enter friend name and ensure their share is at least Rp 100.",
+      okRecorded: "Transaction recorded.",
+      okSplit: "Split bill and receivable recorded.",
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isLocked]);
-
-  const handlePresetClick = (presetValue: number) => {
-    setAmount(formatCurrencyInput(presetValue));
-    setFieldErrors((prev) => ({ ...prev, amount: undefined }));
-  };
+  }, [locale]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitLockRef.current || isSubmitting || isLocked) return;
+    if (isLocked || submitting) return;
 
-    const errors: { label?: string; amount?: string } = {};
-
-    if (!label.trim()) {
-      errors.label = "Description is required";
-    }
-
-    const numAmount = parseCurrencyInput(amount);
-    if (numAmount <= 0) {
-      errors.amount = "Amount must be greater than Rp 0";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
+    const cleanLabel = label.trim();
+    if (!cleanLabel || numericAmount <= 0) {
+      toast({ title: copy.errInvalid, variant: "error" });
       return;
     }
 
-    submitLockRef.current = true;
-    setFieldErrors({});
-    setIsSubmitting(true);
-
+    setSubmitting(true);
     try {
-      const isRefund = expenseMode === "OPERATIONAL_REFUND";
-      const [overrideY, overrideM] =
-        !isRefund && paymentMethod !== "CASH" && billingCycleOverride !== "auto"
-          ? billingCycleOverride.split("-").map(Number)
-          : [undefined, undefined];
-      const res = await createExpenseTransaction({
-        month,
-        year,
-        label: label.trim(),
-        amount: numAmount,
-        date:
-          !isRefund && paymentMethod !== "CASH" && purchaseDate
-            ? `${purchaseDate}T12:00:00.000Z`
-            : new Date().toISOString(),
-        fixedEssentialCategory:
-          expenseMode === "FIXED_ESSENTIAL"
-            ? fixedEssentialCategory
-            : undefined,
-        isOperationalRefund: isRefund,
-        paymentMethod: isRefund ? "CASH" : paymentMethod,
-        paylaterTenor: !isRefund && paymentMethod !== "CASH" ? paylaterTenor : undefined,
-        holdPastCutoff:
-          !isRefund && paymentMethod !== "CASH" && billingCycleOverride === "auto"
-            ? holdPastCutoff
-            : false,
-        ...(overrideM && overrideY
-          ? { billingStartMonth: overrideM, billingStartYear: overrideY }
-          : {}),
-      });
-
-      if (!res.success) {
-        throw new Error(res.error || "Failed to record transaction");
+      if (mode === "SPLIT_BILL") {
+        const cleanFriend = counterparty.trim();
+        if (!cleanFriend || splitBreakdown.theirShare < 100) {
+          toast({ title: copy.errFriend, variant: "error" });
+          setSubmitting(false);
+          return;
+        }
+        const res = await commitQuickAdd({
+          input: `${cleanLabel} ${numericAmount}`,
+          month,
+          year,
+          overrideKind: "EXPENSE",
+          overridePaymentMethod: "CASH",
+          overrideDateIso: purchaseDate,
+          overrideCategory: activeBucketId || undefined,
+          splitCounterparty: cleanFriend,
+          splitMyShareRp: splitBreakdown.myShare,
+          splitTheirShareRp: splitBreakdown.theirShare,
+          splitAutoRefund: true,
+          splitRefundTargetPool: "DAILY_OPERATIONAL",
+        });
+        if (!res.success) {
+          toast({ title: res.error || copy.errInvalid, variant: "error" });
+          setSubmitting(false);
+          return;
+        }
+        toast({ title: copy.okSplit, variant: "success" });
+      } else {
+        const effectiveMethod = mode === "OPERATIONAL" ? paymentMethod : "CASH";
+        const cycleTarget =
+          effectiveMethod !== "CASH"
+            ? selectedCycleOverride ?? suggestedCycle
+            : null;
+        const res = await createExpenseTransaction({
+          month,
+          year,
+          label: cleanLabel,
+          amount: numericAmount,
+          date: purchaseDate,
+          ...(mode === "FIXED_ESSENTIAL"
+            ? { fixedEssentialCategory: fixedCategory }
+            : {}),
+          ...(mode === "OPERATIONAL" && activeBucketId
+            ? { bucketKey: activeBucketId }
+            : {}),
+          ...(mode === "OPERATIONAL_REFUND"
+            ? { isOperationalRefund: true }
+            : {}),
+          paymentMethod: effectiveMethod,
+          ...(effectiveMethod !== "CASH"
+            ? {
+                paylaterTenor,
+                billingStartMonth: cycleTarget?.month,
+                billingStartYear: cycleTarget?.year,
+              }
+            : {}),
+        });
+        if (!res.success) {
+          toast({ title: res.error || copy.errInvalid, variant: "error" });
+          setSubmitting(false);
+          return;
+        }
+        toast({ title: copy.okRecorded, variant: "success" });
       }
 
       setLabel("");
-      setAmount("");
-      setPaymentMethod("CASH");
-      setPaylaterTenor(1);
-      setHoldPastCutoff(false);
-      setBillingCycleOverride("auto");
-      setIsSuccess(true);
-      setTimeout(() => setIsSuccess(false), 2000);
-      toast({
-        title: "Expense recorded",
-        description: `${label.trim()} · Rp ${numAmount.toLocaleString("id-ID")}`,
-        variant: "success",
-      });
-    } catch (err: unknown) {
-      const error = err as Error;
-      const msg = error.message || "Error saving transaction";
-      setFieldErrors({ general: msg });
-      toast({ title: "Could not save expense", description: msg, variant: "error" });
+      setAmountInput("");
+      setCounterparty("");
+      setCustomMyShareInput("");
+      setManualBucketId(null);
+      window.dispatchEvent(new Event("erp:data-mutated"));
+      router.refresh();
     } finally {
-      submitLockRef.current = false;
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
+  const submitLabel =
+    mode === "FIXED_ESSENTIAL"
+      ? copy.submitRoutine
+      : mode === "SPLIT_BILL"
+        ? copy.submitSplit
+        : mode === "OPERATIONAL_REFUND"
+          ? copy.submitRefund
+          : copy.submitDaily;
+
   return (
-    <div className="rounded-lg border border-border bg-surface p-4 flex flex-col justify-between space-y-3">
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-text-tertiary font-sans">
-            {t("overview.recordExpense")}
-          </span>
-          {!isLocked && (
-            <kbd
-              title="Press 'N' anywhere to focus"
-              className="text-[9px] font-mono px-1 py-0.2 rounded bg-surface-subtle border border-border-subtle text-text-tertiary"
-            >
-              N
-            </kbd>
-          )}
-        </div>
-        <span className="text-[10px] font-mono text-text-tertiary">
-          {expenseMode === "OPERATIONAL"
-            ? "Daily living"
-            : expenseMode === "FIXED_ESSENTIAL"
-              ? "Routine pool"
-              : "Refund offset"}
-        </span>
+    <section className="erp-card p-4 flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[13px] font-medium text-text-primary">{copy.title}</h3>
+        {isLocked && (
+          <span className="text-[11px] text-caution">{copy.locked}</span>
+        )}
       </div>
 
-      {isLocked ? (
-        <div className="rounded border border-border-subtle bg-surface-subtle p-3 flex items-center gap-2 text-xs font-sans text-text-tertiary">
-          <Lock className="w-3.5 h-3.5 text-text-tertiary" strokeWidth={1.8} />
-          <span className="text-[11px]">Period is locked. Writes disabled.</span>
+      {/* Mode Selector (4 Modes) */}
+      <div className="grid grid-cols-2 2xl:grid-cols-4 gap-1 p-1 rounded-md bg-surface-subtle border border-border">
+        {(
+          [
+            "OPERATIONAL",
+            "FIXED_ESSENTIAL",
+            "SPLIT_BILL",
+            "OPERATIONAL_REFUND",
+          ] as EntryMode[]
+        ).map((m) => (
+          <button
+            key={m}
+            type="button"
+            data-compact="true"
+            disabled={isLocked || submitting}
+            onClick={() => setMode(m)}
+            className={cn(
+              "px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer",
+              mode === m
+                ? "bg-surface text-text-primary border border-border-strong"
+                : "text-text-tertiary hover:text-text-primary",
+            )}
+          >
+            {copy.modes[m]}
+          </button>
+        ))}
+      </div>
+
+      {/* Payment Method (Daily mode) */}
+      {mode === "OPERATIONAL" && (
+        <div className="flex flex-wrap gap-1 p-1 rounded-md bg-surface-subtle border border-border">
+          {(["CASH", "PAYLATER", "CC"] as PaymentMethod[]).map((pm) => (
+            <button
+              key={pm}
+              type="button"
+              data-compact="true"
+              disabled={isLocked || submitting}
+              onClick={() => {
+                setPaymentMethod(pm);
+                setBillingOverride("AUTO");
+              }}
+              className={cn(
+                "flex-1 min-w-[78px] px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer",
+                paymentMethod === pm
+                  ? "bg-surface text-text-primary border border-border-strong"
+                  : "text-text-tertiary hover:text-text-primary",
+              )}
+            >
+              {copy.methods[pm]}
+            </button>
+          ))}
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-2.5">
-          {/* Mode Selector */}
-          <div className="grid grid-cols-3 gap-1 p-0.5 rounded bg-surface-subtle border border-border-subtle">
-            <button
-              type="button"
-              onClick={() => setExpenseMode("OPERATIONAL")}
-              className={`px-2 py-1 rounded text-[10px] font-sans font-medium transition-colors cursor-pointer ${
-                expenseMode === "OPERATIONAL"
-                  ? "bg-surface-active text-text-primary border border-border"
-                  : "text-text-tertiary hover:text-text-secondary"
-              }`}
-            >
-              {t("overview.dailySpend")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setExpenseMode("FIXED_ESSENTIAL")}
-              className={`px-2 py-1 rounded text-[10px] font-sans font-medium transition-colors cursor-pointer ${
-                expenseMode === "FIXED_ESSENTIAL"
-                  ? "bg-surface-active text-text-primary border border-border"
-                  : "text-text-tertiary hover:text-text-secondary"
-              }`}
-            >
-              {t("overview.routineBill")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setExpenseMode("OPERATIONAL_REFUND")}
-              className={`px-2 py-1 rounded text-[10px] font-sans font-medium transition-colors cursor-pointer ${
-                expenseMode === "OPERATIONAL_REFUND"
-                  ? "bg-[rgba(16,183,141,0.12)] text-delta-positive border border-[rgba(16,183,141,0.3)]"
-                  : "text-text-tertiary hover:text-text-secondary"
-              }`}
-            >
-              {t("overview.refundSplit")}
-            </button>
-          </div>
+      )}
 
-          {expenseMode === "FIXED_ESSENTIAL" && (
-            <select
-              value={fixedEssentialCategory}
-              onChange={(e) =>
-                setFixedEssentialCategory(
-                  e.target.value as FixedEssentialCategory
-                )
-              }
-              className="w-full px-2 py-1 rounded bg-surface-subtle border border-border text-[11px] font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
-            >
-              {routineEssentialOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {expenseMode === "OPERATIONAL_REFUND" && (
-            <div className="px-2 py-1 rounded bg-[rgba(16,183,141,0.08)] border border-[rgba(16,183,141,0.25)] text-[10px] font-sans text-text-secondary">
-              Restores daily safe-to-spend budget directly without inflating income.
-            </div>
-          )}
-
-          {expenseMode !== "OPERATIONAL_REFUND" && (
-            <div className="space-y-1.5 pt-0.5">
-              {hasCreditInstruments ? (
-                <div className="grid grid-cols-3 gap-1 p-0.5 rounded bg-surface-subtle border border-border-subtle">
-                  {(
-                    [
-                      { id: "CASH", label: "Bank / QRIS" },
-                      { id: "PAYLATER", label: "PayLater" },
-                      { id: "CC", label: "Credit Card" },
-                    ] as const
-                  ).map((pm) => (
-                    <button
-                      key={pm.id}
-                      type="button"
-                      onClick={() => setPaymentMethod(pm.id)}
-                      className={`px-2 py-1 rounded text-[10px] font-mono transition-colors cursor-pointer ${
-                        paymentMethod === pm.id
-                          ? "bg-surface-active text-text-primary border border-border font-semibold"
-                          : "text-text-tertiary hover:text-text-secondary"
-                      }`}
-                    >
-                      {pm.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="px-2 py-1 rounded bg-surface-subtle border border-border-subtle text-[10px] font-mono text-text-secondary">
-                  Payment Method: Cash / Debit
-                </div>
-              )}
-
-              {hasCreditInstruments && paymentMethod !== "CASH" && (
-                <div className="p-2 rounded bg-surface-subtle border border-border-subtle space-y-2 text-[10px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-text-tertiary">Tenor:</span>
-                    <div className="flex items-center gap-1">
-                      {(paymentMethod === "CC" ? [1, 3, 6, 12] : [1, 3, 6]).map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setPaylaterTenor(t)}
-                          className={`px-1.5 py-0.5 rounded border font-mono ${
-                            paylaterTenor === t
-                              ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
-                              : "bg-canvas border-border text-text-tertiary"
-                          }`}
-                        >
-                          {t}x
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <div className="space-y-0.5">
-                      <span className="font-mono text-[9px] text-text-tertiary block">
-                        {t("overview.purchaseDate", "Purchase Date")}
-                      </span>
-                      <ErpDatePicker
-                        compact
-                        value={purchaseDate}
-                        onChange={setPurchaseDate}
-                        ariaLabel={t("overview.purchaseDate", "Purchase Date")}
-                      />
-                    </div>
-                    <label className="space-y-0.5">
-                      <span className="font-mono text-[9px] text-text-tertiary block">
-                        {t("overview.billingCycle", "Billing Cycle")}
-                      </span>
-                      <select
-                        value={billingCycleOverride}
-                        onChange={(e) => setBillingCycleOverride(e.target.value)}
-                        className="w-full h-7 px-1.5 rounded bg-canvas border border-border font-mono text-[10px] text-text-primary whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
-                      >
-                        <option value="auto">
-                          {t("overview.autoCutoff", "Auto")} ({autoLandingPreview.label})
-                        </option>
-                        {cycleOptions.map((c) => (
-                          <option key={c.key} value={c.key}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-[9px] font-mono text-text-tertiary">
-                    <span>
-                      {billingCycleOverride === "auto"
-                        ? `Cutoff ${autoLandingPreview.cutoffDay}th -> Bills ${autoLandingPreview.label} (Due ${autoLandingPreview.dueDay}th)`
-                        : `Manual target -> Starts ${cycleOptions.find((c) => c.key === billingCycleOverride)?.label ?? billingCycleOverride}`}
-                    </span>
-                    {billingCycleOverride === "auto" && (
-                      <label className="inline-flex items-center gap-1 font-sans text-text-secondary cursor-pointer shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={holdPastCutoff}
-                          onChange={(e) => setHoldPastCutoff(e.target.checked)}
-                          className="h-3.5 w-3.5 rounded border-border bg-canvas accent-delta-positive cursor-pointer"
-                        />
-                        <span>+1 cycle</span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Quick-tap presets */}
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] font-sans text-text-tertiary mr-0.5">
-              Tap:
-            </span>
-            {PRESET_AMOUNTS.map((preset) => (
+      {/* Routine Category Slot */}
+      {mode === "FIXED_ESSENTIAL" && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] text-text-tertiary">{copy.routineLabel}</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {FIXED_CATEGORIES.map((cat) => (
               <button
-                key={preset.value}
+                key={cat}
                 type="button"
-                onClick={() => handlePresetClick(preset.value)}
-                className="px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums bg-surface-subtle hover:bg-surface-hover border border-border-subtle text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                data-compact="true"
+                disabled={isLocked || submitting}
+                onClick={() => setFixedCategory(cat)}
+                className={cn(
+                  "px-2 py-1 text-[11px] rounded border transition-colors truncate cursor-pointer",
+                  fixedCategory === cat
+                    ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                    : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary",
+                )}
               >
-                {preset.label}
+                {getRoutineLabel(cat)}
               </button>
             ))}
           </div>
+        </div>
+      )}
 
-          {/* Inputs: Description and Amount */}
-          <div className="grid grid-cols-12 gap-2">
-            <div className="col-span-7">
-              <input
-                ref={descInputRef}
-                type="text"
-                placeholder={
-                  expenseMode === "FIXED_ESSENTIAL"
-                    ? "e.g. Pertamax"
-                    : expenseMode === "OPERATIONAL_REFUND"
-                      ? "e.g. Patungan Makan"
-                      : "Description (e.g. Lunch)"
-                }
-                value={label}
-                onChange={(e) => {
-                  setLabel(e.target.value);
-                  if (fieldErrors.label) {
-                    setFieldErrors((prev) => ({ ...prev, label: undefined }));
-                  }
-                }}
-                disabled={isSubmitting}
-                className={`w-full px-2.5 py-1 rounded bg-surface-subtle border text-xs text-text-primary placeholder:text-text-disabled focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 font-sans ${
-                  fieldErrors.label
-                    ? "border-urgency focus:border-urgency"
-                    : "border-border focus:border-border-strong"
-                }`}
-              />
-              {fieldErrors.label && (
-                <div className="text-[9px] font-sans text-delta-negative mt-0.5">
-                  {fieldErrors.label}
-                </div>
-              )}
-            </div>
-            <div className="col-span-5">
-              <div
-                className={`flex items-center rounded bg-surface-subtle border px-2 py-1 focus-within:ring-2 focus-within:ring-accent/45 ${
-                  fieldErrors.amount
-                    ? "border-urgency focus-within:border-urgency"
-                    : "border-border focus-within:border-border-strong"
-                }`}
-              >
-                <span className="text-[11px] font-mono text-text-tertiary pr-1.5 select-none shrink-0">
-                  Rp
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="Amount"
-                  value={amount}
-                  onChange={(e) => {
-                    setAmount(formatCurrencyInput(e.target.value));
-                    if (fieldErrors.amount) {
-                      setFieldErrors((prev) => ({ ...prev, amount: undefined }));
-                    }
-                  }}
-                  disabled={isSubmitting}
-                  className="w-full min-w-0 bg-transparent text-xs font-mono tabular-nums text-text-primary placeholder:text-text-disabled focus-visible:outline-none"
-                />
-              </div>
-              {fieldErrors.amount && (
-                <div className="text-[9px] font-sans text-delta-negative mt-0.5">
-                  {fieldErrors.amount}
-                </div>
-              )}
-              {(() => {
-                const parsedAmt = parseCurrencyInput(amount);
-                const wage = trueHourlyWageRp && trueHourlyWageRp > 0 ? trueHourlyWageRp : 0;
-                if (parsedAmt <= 0 || wage <= 0) return null;
-                const hrs = Math.round((parsedAmt / wage) * 10) / 10;
-                return (
-                  <div className="text-[10px] font-mono text-caution mt-1 text-right whitespace-nowrap tabular-nums">
-                    = {hrs}h {t("intel.workHoursCost")}
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-
-          {fieldErrors.general && (
-            <div className="text-[10px] font-sans text-delta-negative">
-              {fieldErrors.general}
-            </div>
-          )}
-
-          <div className="pt-1.5">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
+        {/* Preset Amount Chips */}
+        <div className="flex items-center flex-wrap gap-1.5">
+          <span className="text-[11px] text-text-tertiary mr-0.5">{copy.quickLabel}</span>
+          {PRESETS.map((p) => (
             <button
-              type="submit"
-              disabled={isSubmitting}
-              data-testid="record-expense-submit"
-              className="w-full justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium erp-btn-primary disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-            >
-              {isSubmitting ? (
-                <span>Recording...</span>
-              ) : isSuccess ? (
-                <>
-                  <Check
-                    className="w-3.5 h-3.5 text-delta-positive"
-                    strokeWidth={1.8}
-                  />
-                  <span>Recorded</span>
-                </>
-              ) : (
-                <>
-                  <Plus
-                    className="w-3.5 h-3.5 text-delta-positive"
-                    strokeWidth={1.8}
-                  />
-                  <span>
-                    {expenseMode === "OPERATIONAL_REFUND"
-                      ? "Record Refund"
-                      : "Record Expense"}
-                  </span>
-                </>
+              key={p.value}
+              type="button"
+              data-compact="true"
+              disabled={isLocked || submitting}
+              onClick={() => setAmountInput(formatAmountDisplay(p.value))}
+              className={cn(
+                "px-2 py-0.5 text-[11px] tabular-nums rounded border transition-colors cursor-pointer",
+                numericAmount === p.value
+                  ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                  : "bg-surface-subtle text-text-secondary border-border hover:border-border-strong hover:text-text-primary",
               )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Description + Amount Inputs */}
+        <div className="grid grid-cols-1 2xl:grid-cols-12 gap-2">
+          <input
+            type="text"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder={copy.descPlaceholder}
+            disabled={isLocked || submitting}
+            className="2xl:col-span-7 bg-canvas border border-border rounded-md px-2.5 py-1.5 text-[13px] text-text-primary placeholder:text-text-disabled focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+          />
+          <div className="2xl:col-span-5 relative flex items-center">
+            <span className="absolute left-2.5 text-[12px] text-text-tertiary pointer-events-none select-none">
+              Rp
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={amountInput}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/\D/g, "");
+                setAmountInput(raw ? formatAmountDisplay(Number(raw)) : "");
+              }}
+              placeholder={copy.amountPlaceholder}
+              disabled={isLocked || submitting}
+              className="w-full bg-canvas border border-border rounded-md pl-8 pr-2.5 py-1.5 text-[13px] font-mono tabular-nums text-text-primary placeholder:text-text-disabled placeholder:font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+            />
+          </div>
+        </div>
+
+        {/* Transaction Date Selector (Always accessible across all modes) */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5 text-text-tertiary" />
+            <button
+              type="button"
+              data-compact="true"
+              disabled={isLocked || submitting}
+              onClick={() => setPurchaseDate(todayIso)}
+              className={cn(
+                "px-2 py-1 text-[11px] rounded border transition-colors cursor-pointer",
+                purchaseDate === todayIso
+                  ? "bg-surface text-text-primary border-border-strong font-medium"
+                  : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary",
+              )}
+            >
+              {copy.today}
+            </button>
+            <button
+              type="button"
+              data-compact="true"
+              disabled={isLocked || submitting}
+              onClick={() => setPurchaseDate(yesterdayIso)}
+              className={cn(
+                "px-2 py-1 text-[11px] rounded border transition-colors cursor-pointer",
+                purchaseDate === yesterdayIso
+                  ? "bg-surface text-text-primary border-border-strong font-medium"
+                  : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary",
+              )}
+            >
+              {copy.yesterday}
             </button>
           </div>
-        </form>
-      )}
-    </div>
+          <ErpDatePicker
+            compact
+            value={purchaseDate}
+            onChange={(iso) => {
+              if (iso) setPurchaseDate(iso);
+            }}
+            ariaLabel={copy.dateAria}
+            disabled={isLocked || submitting}
+          />
+        </div>
+
+        {/* Category Bucket Tag Pills (Daily & Split Bill) */}
+        {(mode === "OPERATIONAL" || mode === "SPLIT_BILL") && (
+          <div className="flex items-center flex-wrap gap-1">
+            <span className="text-[11px] text-text-tertiary mr-1">
+              {copy.categoryLabel}:
+            </span>
+            {bucketOptions.map((opt) => {
+              const isSelected = activeBucketId === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-compact="true"
+                  disabled={isLocked || submitting}
+                  onClick={() =>
+                    setManualBucketId((prev) =>
+                      prev === opt.id ? null : opt.id,
+                    )
+                  }
+                  className={cn(
+                    "px-2 py-0.5 text-[11px] rounded border transition-colors cursor-pointer",
+                    isSelected
+                      ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                      : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary",
+                  )}
+                >
+                  {opt.label[locale]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* PayLater / CC Controls */}
+        {mode === "OPERATIONAL" && paymentMethod !== "CASH" && (
+          <div className="p-2.5 rounded-md bg-surface-subtle border border-border flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                <span className="text-[11px] text-text-tertiary mr-1">
+                  {copy.tenorLabel}:
+                </span>
+                {TENORS.map((tVal) => (
+                  <button
+                    key={tVal}
+                    type="button"
+                    data-compact="true"
+                    disabled={isLocked || submitting}
+                    onClick={() => setPaylaterTenor(tVal)}
+                    className={cn(
+                      "px-2 py-0.5 text-[11px] tabular-nums rounded border transition-colors cursor-pointer",
+                      paylaterTenor === tVal
+                        ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                        : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                    )}
+                  >
+                    {tVal}x
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-text-tertiary">
+                  {copy.cycleLabel}:
+                </span>
+                <select
+                  value={billingOverride}
+                  onChange={(e) => setBillingOverride(e.target.value)}
+                  disabled={isLocked || submitting}
+                  className="bg-surface border border-border rounded px-2 py-0.5 text-[11px] text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                >
+                  <option value="AUTO">
+                    {copy.cycleAuto} ({suggestedCycle.month}/{suggestedCycle.year})
+                  </option>
+                  {billingOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Split Bill Counterparty & Ratio */}
+        {mode === "SPLIT_BILL" && (
+          <div className="p-2.5 rounded-md bg-surface-subtle border border-border flex flex-col gap-2">
+            <div className="grid grid-cols-1 2xl:grid-cols-12 gap-2">
+              <div className="2xl:col-span-7 relative flex items-center">
+                <Users className="w-3.5 h-3.5 text-text-tertiary absolute left-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={counterparty}
+                  onChange={(e) => setCounterparty(e.target.value)}
+                  placeholder={copy.friendPlaceholder}
+                  disabled={isLocked || submitting}
+                  className="w-full bg-canvas border border-border rounded pl-8 pr-2.5 py-1 text-[12px] text-text-primary placeholder:text-text-disabled focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                />
+              </div>
+              <div className="2xl:col-span-5 flex items-center gap-1">
+                {[
+                  { label: "50/50", ratio: 0.5 },
+                  { label: "1/3", ratio: 1 / 3 },
+                  { label: "1/4", ratio: 0.25 },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    data-compact="true"
+                    disabled={isLocked || submitting}
+                    onClick={() => {
+                      setSplitRatio(opt.ratio);
+                      setCustomMyShareInput("");
+                    }}
+                    className={cn(
+                      "flex-1 py-1 text-[11px] rounded border transition-colors cursor-pointer",
+                      !customMyShareInput && Math.abs(splitRatio - opt.ratio) < 0.01
+                        ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                        : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <input
+                type="text"
+                inputMode="numeric"
+                value={customMyShareInput}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "");
+                  setCustomMyShareInput(
+                    raw ? formatAmountDisplay(Number(raw)) : "",
+                  );
+                }}
+                placeholder={copy.mySharePlaceholder}
+                disabled={isLocked || submitting}
+                className="w-40 bg-canvas border border-border rounded px-2 py-1 text-[11px] font-mono tabular-nums text-text-primary placeholder:text-text-disabled placeholder:font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+              />
+              {numericAmount > 0 && (
+                <div className="flex items-center gap-3 text-text-secondary">
+                  <span>
+                    {copy.yourShare}:{" "}
+                    <span className="font-mono tabular-nums text-text-primary font-medium">
+                      {formatRupiah(splitBreakdown.myShare)}
+                    </span>
+                  </span>
+                  <span>
+                    {copy.friendOwes}:{" "}
+                    <span className="font-mono tabular-nums text-positive font-medium">
+                      {formatRupiah(splitBreakdown.theirShare)}
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Live Impact Preview */}
+        {numericAmount > 0 && (
+          <div className="px-2.5 py-1.5 rounded bg-surface-subtle border border-border-subtle flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-secondary">
+            {mode === "OPERATIONAL_REFUND" ? (
+              <span className="flex items-center gap-1.5 text-positive">
+                <RotateCcw className="w-3 h-3" />
+                <span>
+                  +{formatRupiah(numericAmount)} · {copy.refundImpact}
+                </span>
+              </span>
+            ) : mode === "OPERATIONAL" && paymentMethod !== "CASH" ? (
+              <span>
+                {copy.installmentImpact}:{" "}
+                <span className="font-mono tabular-nums text-text-primary font-medium">
+                  {formatRupiah(txImpact.installmentRp)}
+                  {copy.installmentUnit}
+                </span>{" "}
+                × {paylaterTenor} →{" "}
+                {(selectedCycleOverride ?? suggestedCycle).month}/
+                {(selectedCycleOverride ?? suggestedCycle).year}
+              </span>
+            ) : txImpact.perDayAfter !== null ? (
+              <span>
+                {copy.impactAfter}:{" "}
+                <span
+                  className={cn(
+                    "font-mono tabular-nums font-medium",
+                    txImpact.perDayAfter < 0 ? "text-negative" : "text-text-primary",
+                  )}
+                >
+                  {formatRupiah(txImpact.perDayAfter)}
+                </span>
+              </span>
+            ) : (
+              <span>
+                {copy.yourShare}:{" "}
+                <span className="font-mono tabular-nums text-text-primary font-medium">
+                  {formatRupiah(txImpact.outlay)}
+                </span>
+              </span>
+            )}
+            {txImpact.hours >= 0.05 && mode !== "OPERATIONAL_REFUND" && (
+              <span className="flex items-center gap-1 text-text-tertiary">
+                <Clock className="w-3 h-3" />
+                <span className="font-mono tabular-nums">
+                  {txImpact.hours.toFixed(1)}
+                </span>{" "}
+                <span>{copy.workHours}</span>
+              </span>
+            )}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          data-testid="record-expense-submit"
+          disabled={isLocked || submitting || !label.trim() || numericAmount <= 0}
+          className={cn(
+            "w-full py-2 px-3 rounded-md text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+            mode === "OPERATIONAL_REFUND"
+              ? "erp-btn-secondary"
+              : "erp-btn-primary",
+          )}
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>{submitting ? copy.submitting : submitLabel}</span>
+        </button>
+      </form>
+    </section>
   );
 }

@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { X, Check, AlertCircle, RefreshCw } from "lucide-react";
 import { createBudgetRevision, previewBudgetRevision, BudgetRevisionCategory, BudgetRevisionPreview } from "@/lib/api";
-import { formatRupiah } from "@/lib/utils";
+import { formatCurrencyInput, formatRupiah, parseCurrencyInput } from "@/lib/utils";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 interface BudgetRevisionModalProps {
   isOpen: boolean;
@@ -44,7 +45,7 @@ export function BudgetRevisionModal({
 
   useEffect(() => {
     if (isOpen) {
-      setNewValueStr(String(currentValue));
+      setNewValueStr(formatCurrencyInput(currentValue));
       setReason("");
       setIsOneOff(false);
       setOneOffLabel("");
@@ -54,8 +55,8 @@ export function BudgetRevisionModal({
     }
   }, [isOpen, currentValue]);
 
-  const parsedValue = parseFloat(newValueStr);
-  const validNumber = !isNaN(parsedValue) && parsedValue >= 0;
+  const parsedValue = parseCurrencyInput(newValueStr);
+  const validNumber = newValueStr.trim().length > 0 && parsedValue >= 0;
   const difference = validNumber ? parsedValue - currentValue : 0;
   const isChanged = validNumber && parsedValue !== currentValue;
   const canSubmit =
@@ -149,12 +150,19 @@ export function BudgetRevisionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+    <OverlayPortal>
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/70 erp-backdrop-enter"
+      onClick={() => {
+        if (!isSubmitting) onClose();
+      }}
+    >
       <div
-        className="w-full max-w-md rounded-lg border border-border bg-surface shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-md max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface shadow-2xl p-5 sm:p-6 relative erp-modal-enter"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Close button */}
         <button
@@ -215,21 +223,25 @@ export function BudgetRevisionModal({
               >
                 New Target Amount (Rp)
               </label>
-              <input
-                id="new-target-input"
-                type="number"
-                min="0"
-                step="1000"
-                value={newValueStr}
-                onChange={(e) => setNewValueStr(e.target.value)}
-                disabled={isSubmitting || isSuccess}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-surface-subtle border border-border rounded text-text-primary placeholder:text-text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-active transition-colors"
-                placeholder="e.g. 2800000"
-                required
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-sans text-text-tertiary">
+                  Rp
+                </span>
+                <input
+                  id="new-target-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={newValueStr}
+                  onChange={(e) => setNewValueStr(formatCurrencyInput(e.target.value))}
+                  disabled={isSubmitting || isSuccess}
+                  className="w-full pl-9 pr-3 py-2 text-sm font-mono tabular-nums bg-surface-subtle border border-border rounded text-text-primary placeholder:text-text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-active transition-colors"
+                  placeholder="2.800.000"
+                  required
+                />
+              </div>
               {validNumber && (
-                <span className="text-[11px] font-mono text-text-tertiary mt-1 block">
-                  Preview: {formatRupiah(parsedValue)}
+                <span className="text-[11px] font-sans text-text-tertiary mt-1 block">
+                  Preview: <span className="font-mono">{formatRupiah(parsedValue)}</span>
                 </span>
               )}
             </div>
@@ -238,11 +250,11 @@ export function BudgetRevisionModal({
             {validNumber && (
               <div className="p-3 rounded bg-surface-subtle border border-border-subtle space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono text-text-tertiary">
+                  <span className="text-[10px] font-sans font-medium text-text-tertiary">
                     Projected Downstream Impact
                   </span>
                   {isPreviewLoading && (
-                    <span className="text-[10px] font-mono text-text-tertiary animate-pulse">
+                    <span className="text-[10px] font-sans text-text-tertiary animate-pulse">
                       Calculating...
                     </span>
                   )}
@@ -374,5 +386,6 @@ export function BudgetRevisionModal({
         </div>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

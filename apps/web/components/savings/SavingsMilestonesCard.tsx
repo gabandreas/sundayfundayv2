@@ -84,7 +84,7 @@ export function SavingsMilestonesCard({
         </div>
         <div className="h-1.5 w-full bg-surface-subtle rounded-full overflow-hidden border border-border-subtle">
           <div
-            className={`h-full transition-all duration-300 rounded-full ${
+            className={`h-full transition-[width,background-color] duration-300 rounded-full ${
               currentBalance >= starterTarget ? "bg-delta-positive" : "bg-text-secondary"
             }`}
             style={{ width: `${starterPct}%` }}
@@ -132,7 +132,7 @@ export function SavingsMilestonesCard({
               <div className="space-y-1">
                 <div className="h-2 w-full bg-surface-subtle rounded-full overflow-hidden border border-border-subtle">
                   <div
-                    className={`h-full transition-all duration-300 rounded-full ${
+                    className={`h-full transition-[width,background-color] duration-300 rounded-full ${
                       m.isAchieved ? "bg-delta-positive" : "bg-text-secondary"
                     }`}
                     style={{ width: `${Math.min(100, Math.max(0, m.progressPercent))}%` }}

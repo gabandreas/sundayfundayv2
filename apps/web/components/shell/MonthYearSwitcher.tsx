@@ -14,6 +14,7 @@ import {
 import { initializeNewPeriod } from "@/lib/api";
 import { getDefaultPayrollPeriod } from "@/lib/utils";
 import { usePeriod } from "@/context/PeriodContext";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 const MONTH_SHORT = [
   "Jan",
@@ -282,8 +283,9 @@ export function MonthYearSwitcher() {
 
       {/* New Period Initialization Modal */}
       {isNewPeriodModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="bg-surface border border-border rounded-lg max-w-sm w-full p-5 shadow-2xl relative">
+        <OverlayPortal>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 erp-backdrop-enter">
+          <div className="bg-surface border border-border rounded-lg max-w-sm w-full p-5 shadow-2xl relative erp-modal-enter">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-accent" />
@@ -330,7 +332,7 @@ export function MonthYearSwitcher() {
                   <select
                     value={newYear}
                     onChange={(e) => setNewYear(parseInt(e.target.value, 10))}
-                    className="w-full bg-surface-subtle border border-border rounded px-2.5 py-1.5 text-xs font-mono tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                    className="w-full bg-surface-subtle border border-border rounded px-2.5 py-1.5 text-xs font-sans tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                   >
                     {availableYears.map((y) => (
                       <option key={y} value={y}>
@@ -367,6 +369,7 @@ export function MonthYearSwitcher() {
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

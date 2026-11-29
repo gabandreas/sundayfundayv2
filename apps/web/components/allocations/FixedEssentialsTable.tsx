@@ -3,6 +3,7 @@
 import React from "react";
 import { formatRupiah } from "@/lib/utils";
 import { usePerspective } from "@/context/PerspectiveContext";
+import { useLanguage } from "@/context/LanguageContext";
 
 interface FixedEssentialsTableProps {
   transport: number;
@@ -24,6 +25,7 @@ export function FixedEssentialsTable({
   deficitUncovered = 0,
 }: FixedEssentialsTableProps) {
   const { profileMode, getRoutineLabel } = usePerspective();
+  const { locale } = useLanguage();
   const isStandard = profileMode === "STANDARD_GENERAL";
 
   const fixedTotal = transport + internet + vape + haircut;
@@ -59,14 +61,22 @@ export function FixedEssentialsTable({
       <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
         <div>
           <h3 className="text-sm font-semibold font-sans text-text-primary tracking-tight">
-            Fixed Essentials & Operational Baseline
+            {locale === "id"
+              ? "Kebutuhan Rutin & Dasar Hidup"
+              : locale === "zh"
+                ? "固定开支与基本生活预算"
+                : "Fixed Essentials & Living Baseline"}
           </h3>
           <p className="text-xs font-sans text-text-tertiary mt-0.5">
-            Non-negotiable monthly cost targets comprising the Survival Pocket.
+            {locale === "id"
+              ? "Pengeluaran wajib bulanan yang membentuk dasar kebutuhan hidup Anda."
+              : locale === "zh"
+                ? "构成每月基本生活基线的刚性支出目标。"
+                : "Essential monthly costs forming your core living baseline."}
           </p>
         </div>
-        <span className="text-[10px] font-mono text-text-tertiary px-2 py-0.5 rounded bg-surface-subtle border border-border-subtle">
-          Upfront Non-Negotiable
+        <span className="text-[10px] font-sans text-text-tertiary px-2 py-0.5 rounded bg-surface-subtle border border-border-subtle">
+          {locale === "id" ? "Prioritas Utama" : locale === "zh" ? "优先覆盖" : "Upfront Essential"}
         </span>
       </div>
 
@@ -117,17 +127,31 @@ export function FixedEssentialsTable({
           </span>
         </div>
 
-        {/* Total Survival Pocket */}
+        {/* Core Living Baseline Total */}
         <div className="pt-2">
           <div className="flex items-center justify-between py-2.5 px-3 rounded bg-[rgba(16,183,141,0.06)] border border-[rgba(16,183,141,0.2)]">
             <div>
               <span className="text-xs font-sans font-semibold text-text-primary block">
-                {isDeficit ? "Combined Survival Baseline Need" : "Combined Survival Pocket Base"}
+                {isDeficit
+                  ? locale === "id"
+                    ? "Total Kebutuhan Dasar Hidup"
+                    : locale === "zh"
+                      ? "基本生活基线总额"
+                      : "Core Living Baseline Need"
+                  : locale === "id"
+                    ? "Total Dasar Kebutuhan Pokok"
+                    : locale === "zh"
+                      ? "基本生活与固定开支总额"
+                      : "Core Living Base"}
               </span>
               <span className="text-[10px] font-sans text-text-tertiary">
-                {isDeficit
-                  ? "Fixed essentials + daily operational baseline need"
-                  : "Fixed essentials + daily operational budget"}
+                {locale === "id"
+                  ? "Kebutuhan rutin wajib + anggaran hidup harian"
+                  : locale === "zh"
+                    ? "固定必需开支 + 日常生活预算"
+                    : isDeficit
+                      ? "Fixed essentials + daily living baseline need"
+                      : "Fixed essentials + daily living budget"}
               </span>
             </div>
             <span className="text-xs font-mono font-bold text-delta-positive">

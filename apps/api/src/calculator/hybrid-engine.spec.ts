@@ -1,6 +1,13 @@
 import { GoBridgeService } from './go-bridge.service';
 import { resolveStudioConfig } from '../config/studio.defaults';
-import { optimizeTripBudgetTs } from './erp-engines';
+import {
+  analyzePortfolioTs,
+  estimateAnnualTaxTs,
+  optimizeTripBudgetTs,
+  runDoctorAuditTs,
+  simplifyGroupDebtsTs,
+  solveGoalTargetTs,
+} from './erp-engines';
 import {
   buildExecutiveHorizonTs,
   buildPaydayPlaybookTs,
@@ -823,5 +830,109 @@ describe('Hybrid Engine (Go <-> TypeScript Parity & Financial Precision)', () =>
     const { engineSource: sdSrc, ...sdGo } = await bridge.diffStatementItems(sdReq);
     expect(sdSrc).toBe('GO_BINARY');
     expect(sdGo).toEqual(diffStatementItemsTs(sdReq));
+
+    // 12. doctor-audit via persistent NDJSON worker + cleanup
+    const docReq = {
+      lineItems: [{ id: 1, month: 12, year: 2026, category: 'PAYLATER', amount: 300000 }],
+      bulkBills: [
+        {
+          month: 12,
+          year: 2026,
+          paylaterAmount: 300000,
+          personalDebtAmount: 0,
+          creditCardAmount: 0,
+          totalAmount: 300000,
+        },
+      ],
+      snapshots: [],
+    };
+    const { engineSource: docSrc, ...docGo } = await bridge.runDoctorAudit(docReq);
+    expect(docSrc).toBe('GO_BINARY');
+    expect(docGo).toEqual(runDoctorAuditTs(docReq));
+
+    // 13. goal-backsolve parity
+    const gbReq = {
+      targetAmountRp: 36000000,
+      currentSavedRp: 12000000,
+      targetMonths: 12,
+      monthlyNetIncomeRp: 10000000,
+      monthlyFixedObligationsRp: 3500000,
+      currentMonthlyLivingRp: 5000000,
+      monthlyBaselineSavingsRp: 1500000,
+      expectedAnnualYieldPct: 5.5,
+      minSafeDailyLivingRp: 50000,
+    };
+    const { engineSource: gbSrc, ...gbGo } = await bridge.solveGoalTarget(gbReq);
+    expect(gbSrc).toBe('GO_BINARY');
+    expect(gbGo).toEqual(solveGoalTargetTs(gbReq));
+
+    // 14. portfolio-analyze parity
+    const pfReq = {
+      asOfDateIso: '2026-11-29',
+      plannedTopUpRp: 5000000,
+      holdings: [
+        {
+          id: 1,
+          name: 'RDPU',
+          assetClass: 'MONEY_MARKET',
+          currencyCode: 'IDR',
+          fxRateToIdr: 1,
+          costBasisRp: 20000000,
+          currentValueRp: 21200000,
+          targetWeightPct: 50,
+          acquiredDateIso: '2025-11-29',
+          transactions: [{ type: 'BUY', txDateIso: '2025-11-29', amountIdr: 20000000 }],
+        },
+        {
+          id: 2,
+          name: 'USD ETF',
+          assetClass: 'EQUITY',
+          currencyCode: 'USD',
+          fxRateToIdr: 16000,
+          costBasisRp: 8000000,
+          currentValueRp: 9200000,
+          targetWeightPct: 50,
+          acquiredDateIso: '2025-11-29',
+          transactions: [{ type: 'BUY', txDateIso: '2025-11-29', amountIdr: 8000000 }],
+        },
+      ],
+    };
+    const { engineSource: pfSrc, ...pfGo } = await bridge.analyzePortfolio(pfReq);
+    expect(pfSrc).toBe('GO_BINARY');
+    expect(pfGo).toEqual(analyzePortfolioTs(pfReq));
+
+    // 15. tax-estimate parity
+    const txReq = {
+      year: 2026,
+      ptkpCode: 'TK/0',
+      workMode: 'BOTH',
+      hasNpwp: true,
+      monthlyGrossEmployeeRp: [
+        10000000, 10000000, 20000000, 10000000, 10000000, 10000000,
+        10000000, 10000000, 10000000, 10000000, 10000000, 10000000,
+      ],
+      annualEmployeeWithheldRp: 0,
+      annualEmployeePensionRp: 0,
+      annualFreelanceGrossRp: 24000000,
+      freelanceUseNorma: true,
+      freelanceNormaPct: 50,
+      freelanceWithheldRp: 600000,
+    };
+    const { engineSource: txSrc, ...txGo } = await bridge.estimateAnnualTax(txReq);
+    expect(txSrc).toBe('GO_BINARY');
+    expect(txGo).toEqual(estimateAnnualTaxTs(txReq));
+
+    // 16. split-simplify parity
+    const spReq = {
+      expenses: [
+        { paidBy: 'Alice', amountRp: 300000, participants: ['Alice', 'Budi', 'Citra'] },
+        { paidBy: 'Budi', amountRp: 60000, participants: ['Budi', 'Citra'] },
+      ],
+    };
+    const { engineSource: spSrc, ...spGo } = await bridge.simplifyGroupDebts(spReq);
+    expect(spSrc).toBe('GO_BINARY');
+    expect(spGo).toEqual(simplifyGroupDebtsTs(spReq));
+
+    bridge.onModuleDestroy();
   });
 });

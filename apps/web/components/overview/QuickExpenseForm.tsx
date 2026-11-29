@@ -223,7 +223,7 @@ export function QuickExpenseForm({
           {expenseMode === "FIXED_ESSENTIAL" && (
             <div className="p-2 rounded bg-surface-subtle border border-border-subtle space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-mono text-text-tertiary">
+                <label className="text-[10px] font-sans text-text-tertiary">
                   Fixed Essential Pool
                 </label>
                 <span className="text-[10px] font-sans text-text-tertiary">

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Plus, Save, Trash2, Check, AlertTriangle } from "lucide-react";
+import { Plus, Save, Trash2, Check, AlertTriangle, Pencil } from "lucide-react";
 import {
   SavingsPocketConfig,
   SavingsPocketsSaveResponse,
@@ -15,10 +15,10 @@ const POCKET_CATEGORY_OPTIONS: Array<{
   value: SavingsPocketConfig["category"];
   label: string;
 }> = [
-  { value: "EMERGENCY_FUND", label: "Emergency Fund" },
-  { value: "WISHLIST", label: "Wishlist Reserve" },
-  { value: "SINKING_RESERVE", label: "Annual & Sinking" },
-  { value: "CUSTOM", label: "Custom Pocket" },
+  { value: "EMERGENCY_FUND", label: "Emergency" },
+  { value: "WISHLIST", label: "Goal" },
+  { value: "SINKING_RESERVE", label: "Annual" },
+  { value: "CUSTOM", label: "Custom" },
 ];
 
 function getDefaultPockets(): SavingsPocketConfig[] {
@@ -69,6 +69,7 @@ export function SavingsPocketsCard({
   const [pockets, setPockets] = useState<SavingsPocketConfig[]>(() =>
     initialPockets && initialPockets.length > 0 ? initialPockets : getDefaultPockets(),
   );
+  const [editingPocketId, setEditingPocketId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -123,12 +124,15 @@ export function SavingsPocketsCard({
         notes: "",
       },
     ]);
+    setEditingPocketId(uid);
   };
 
   const handleRemovePocket = (idx: number) => {
     if (pockets.length <= 1) return;
     setFeedback(null);
+    const targetId = pockets[idx]?.id;
     setPockets((prev) => prev.filter((_, i) => i !== idx));
+    if (editingPocketId === targetId) setEditingPocketId(null);
   };
 
   const handleSave = async () => {
@@ -158,86 +162,76 @@ export function SavingsPocketsCard({
       return;
     }
     setPockets(res.data.pockets);
+    setEditingPocketId(null);
     setFeedback({ type: "ok", text: "Pocket split saved." });
     toast({ title: "Pocket split saved", description: "Savings pockets updated cleanly.", variant: "success" });
     onSaved?.(res.data);
   };
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-5 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-border-subtle">
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-border-subtle">
         <div>
-          <h2 className="text-sm font-semibold font-sans text-text-primary">
+          <h2 className="text-base font-display font-semibold text-text-primary tracking-tight">
             Savings Pocket Split
           </h2>
-          <p className="text-xs font-sans text-text-secondary mt-0.5">
-            Divide your raw confirmed savings balance into earmarked pockets without changing your actual bank total.
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-sans text-text-secondary mt-1">
+            <span>
+              Confirmed pool:{" "}
+              <strong className="font-medium text-text-primary erp-tabular-currency">
+                {formatRupiah(poolTotal, isAmountsMasked)}
+              </strong>
+            </span>
+            <span>
+              Earmarked:{" "}
+              <strong className="font-medium text-delta-positive erp-tabular-currency">
+                {formatRupiah(totalAllocated, isAmountsMasked)}
+              </strong>
+            </span>
+            <span>
+              Unallocated:{" "}
+              <strong
+                className={`font-medium erp-tabular-currency ${
+                  isOverAllocated
+                    ? "text-urgency"
+                    : unallocatedPool > 0
+                      ? "text-caution"
+                      : "text-text-secondary"
+                }`}
+              >
+                {formatRupiah(unallocatedPool, isAmountsMasked)}
+              </strong>
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleAddPocket}
-            className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium cursor-pointer"
+            className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Pocket</span>
           </button>
           <button
             type="button"
             disabled={isSaving || isOverAllocated}
             onClick={handleSave}
-            className="erp-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-medium disabled:opacity-40 cursor-pointer"
+            className="erp-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium disabled:opacity-40 cursor-pointer"
           >
-            <Save className="w-3.5 h-3.5" />
+            <Save className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{isSaving ? "Saving..." : "Save Split"}</span>
           </button>
         </div>
       </div>
 
-      {/* Pool Conservation Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-md border border-border-subtle bg-surface-subtle/50 p-3.5">
-        <div>
-          <div className="text-[10px] font-mono text-text-tertiary">
-            Confirmed Savings Pool
-          </div>
-          <div className="font-mono text-base font-semibold text-text-primary mt-0.5 erp-tabular-currency">
-            {formatRupiah(poolTotal, isAmountsMasked)}
-          </div>
-        </div>
-        <div>
-          <div className="text-[10px] font-mono text-text-tertiary">
-            Earmarked Across Pockets
-          </div>
-          <div className="font-mono text-base font-semibold text-delta-positive mt-0.5 erp-tabular-currency">
-            {formatRupiah(totalAllocated, isAmountsMasked)}
-          </div>
-        </div>
-        <div>
-          <div className="text-[10px] font-mono text-text-tertiary">
-            Unallocated Raw Pool
-          </div>
-          <div
-            className={`font-mono text-base font-semibold mt-0.5 erp-tabular-currency ${
-              isOverAllocated
-                ? "text-urgency"
-                : unallocatedPool > 0
-                  ? "text-caution"
-                  : "text-text-secondary"
-            }`}
-          >
-            {formatRupiah(unallocatedPool, isAmountsMasked)}
-          </div>
-        </div>
-      </div>
-
       {isOverAllocated && (
-        <div className="p-3 rounded erp-callout-urgency text-xs text-urgency flex items-center gap-2">
+        <div className="p-3 rounded-lg erp-callout-urgency text-xs text-urgency flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
             Pocket total exceeds confirmed savings by{" "}
-            <strong className="font-mono erp-tabular-currency">
+            <strong className="erp-tabular-currency">
               {formatRupiah(Math.abs(unallocatedPool), isAmountsMasked)}
             </strong>
             . Reduce an allocation before saving.
@@ -247,9 +241,9 @@ export function SavingsPocketsCard({
 
       {feedback && (
         <div
-          className={`px-3 py-2 rounded border text-xs flex items-center gap-2 ${
+          className={`px-3 py-2 rounded-lg border text-xs flex items-center gap-2 ${
             feedback.type === "ok"
-              ? "border-delta-positive/40 bg-[rgba(16,183,141,0.08)] text-delta-positive"
+              ? "border-delta-positive/40 bg-[rgba(34,197,139,0.08)] text-delta-positive"
               : "border-delta-negative/40 bg-[rgba(224,108,83,0.08)] text-delta-negative"
           }`}
         >
@@ -258,127 +252,168 @@ export function SavingsPocketsCard({
         </div>
       )}
 
-      {/* Pockets Editor List */}
-      <div className="space-y-3">
+      {/* Spacious 3-Column Savings Pockets Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
         {pockets.map((pocket, idx) => {
+          const rowId = pocket.id || `pocket_idx_${idx}`;
+          const isEditing = editingPocketId === rowId;
           const pct =
             pocket.targetRp > 0
               ? Math.min(100, Math.round((pocket.allocatedRp / pocket.targetRp) * 100))
               : 0;
+          const categoryLabel =
+            POCKET_CATEGORY_OPTIONS.find((opt) => opt.value === pocket.category)?.label ?? "Pocket";
+
           return (
             <div
-              key={pocket.id || idx}
-              className="rounded-md border border-border-subtle bg-canvas/50 p-3.5 space-y-2.5"
+              key={rowId}
+              className="rounded-xl erp-card p-5 space-y-4 transition-colors"
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
-                <div className="lg:col-span-4 space-y-1">
-                  <label className="text-[10px] font-mono text-text-tertiary block">
-                    Pocket Name
-                  </label>
-                  <input
-                    type="text"
-                    value={pocket.name}
-                    onChange={(e) => updatePocket(idx, { name: e.target.value })}
-                    className="w-full px-2.5 py-1.5 rounded bg-surface border border-border text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
-                  />
-                </div>
-
-                <div className="lg:col-span-2 space-y-1">
-                  <label className="text-[10px] font-mono text-text-tertiary block">
-                    Purpose
-                  </label>
-                  <select
-                    value={pocket.category}
-                    onChange={(e) =>
-                      updatePocket(idx, {
-                        category: e.target.value as SavingsPocketConfig["category"],
-                      })
-                    }
-                    className="w-full px-2 py-1.5 rounded bg-surface border border-border text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
-                  >
-                    {POCKET_CATEGORY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="lg:col-span-3 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-[10px] font-mono text-text-tertiary">
-                      Allocated (Rp)
-                    </label>
-                    {unallocatedPool > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleAssignRemainder(idx)}
-                        className="text-[10px] font-mono text-delta-positive hover:underline cursor-pointer whitespace-nowrap"
-                      >
-                        + Fill unallocated
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={
-                      isAmountsMasked
-                        ? "•••••"
-                        : formatCurrencyInput(pocket.allocatedRp || 0)
-                    }
-                    readOnly={isAmountsMasked}
-                    onChange={(e) =>
-                      updatePocket(idx, { allocatedRp: parseCurrencyInput(e.target.value) })
-                    }
-                    className="w-full px-2.5 py-1.5 rounded bg-surface border border-border text-xs font-mono erp-tabular-currency text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
-                  />
-                </div>
-
-                <div className="lg:col-span-2 space-y-1">
-                  <label className="text-[10px] font-mono text-text-tertiary block">
-                    Target (Rp)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={
-                      isAmountsMasked
-                        ? "•••••"
-                        : formatCurrencyInput(pocket.targetRp || 0)
-                    }
-                    readOnly={isAmountsMasked}
-                    onChange={(e) =>
-                      updatePocket(idx, { targetRp: parseCurrencyInput(e.target.value) })
-                    }
-                    className="w-full px-2.5 py-1.5 rounded bg-surface border border-border text-xs font-mono erp-tabular-currency text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
-                  />
-                </div>
-
-                <div className="lg:col-span-1 flex justify-end">
-                  <button
-                    type="button"
-                    disabled={pockets.length <= 1}
-                    onClick={() => handleRemovePocket(idx)}
-                    aria-label={`Remove ${pocket.name}`}
-                    className="p-2 rounded border border-border-subtle text-text-tertiary hover:text-delta-negative hover:border-delta-negative/40 disabled:opacity-30 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-[15px] font-display font-semibold text-text-primary tracking-tight truncate">
+                  {pocket.name}
+                </h3>
+                <span className="text-xs font-sans text-text-tertiary shrink-0">
+                  {categoryLabel}
+                </span>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-1.5 rounded-full bg-surface-subtle overflow-hidden border border-border-subtle">
+              <div className="space-y-2">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="font-display text-2xl font-semibold tracking-tight text-text-primary erp-tabular-currency">
+                    {formatRupiah(pocket.allocatedRp || 0, isAmountsMasked)}
+                  </span>
+                  <span className="text-xs font-sans text-text-tertiary erp-tabular-currency">
+                    of {formatRupiah(pocket.targetRp || 0, isAmountsMasked)}
+                  </span>
+                </div>
+
+                <div className="w-full h-1 rounded-full bg-surface-active overflow-hidden">
                   <div
-                    className="h-full bg-delta-positive transition-all duration-300"
+                    className="h-full bg-delta-positive transition-[width] duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <span className="text-[10px] font-mono text-text-tertiary whitespace-nowrap erp-tabular-currency">
-                  {pct}% of target
-                </span>
               </div>
+
+              <div className="flex items-center justify-between gap-2 text-xs pt-1">
+                {unallocatedPool > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => handleAssignRemainder(idx)}
+                    className="text-positive font-medium hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    + Fill unallocated
+                  </button>
+                ) : (
+                  <span className="text-text-tertiary erp-tabular-currency">
+                    {pct}% of target
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!requireUnmasked("Edit savings pocket")) return;
+                    setEditingPocketId(isEditing ? null : rowId);
+                  }}
+                  className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" aria-hidden="true" />
+                  <span>{isEditing ? "Done" : "Edit"}</span>
+                </button>
+              </div>
+
+              {isEditing && (
+                <div className="pt-3 border-t border-border-subtle space-y-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-sans text-text-tertiary block">
+                      Pocket Name
+                    </label>
+                    <input
+                      type="text"
+                      value={pocket.name}
+                      onChange={(e) => updatePocket(idx, { name: e.target.value })}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-border text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-sans text-text-tertiary block">
+                        Purpose
+                      </label>
+                      <select
+                        value={pocket.category}
+                        onChange={(e) =>
+                          updatePocket(idx, {
+                            category: e.target.value as SavingsPocketConfig["category"],
+                          })
+                        }
+                        className="w-full px-2 py-1.5 rounded-lg bg-canvas border border-border text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                      >
+                        {POCKET_CATEGORY_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-sans text-text-tertiary block">
+                        Allocated (Rp)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={
+                          isAmountsMasked
+                            ? "•••••"
+                            : formatCurrencyInput(pocket.allocatedRp || 0)
+                        }
+                        readOnly={isAmountsMasked}
+                        onChange={(e) =>
+                          updatePocket(idx, { allocatedRp: parseCurrencyInput(e.target.value) })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-border text-xs erp-tabular-currency text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1 space-y-1">
+                      <label className="text-[11px] font-sans text-text-tertiary block">
+                        Target (Rp)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={
+                          isAmountsMasked
+                            ? "•••••"
+                            : formatCurrencyInput(pocket.targetRp || 0)
+                        }
+                        readOnly={isAmountsMasked}
+                        onChange={(e) =>
+                          updatePocket(idx, { targetRp: parseCurrencyInput(e.target.value) })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-border text-xs erp-tabular-currency text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={pockets.length <= 1}
+                      onClick={() => handleRemovePocket(idx)}
+                      aria-label={`Remove ${pocket.name}`}
+                      className="p-2 rounded-lg border border-border text-text-tertiary hover:text-delta-negative hover:border-delta-negative/40 disabled:opacity-30 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}

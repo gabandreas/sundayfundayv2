@@ -40,3 +40,29 @@ func TestDiffStatementItemsDetectsExactMatchesDiffsMissingAndDuplicates(t *testi
 		t.Fatalf("expected PostApplyTotalRp (%d) == StatementTotalRp (%d)", res.PostApplyTotalRp, res.StatementTotalRp)
 	}
 }
+
+func TestDedupeAndBankSelfTransferAndMathVerification(t *testing.T) {
+	deduped, removed := DedupeExtractedLines([]StatementExtractedLine{
+		{DateIso: "2026-11-10", Label: "Kopi Kenangan", AmountRp: 34000, ChargeType: "FULL"},
+		{DateIso: "2026-11-10", Label: "KOPI KENANGAN", AmountRp: 34000, ChargeType: "FULL"},
+		{DateIso: "2026-11-11", Label: "TRANSFER KE REKENING SENDIRI BIBIT", AmountRp: 500000, ChargeType: "FULL"},
+	})
+	if removed != 1 || len(deduped) != 2 {
+		t.Fatalf("expected 1 overlap removed and 2 lines remaining, got removed=%d len=%d", removed, len(deduped))
+	}
+
+	res := DiffStatementItems(StatementDiffRequest{
+		Instrument:               "BANK_ACCOUNT",
+		ReportedStatementTotalRp: 34000,
+		StatementLines:           deduped,
+		ExistingItems: []ErpExistingBillItem{
+			{Id: 1, Label: "Kopi Kenangan", AmountRp: 34000, ChargeType: "FULL", IsActive: true},
+		},
+	})
+	if res.SelfTransferIgnoredCount != 1 {
+		t.Fatalf("expected SelfTransferIgnoredCount 1, got %d", res.SelfTransferIgnoredCount)
+	}
+	if !res.MathVerified {
+		t.Fatalf("expected MathVerified true when non-self-transfer total equals 34000, got var=%d", res.MathVarianceRp)
+	}
+}

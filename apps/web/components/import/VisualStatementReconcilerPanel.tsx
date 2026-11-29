@@ -1,14 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
-import { ImageUp, CheckSquare, Square, RefreshCw } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ImageUp,
+  FileKey2,
+  CheckSquare,
+  Square,
+  RefreshCw,
+  Download,
+  X,
+  CheckCircle2,
+  AlertTriangle,
+  Upload,
+  KeyRound,
+} from "lucide-react";
 import {
   applyStatementDiff,
   extractVisualStatement,
   VisualStatementDiffResponse,
 } from "@/lib/api";
 import { usePrivacyMask } from "@/context/PrivacyMaskContext";
-import { formatRupiah } from "@/lib/utils";
+import { formatCurrencyInput, formatRupiah, parseCurrencyInput } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
 
@@ -31,13 +44,25 @@ const STATUS_BADGE: Record<
     cls: "bg-caution/10 text-caution border-caution/30",
   },
   MISSING_IN_ERP: {
-    label: { en: "Missing in ERP", id: "Belum Tercatat", zh: "系统缺失" },
+    label: { en: "Missing in Ledger", id: "Belum Tercatat", zh: "系统缺失" },
     cls: "bg-urgency/10 text-urgency border-urgency/30",
   },
   DUPLICATE_IN_ERP: {
     label: { en: "Not on Statement", id: "Tidak di Tagihan", zh: "账单未见" },
     cls: "bg-surface-subtle text-text-secondary border-border-subtle",
   },
+  SELF_TRANSFER_IGNORED: {
+    label: { en: "Self-Transfer", id: "Transfer Sendiri", zh: "内部互转" },
+    cls: "bg-surface-subtle text-text-tertiary border-border-subtle",
+  },
+};
+
+const ACTION_LABEL: Record<string, Record<"en" | "id" | "zh", string>> = {
+  NONE: { en: "Synced", id: "Sinkron", zh: "已同步" },
+  UPDATE_AMOUNT: { en: "Update amount", id: "Sesuaikan nominal", zh: "更新金额" },
+  CREATE_ITEM: { en: "Add to ledger", id: "Tambahkan ke catatan", zh: "添加到账本" },
+  DEFER_TO_NEXT_CYCLE: { en: "Move to next cycle", id: "Geser ke periode depan", zh: "移至下期" },
+  IGNORE_SELF_TRANSFER: { en: "Ignored (internal move)", id: "Diabaikan (transfer internal)", zh: "已忽略(内部转账)" },
 };
 
 export function VisualStatementReconcilerPanel({
@@ -50,85 +75,279 @@ export function VisualStatementReconcilerPanel({
   const { locale } = useLanguage();
   const { toast } = useToast();
 
-  const [instrument, setInstrument] = useState<"CREDIT_CARD" | "PAYLATER" | "PERSONAL_DEBT">(
-    "CREDIT_CARD"
+  const [instrument, setInstrument] = useState<
+    "CREDIT_CARD" | "PAYLATER" | "PERSONAL_DEBT" | "BANK_ACCOUNT"
+  >("CREDIT_CARD");
+  const [inputMode, setInputMode] = useState<"screenshots" | "pdf" | "text">("screenshots");
+  const [images, setImages] = useState<Array<{ dataUrl: string; mimeType: string; name: string }>>(
+    [],
   );
+  const [pdfBase64, setPdfBase64] = useState<string | null>(null);
+  const [pdfFileName, setPdfFileName] = useState<string>("");
+  const [pdfPassword, setPdfPassword] = useState<string>("");
   const [rawText, setRawText] = useState("");
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [imageMime, setImageMime] = useState<string>("image/jpeg");
+  const [reportedTotalInput, setReportedTotalInput] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeStage, setAnalyzeStage] = useState<number>(0);
+  const [elapsedMs, setElapsedMs] = useState<number>(0);
+  const [tipIndex, setTipIndex] = useState<number>(0);
+  const [missingVisionKey, setMissingVisionKey] = useState(false);
+  const [csvFileName, setCsvFileName] = useState("");
   const [applying, setApplying] = useState(false);
   const [diffRes, setDiffRes] = useState<VisualStatementDiffResponse | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<Record<number, boolean>>({});
 
+  useEffect(() => {
+    if (!analyzing) {
+      setAnalyzeStage(0);
+      setElapsedMs(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setAnalyzeStage(1);
+    setElapsedMs(0);
+    setTipIndex(0);
+    const t1 = setTimeout(() => setAnalyzeStage(2), 450);
+    const t2 = setTimeout(() => setAnalyzeStage(3), 1800);
+    const t3 = setTimeout(() => setAnalyzeStage(4), 3800);
+    const clock = setInterval(() => {
+      setElapsedMs(Date.now() - startedAt);
+    }, 100);
+    const tipClock = setInterval(() => {
+      setTipIndex((prev) => (prev + 1) % 3);
+    }, 3200);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      clearInterval(clock);
+      clearInterval(tipClock);
+    };
+  }, [analyzing]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("instrument")?.toUpperCase();
+    if (
+      param === "CREDIT_CARD" ||
+      param === "PAYLATER" ||
+      param === "PERSONAL_DEBT" ||
+      param === "BANK_ACCOUNT"
+    ) {
+      setInstrument(param);
+    }
+  }, []);
+
   const copy =
     locale === "id"
       ? {
-          title: "Rekonsiliasi Tagihan Visual",
+          title: "Cocokkan Tagihan & Mutasi",
           subtitle:
-            "Unggah atau tempel screenshot tagihan CC / SPayLater (atau tempel teks rincian transaksi) untuk membandingkan nominal dengan catatan ERP.",
-          uploadImg: "Unggah / Tempel Screenshot Tagihan",
-          pasteHint: "Bisa langsung Ctrl+V screenshot di area ini",
-          analyze: "Analisis Tagihan",
+            "Unggah beberapa screenshot tagihan CC/PayLater (maks 8), buka PDF ber-password di memori (tidak disimpan), atau tempel teks mutasi bank untuk mencocokkan catatan dengan kenyataan.",
+          tabShots: "Screenshot (1-8)",
+          tabPdf: "PDF Tagihan",
+          tabText: "Teks / CSV",
+          uploadImg: "Pilih Screenshot (Maks 8)",
+          pasteHint: "Bisa langsung tekan Ctrl+V screenshot berurutan. Duplikat antar gambar otomatis digabung.",
+          uploadPdf: "Pilih File PDF",
+          pdfPassLabel: "Password PDF (opsional, mis. DDMMYYYY)",
+          pdfNotice: "File PDF dan password hanya dibaca di memori sementara lalu langsung dihapus.",
+          headerTotalLabel: "Total di Header Tagihan (opsional)",
+          analyze: "Cocokkan Sekarang",
           analyzing: "Memproses...",
           apply: "Terapkan Perubahan Terpilih",
           applying: "Menerapkan...",
-          stmtTotal: "Total Tagihan",
-          erpTotal: "Total di ERP",
+          exportJson: "Unduh JSON",
+          stmtTotal: "Total Terbaca",
+          erpTotal: "Tercatat di Aplikasi",
           netDelta: "Selisih Bersih",
-          colItem: "Item & Status",
+          colItem: "Transaksi & Status",
           colStmt: "Tagihan",
-          colErp: "Di ERP",
-          colAction: "Tindakan",
+          colErp: "Di Catatan",
+          colAction: "Saran Tindakan",
+          mathOk: "Hitungan cocok",
+          mathDiff: "Selisih header",
+          overlapNote: "duplikat overlap digabung",
+          selfTransferNote: "transfer sendiri diabaikan",
         }
       : locale === "zh"
         ? {
-            title: "可视化账单对账",
+            title: "账单与流水对账",
             subtitle:
-              "上传或粘贴信用卡/PayLater 账单截图（或直接粘贴明细文本），自动对比系统记录与实际账单差异。",
-            uploadImg: "上传 / 粘贴账单截图",
-            pasteHint: "支持直接在此处按 Ctrl+V 粘贴截图",
-            analyze: "解析账单差异",
+              "上传多张账单截图（最多8张）、在内存中解锁加密PDF（不保存密码），或粘贴银行流水，一键核对漏记与金额差异。",
+            tabShots: "截图 (1-8张)",
+            tabPdf: "加密 PDF",
+            tabText: "粘贴文本",
+            uploadImg: "选择截图（最多8张）",
+            pasteHint: "支持直接按 Ctrl+V 连续粘贴截图，相邻重叠行会自动合并去重。",
+            uploadPdf: "选择 PDF 文件",
+            pdfPassLabel: "PDF 密码（可选，例如生日 DDMMYYYY）",
+            pdfNotice: "PDF 与密码仅在内存中临时解析，不会保存到数据库或磁盘。",
+            headerTotalLabel: "账单汇总金额（可选核验）",
+            analyze: "开始核对差异",
             analyzing: "正在解析...",
-            apply: "应用所选差异",
+            apply: "应用所选修正",
             applying: "正在同步...",
-            stmtTotal: "账单总额",
-            erpTotal: "系统记录",
+            exportJson: "导出 JSON",
+            stmtTotal: "解析总额",
+            erpTotal: "系统已记",
             netDelta: "净差额",
-            colItem: "项目与状态",
+            colItem: "交易与状态",
             colStmt: "账单金额",
             colErp: "系统金额",
             colAction: "建议操作",
+            mathOk: "总额核验一致",
+            mathDiff: "账单总额差异",
+            overlapNote: "条重叠行已合并",
+            selfTransferNote: "条内部转账已忽略",
           }
         : {
-            title: "Visual Statement Reconciliation",
+            title: "Statement & Bank Reconciliation",
             subtitle:
-              "Upload or paste a credit card or PayLater screenshot (or paste statement rows) to compare billed items against ERP records.",
-            uploadImg: "Upload / Paste Screenshot",
-            pasteHint: "Supports Ctrl+V screenshot paste directly below",
-            analyze: "Analyze Statement",
-            analyzing: "Analyzing...",
-            apply: "Apply Selected Diffs",
+              "Upload up to 8 statement screenshots, unlock a password-protected PDF in memory only, or paste statement text to match against recorded entries.",
+            tabShots: "Screenshots (1-8)",
+            tabPdf: "Password PDF",
+            tabText: "Paste Text",
+            uploadImg: "Select Screenshots (Max 8)",
+            pasteHint: "Paste screenshots directly with Ctrl+V. Overlapping rows across screenshots are merged.",
+            uploadPdf: "Choose PDF File",
+            pdfPassLabel: "PDF Password (optional, e.g. DDMMYYYY)",
+            pdfNotice: "Your PDF and password stay in temporary memory only and are never saved.",
+            headerTotalLabel: "Statement Total Check (optional)",
+            analyze: "Match & Compare",
+            analyzing: "Processing...",
+            apply: "Apply Selected Fixes",
             applying: "Applying...",
+            exportJson: "Download JSON",
             stmtTotal: "Statement Total",
-            erpTotal: "ERP Recorded",
-            netDelta: "Net Delta",
+            erpTotal: "Recorded in Ledger",
+            netDelta: "Net Difference",
             colItem: "Item & Status",
             colStmt: "Statement",
-            colErp: "ERP",
-            colAction: "Action",
+            colErp: "In Ledger",
+            colAction: "Suggested Fix",
+            mathOk: "Math matches header",
+            mathDiff: "Header variance",
+            overlapNote: "overlapping rows merged",
+            selfTransferNote: "internal transfers ignored",
           };
 
-  const handleImageFile = (file: File) => {
+  const optimizeScreenshotDataUrl = (
+    rawDataUrl: string,
+    originalMime: string,
+    originalBytes: number,
+  ): Promise<{ dataUrl: string; mimeType: string }> =>
+    new Promise((resolve) => {
+      if (typeof window === "undefined" || typeof Image === "undefined") {
+        resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 1600;
+        const needsScale = img.width > maxSide || img.height > maxSide;
+        const needsCompress = originalBytes > 220_000 || originalMime === "image/png";
+        if (!needsScale && !needsCompress) {
+          resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+          return;
+        }
+        const scale = needsScale ? Math.min(maxSide / img.width, maxSide / img.height) : 1;
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.86);
+        if (compressed.length < rawDataUrl.length || needsScale) {
+          resolve({ dataUrl: compressed, mimeType: "image/jpeg" });
+        } else {
+          resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+        }
+      };
+      img.onerror = () => resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+      img.src = rawDataUrl;
+    });
+
+  const appendImageFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result) return;
+      const optimized = await optimizeScreenshotDataUrl(
+        result,
+        file.type || "image/jpeg",
+        file.size,
+      );
+      setImages((prev) => {
+        if (prev.length >= 8) {
+          toast({
+            title: copy.title,
+            description:
+              locale === "id"
+                ? "Maksimal 8 screenshot per sesi."
+                : locale === "zh"
+                  ? "单次最多上传 8 张截图。"
+                  : "Maximum 8 screenshots per batch.",
+            variant: "warning",
+          });
+          return prev;
+        }
+        return [
+          ...prev,
+          {
+            dataUrl: optimized.dataUrl,
+            mimeType: optimized.mimeType,
+            name: file.name || `shot-${prev.length + 1}`,
+          },
+        ];
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePdfFile = (file: File) => {
+    if (file.size > 6_000_000) {
+      toast({
+        title: copy.title,
+        description: "PDF file must be under 6 MB.",
+        variant: "error",
+      });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       if (result) {
-        setImagePreview(result);
-        setImageMime(file.type || "image/jpeg");
+        setPdfBase64(result);
+        setPdfFileName(file.name);
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleTextFile = async (file: File) => {
+    if (file.size > 2_000_000) {
+      toast({
+        title: copy.title,
+        description: "CSV or TXT statement file must be under 2 MB.",
+        variant: "error",
+      });
+      return;
+    }
+    const content = (await file.text()).replace(/^\uFEFF/, "").trim();
+    if (content) {
+      setRawText(content);
+      setCsvFileName(file.name);
+      setMissingVisionKey(false);
+    }
   };
 
   const handlePaste = (e: React.ClipboardEvent) => {
@@ -139,37 +358,65 @@ export function VisualStatementReconcilerPanel({
         const file = item.getAsFile();
         if (file) {
           e.preventDefault();
-          handleImageFile(file);
+          setInputMode("screenshots");
+          appendImageFile(file);
           return;
         }
       }
     }
   };
 
+  const canAnalyze =
+    !analyzing &&
+    ((inputMode === "screenshots" && images.length > 0) ||
+      (inputMode === "pdf" && Boolean(pdfBase64)) ||
+      (inputMode === "text" && Boolean(rawText.trim())));
+
   const runAnalyze = async () => {
-    if (!imagePreview && !rawText.trim()) return;
+    if (!canAnalyze) return;
     setAnalyzing(true);
+    setMissingVisionKey(false);
+    const reportedVal = parseCurrencyInput(reportedTotalInput);
     const res = await extractVisualStatement({
       month,
       year,
       instrument,
-      imageBase64: imagePreview || undefined,
-      mimeType: imagePreview ? imageMime : undefined,
-      rawText: rawText.trim() || undefined,
+      ...(inputMode === "screenshots" && images.length > 0
+        ? { images: images.map((im) => ({ imageBase64: im.dataUrl, mimeType: im.mimeType })) }
+        : {}),
+      ...(inputMode === "pdf" && pdfBase64
+        ? { pdfBase64, pdfPassword: pdfPassword || undefined }
+        : {}),
+      ...(inputMode === "text" && rawText.trim() ? { rawText: rawText.trim() } : {}),
+      ...(reportedVal > 0 ? { reportedStatementTotalRp: reportedVal } : {}),
     });
     setAnalyzing(false);
     if (!res.success || !res.data) {
+      const errText = res.error || "Unable to read statement.";
+      const isMissingKey =
+        errText.includes("VISION_KEY_MISSING") ||
+        /Gemini API key/i.test(errText);
+      const cleanMsg = errText.replace("[VISION_KEY_MISSING]", "").trim();
+      setMissingVisionKey(isMissingKey);
       toast({
         title: copy.title,
-        description: res.error || "Unable to analyze statement.",
-        variant: "error",
+        description: cleanMsg,
+        variant: isMissingKey ? "warning" : "error",
       });
       return;
     }
     setDiffRes(res.data);
+    if (!reportedTotalInput && res.data.detectedStatementTotalRp && res.data.detectedStatementTotalRp > 0) {
+      setReportedTotalInput(formatCurrencyInput(res.data.detectedStatementTotalRp));
+    }
     const nextSel: Record<number, boolean> = {};
     res.data.diff.entries.forEach((entry, idx) => {
-      if (entry.suggestedAction !== "NONE") nextSel[idx] = true;
+      if (
+        entry.suggestedAction !== "NONE" &&
+        entry.suggestedAction !== "IGNORE_SELF_TRANSFER"
+      ) {
+        nextSel[idx] = true;
+      }
     });
     setSelectedIdx(nextSel);
   };
@@ -178,7 +425,12 @@ export function VisualStatementReconcilerPanel({
     if (!diffRes) return;
     const actions = diffRes.diff.entries
       .map((entry, idx) => ({ entry, idx }))
-      .filter(({ entry, idx }) => selectedIdx[idx] && entry.suggestedAction !== "NONE")
+      .filter(
+        ({ entry, idx }) =>
+          selectedIdx[idx] &&
+          entry.suggestedAction !== "NONE" &&
+          entry.suggestedAction !== "IGNORE_SELF_TRANSFER",
+      )
       .map(({ entry }) => {
         const act = entry.suggestedAction as "UPDATE_AMOUNT" | "CREATE_ITEM" | "DEFER_TO_NEXT_CYCLE";
         return {
@@ -188,7 +440,7 @@ export function VisualStatementReconcilerPanel({
           amountRp: entry.statementLine?.amountRp ?? entry.existingItem?.amountRp ?? 0,
           dateIso: entry.statementLine?.dateIso,
           chargeType: (["FULL", "INSTALLMENT", "RECURRING"].includes(
-            entry.statementLine?.chargeType || ""
+            entry.statementLine?.chargeType || "",
           )
             ? entry.statementLine?.chargeType
             : "FULL") as "FULL" | "INSTALLMENT" | "RECURRING",
@@ -216,11 +468,30 @@ export function VisualStatementReconcilerPanel({
     }
     toast({
       title: copy.title,
-      description: `Applied ${res.appliedCount ?? actions.length} changes cleanly.`,
+      description: `Applied ${res.appliedCount ?? actions.length} updates.`,
       variant: "success",
     });
+    window.dispatchEvent(new Event("erp:data-mutated"));
     onApplied?.();
     await runAnalyze();
+  };
+
+  const handleDownloadJson = () => {
+    if (!diffRes) return;
+    const payload = {
+      period: `${diffRes.month}/${diffRes.year}`,
+      instrument: diffRes.instrument,
+      sourceMode: diffRes.sourceMode,
+      statementTotalRp: diffRes.diff.statementTotalRp,
+      extractedLines: diffRes.extractedLines,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `statement-${diffRes.instrument.toLowerCase()}-${diffRes.year}-${String(diffRes.month).padStart(2, "0")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -240,74 +511,416 @@ export function VisualStatementReconcilerPanel({
           onChange={(e) => setInstrument(e.target.value as any)}
           className="px-3 py-1.5 rounded border border-border bg-canvas text-xs font-sans text-text-primary"
         >
-          <option value="CREDIT_CARD">Credit Card</option>
+          <option value="CREDIT_CARD">
+            {locale === "id" ? "Kartu Kredit" : locale === "zh" ? "信用卡" : "Credit Card"}
+          </option>
           <option value="PAYLATER">SPayLater / PayLater</option>
-          <option value="PERSONAL_DEBT">Personal Loan</option>
+          <option value="BANK_ACCOUNT">
+            {locale === "id" ? "Mutasi Rekening Bank" : locale === "zh" ? "银行账户流水" : "Bank Statement"}
+          </option>
+          <option value="PERSONAL_DEBT">
+            {locale === "id" ? "Pinjaman Pribadi" : locale === "zh" ? "个人借款" : "Personal Loan"}
+          </option>
         </select>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 rounded-md border border-dashed border-border-strong bg-surface-subtle/30 p-4 flex flex-col justify-between gap-3">
-          <div className="space-y-2">
-            <label className="erp-btn-secondary inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer">
-              <ImageUp className="w-4 h-4 text-accent" />
-              <span>{copy.uploadImg}</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handleImageFile(file);
-                }}
-              />
-            </label>
-            <p className="text-[11px] font-sans text-text-tertiary">{copy.pasteHint}</p>
-          </div>
+      {/* Mode Tabs */}
+      <div className="inline-flex flex-wrap p-0.5 rounded-lg bg-surface-subtle border border-border-subtle gap-0.5">
+        {(
+          [
+            { key: "screenshots", label: copy.tabShots },
+            { key: "pdf", label: copy.tabPdf },
+            { key: "text", label: copy.tabText },
+          ] as const
+        ).map((tb) => (
+          <button
+            key={tb.key}
+            type="button"
+            data-compact="true"
+            onClick={() => setInputMode(tb.key)}
+            className={`px-3 py-1 rounded-md text-xs font-sans font-medium cursor-pointer transition-colors ${
+              inputMode === tb.key
+                ? "bg-surface text-text-primary shadow-xs"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            {tb.label}
+          </button>
+        ))}
+      </div>
 
-          {imagePreview && (
-            <div className="space-y-2">
-              <img
-                src={imagePreview}
-                alt="Statement screenshot preview"
-                className="max-h-40 rounded border border-border-subtle object-contain bg-canvas"
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-7 rounded-md border border-dashed border-border-strong bg-surface-subtle/30 p-4 space-y-3">
+          {inputMode === "screenshots" && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="erp-btn-secondary inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer">
+                  <ImageUp className="w-4 h-4 text-accent" />
+                  <span>{copy.uploadImg}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      for (const f of Array.from(e.target.files ?? [])) {
+                        appendImageFile(f);
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {images.length > 0 && (
+                  <span className="text-[11px] font-mono tabular-nums text-text-secondary">
+                    {images.length}/8
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] font-sans text-text-tertiary">{copy.pasteHint}</p>
+              {images.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  {images.map((im, i) => (
+                    <div
+                      key={i}
+                      className={`relative overflow-hidden rounded border bg-canvas p-1 transition-colors ${
+                        analyzing ? "border-accent/60" : "border-border-subtle"
+                      }`}
+                    >
+                      <img
+                        src={im.dataUrl}
+                        alt={im.name}
+                        className="h-24 w-full object-contain rounded"
+                      />
+                      {analyzing && <div className="erp-thumb-scan" aria-hidden="true" />}
+                      {!analyzing && (
+                        <button
+                          type="button"
+                          data-compact="true"
+                          onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
+                          className="absolute top-1 right-1 p-0.5 rounded bg-surface/90 text-text-secondary hover:text-urgency cursor-pointer"
+                          aria-label="Remove screenshot"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {inputMode === "pdf" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="erp-btn-secondary inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer">
+                  <FileKey2 className="w-4 h-4 text-accent" />
+                  <span>{copy.uploadPdf}</span>
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handlePdfFile(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {pdfFileName && (
+                  <span className="text-xs font-sans text-text-primary">{pdfFileName}</span>
+                )}
+              </div>
+              <div>
+                <label className="block text-[11px] font-sans text-text-tertiary mb-1">
+                  {copy.pdfPassLabel}
+                </label>
+                <input
+                  type="password"
+                  value={pdfPassword}
+                  onChange={(e) => setPdfPassword(e.target.value)}
+                  placeholder="Optional PDF password"
+                  className="w-full max-w-xs px-3 py-1.5 rounded border border-border bg-canvas text-xs font-sans text-text-primary"
+                />
+              </div>
+              <p className="text-[11px] font-sans text-text-tertiary">{copy.pdfNotice}</p>
+            </div>
+          )}
+
+          {inputMode === "text" && (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="erp-btn-secondary inline-flex items-center gap-2 px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-accent" />
+                  <span>
+                    {locale === "id"
+                      ? "Pilih File CSV / TXT"
+                      : locale === "zh"
+                        ? "上传 CSV / TXT"
+                        : "Upload CSV / TXT"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".csv,.txt,text/csv,text/plain"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleTextFile(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {csvFileName && (
+                  <span className="text-xs font-sans text-text-secondary">{csvFileName}</span>
+                )}
+              </div>
+              <textarea
+                rows={5}
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                placeholder="Paste statement rows or upload KlikBCA / Mandiri / Permata CSV (e.g. 24/11 BIAYA E-BILLING Rp 5.000)..."
+                className="w-full rounded-md border border-border bg-canvas p-3 text-xs font-sans text-text-primary placeholder:text-text-disabled focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
               />
-              <button
-                type="button"
-                data-compact="true"
-                onClick={() => setImagePreview(null)}
-                className="text-[11px] font-sans text-urgency hover:underline cursor-pointer"
-              >
-                Clear image
-              </button>
             </div>
           )}
         </div>
 
-        <div className="lg:col-span-7 flex flex-col gap-3">
-          <textarea
-            rows={4}
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            placeholder="Paste statement rows or OCR text (e.g. 24/11 BIAYA E-BILLING Rp 5.000)..."
-            className="w-full rounded-md border border-border bg-canvas p-3 text-xs font-sans text-text-primary placeholder:text-text-disabled focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
-          />
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              disabled={analyzing || (!imagePreview && !rawText.trim())}
-              onClick={runAnalyze}
-              className="erp-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 rounded text-xs font-sans font-medium cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? "animate-spin" : ""}`} />
-              <span>{analyzing ? copy.analyzing : copy.analyze}</span>
-            </button>
+        <div className="lg:col-span-5 rounded-md border border-border-subtle bg-surface-subtle/20 p-4 space-y-3">
+          <div>
+            <label className="block text-[11px] font-sans text-text-tertiary mb-1">
+              {copy.headerTotalLabel}
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={reportedTotalInput}
+              onChange={(e) => setReportedTotalInput(formatCurrencyInput(e.target.value))}
+              placeholder="Rp 0"
+              className="w-full px-3 py-1.5 rounded border border-border bg-canvas text-xs font-mono tabular-nums text-text-primary"
+            />
           </div>
+
+          <button
+            type="button"
+            disabled={!canAnalyze}
+            onClick={runAnalyze}
+            className="erp-btn-primary w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded text-xs font-sans font-medium cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${analyzing ? "animate-spin" : ""}`} />
+            <span>{analyzing ? copy.analyzing : copy.analyze}</span>
+          </button>
         </div>
       </div>
 
+      {missingVisionKey && (
+        <div
+          role="alert"
+          className="erp-callout-caution erp-section-reveal rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <KeyRound className="w-4 h-4 text-caution shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-sans font-semibold text-text-primary">
+                {locale === "id"
+                  ? "Kunci Gemini API belum diisi untuk scan screenshot"
+                  : locale === "zh"
+                    ? "尚未配置用于识别截图的 Gemini API Key"
+                    : "Gemini API key required to scan statement screenshots"}
+              </div>
+              <p className="font-sans text-text-secondary leading-relaxed">
+                {locale === "id"
+                  ? "Simpan Gemini API Key Anda di Preferensi -> Tampilan, Akun & AI -> Marquee AI. Mode PDF ber-password dan CSV / Teks langsung jalan tanpa API key."
+                  : locale === "zh"
+                    ? "请在 偏好设置 -> 显示、账户与 AI -> Marquee AI 中填写 Gemini API Key。加密 PDF 与 CSV/文本对账无需 API Key 即可直接使用。"
+                    : "Save your Gemini API key in Preferences -> Display, Account & AI -> Marquee AI. Password PDF and CSV / Paste Text work immediately without an API key."}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/preferences?sub=display#marquee-ai-settings"
+              className="erp-btn-primary px-3 py-1.5 rounded text-xs font-sans font-medium whitespace-nowrap"
+            >
+              {locale === "id"
+                ? "Isi Gemini API Key"
+                : locale === "zh"
+                  ? "去填写 API Key"
+                  : "Open AI Key Settings"}
+            </Link>
+            <button
+              type="button"
+              data-compact="true"
+              onClick={() => {
+                setMissingVisionKey(false);
+                setInputMode("pdf");
+              }}
+              className="erp-btn-secondary px-2.5 py-1.5 rounded text-xs font-sans font-medium cursor-pointer"
+            >
+              {copy.tabPdf}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {analyzing && (
+        <div
+          aria-live="polite"
+          className="erp-section-reveal rounded-lg border border-border bg-surface-subtle/40 p-4 space-y-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+              <span className="font-semibold text-text-primary">
+                {inputMode === "screenshots"
+                  ? locale === "id"
+                    ? `Memindai ${images.length} screenshot tagihan`
+                    : locale === "zh"
+                      ? `正在识别 ${images.length} 张账单截图`
+                      : `Scanning ${images.length} statement ${images.length === 1 ? "screenshot" : "screenshots"}`
+                  : inputMode === "pdf"
+                    ? locale === "id"
+                      ? "Membaca PDF tagihan di memori"
+                      : locale === "zh"
+                        ? "正在内存中解析 PDF 账单"
+                        : "Parsing PDF statement in memory"
+                    : locale === "id"
+                      ? "Mencocokkan baris teks / CSV"
+                      : locale === "zh"
+                        ? "正在核对文本 / CSV 流水"
+                        : "Matching pasted text / CSV rows"}
+              </span>
+            </div>
+            <span className="font-mono tabular-nums text-[11px] px-2 py-0.5 rounded border border-border-subtle bg-canvas text-text-secondary">
+              {(elapsedMs / 1000).toFixed(1)}s
+            </span>
+          </div>
+
+          <div className="relative h-1 w-full rounded-full overflow-hidden bg-surface">
+            <div className="erp-scan-bar h-full rounded-full bg-accent" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {(locale === "id"
+              ? [
+                  "1. Optimalkan gambar di memori",
+                  "2. Ekstrak baris & nominal tagihan",
+                  "3. Gabungkan baris overlap",
+                  "4. Cocokkan dengan catatan ledger",
+                ]
+              : locale === "zh"
+                ? [
+                    "1. 内存中优化文件",
+                    "2. 提取交易明细与总额",
+                    "3. 合并相邻截图重叠行",
+                    "4. 与系统账本逐笔核对",
+                  ]
+                : [
+                    "1. Optimize file in memory",
+                    "2. Extract merchant rows & totals",
+                    "3. Merge overlapping rows",
+                    "4. Match against ledger entries",
+                  ]
+            ).map((stepLabel, idx) => {
+              const stepNum = idx + 1;
+              const isDone = analyzeStage > stepNum;
+              const isActive = analyzeStage === stepNum;
+              return (
+                <div
+                  key={stepLabel}
+                  className={`flex items-center gap-2 rounded-md border px-2.5 py-2 text-[11px] font-sans transition-colors ${
+                    isDone
+                      ? "border-delta-positive/30 bg-delta-positive/5 text-text-primary"
+                      : isActive
+                        ? "border-accent/50 bg-surface text-text-primary font-medium"
+                        : "border-border-subtle bg-canvas/50 text-text-tertiary"
+                  }`}
+                >
+                  {isDone ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-delta-positive shrink-0" />
+                  ) : (
+                    <span
+                      className={`h-2 w-2 rounded-full shrink-0 ${
+                        isActive ? "bg-accent animate-pulse" : "bg-border-strong"
+                      }`}
+                    />
+                  )}
+                  <span className="truncate">{stepLabel}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="text-[11px] font-sans text-text-tertiary border-t border-border-subtle/70 pt-2">
+            {(locale === "id"
+              ? [
+                  "Tips: Anda bisa tempel langsung beberapa screenshot berurutan dengan Ctrl+V.",
+                  "Tips: Baris yang terpotong atau muncul dua kali di dua screenshot otomatis digabung.",
+                  "Tips: Pembayaran tagihan bulan lalu (CR / Payment Thank You) dan transfer sendiri otomatis disaring.",
+                ]
+              : locale === "zh"
+                ? [
+                    "提示：可直接按 Ctrl+V 连续粘贴多张账单截图。",
+                    "提示：相邻截图之间的重复交易行会自动去重合并。",
+                    "提示：还款记录与本人账户互转会自动过滤，避免重复计入。",
+                  ]
+                : [
+                    "Tip: Paste consecutive screenshots directly with Ctrl+V.",
+                    "Tip: Rows that repeat across scrolled screenshots are automatically merged.",
+                    "Tip: Credit repayments and internal self-transfers are filtered out automatically.",
+                  ])[tipIndex]}
+          </div>
+        </div>
+      )}
+
       {diffRes && (
-        <div className="space-y-4 pt-2 border-t border-border-subtle">
+        <div className="space-y-4 pt-3 border-t border-border-subtle">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+            <div className="flex flex-wrap items-center gap-2">
+              {typeof diffRes.elapsedMs === "number" && diffRes.elapsedMs > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border-subtle bg-surface-subtle text-text-secondary font-mono tabular-nums text-[11px]">
+                  {diffRes.extractedLines.length}{" "}
+                  {locale === "id" ? "baris" : locale === "zh" ? "条" : "rows"} ·{" "}
+                  {(diffRes.elapsedMs / 1000).toFixed(1)}s
+                </span>
+              )}
+              {diffRes.diff.reportedStatementTotalRp ? (
+                diffRes.diff.mathVerified ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-delta-positive/10 text-delta-positive">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{copy.mathOk}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-caution/10 text-caution">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>
+                      {copy.mathDiff}: {maskRp(diffRes.diff.mathVarianceRp)}
+                    </span>
+                  </span>
+                )
+              ) : null}
+              {diffRes.diff.overlapRemovedCount > 0 && (
+                <span className="text-text-tertiary font-mono tabular-nums">
+                  {diffRes.diff.overlapRemovedCount} {copy.overlapNote}
+                </span>
+              )}
+              {diffRes.diff.selfTransferIgnoredCount > 0 && (
+                <span className="text-text-tertiary font-mono tabular-nums">
+                  {diffRes.diff.selfTransferIgnoredCount} {copy.selfTransferNote}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-compact="true"
+              onClick={handleDownloadJson}
+              className="erp-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-sans font-medium cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{copy.exportJson}</span>
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div className="rounded border border-border-subtle bg-surface-subtle/40 p-3">
               <div className="font-sans text-text-tertiary">{copy.stmtTotal}</div>
@@ -351,7 +964,11 @@ export function VisualStatementReconcilerPanel({
               <tbody className="divide-y divide-border-subtle">
                 {diffRes.diff.entries.map((entry, idx) => {
                   const badge = STATUS_BADGE[entry.status] ?? STATUS_BADGE.MATCHED;
-                  const canSelect = entry.suggestedAction !== "NONE";
+                  const canSelect =
+                    entry.suggestedAction !== "NONE" &&
+                    entry.suggestedAction !== "IGNORE_SELF_TRANSFER";
+                  const actText =
+                    ACTION_LABEL[entry.suggestedAction]?.[locale] ?? entry.suggestedAction;
                   return (
                     <tr key={idx} className="hover:bg-surface-hover/50">
                       <td className="py-2 px-3">
@@ -384,14 +1001,19 @@ export function VisualStatementReconcilerPanel({
                             {badge.label[locale]}
                           </span>
                         </div>
+                        {entry.statementLine?.dateIso && (
+                          <div className="text-[11px] font-mono tabular-nums text-text-tertiary">
+                            {entry.statementLine.dateIso}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums text-text-primary">
-                        {entry.statementLine ? maskRp(entry.statementLine.amountRp) : "—"}
+                        {entry.statementLine ? maskRp(entry.statementLine.amountRp) : "-"}
                       </td>
                       <td className="py-2 px-3 text-right font-mono tabular-nums text-text-secondary">
-                        {entry.existingItem ? maskRp(entry.existingItem.amountRp) : "—"}
+                        {entry.existingItem ? maskRp(entry.existingItem.amountRp) : "-"}
                       </td>
-                      <td className="py-2 px-3 text-text-secondary">{entry.suggestedAction}</td>
+                      <td className="py-2 px-3 text-text-secondary">{actText}</td>
                     </tr>
                   );
                 })}
@@ -404,9 +1026,10 @@ export function VisualStatementReconcilerPanel({
               type="button"
               disabled={
                 applying ||
-                !Object.entries(selectedIdx).some(
-                  ([k, v]) => v && diffRes.diff.entries[Number(k)]?.suggestedAction !== "NONE"
-                )
+                !Object.entries(selectedIdx).some(([k, v]) => {
+                  const act = diffRes.diff.entries[Number(k)]?.suggestedAction;
+                  return v && act && act !== "NONE" && act !== "IGNORE_SELF_TRANSFER";
+                })
               }
               onClick={runApply}
               className="erp-btn-primary px-4 py-1.5 rounded text-xs font-sans font-medium cursor-pointer disabled:opacity-50"

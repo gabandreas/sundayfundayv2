@@ -478,7 +478,7 @@ export function WishlistVaultTable({
                             ? "Mark as Ready"
                             : "Mark as Planning"
                         }
-                        className="px-1.5 py-0.5 rounded text-[10px] font-mono text-text-tertiary hover:text-text-secondary hover:bg-surface-subtle transition-colors cursor-pointer shrink-0"
+                        className="px-1.5 py-0.5 rounded text-[10px] font-sans text-text-tertiary hover:text-text-secondary hover:bg-surface-subtle transition-colors cursor-pointer shrink-0"
                       >
                         {item.status === "PLANNING" ? "Set Ready" : "Set Plan"}
                       </button>

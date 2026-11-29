@@ -413,7 +413,7 @@ export function OneOffCommitmentsPanel({
       {showForm && !isLocked && (
         <form
           onSubmit={handleSave}
-          className="rounded-lg border border-border bg-canvas p-4 space-y-4"
+          className="rounded-lg border border-border bg-canvas p-4 space-y-4 erp-section-reveal"
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>

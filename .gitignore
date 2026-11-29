@@ -15,6 +15,9 @@ apps/api/.env.*
 apps/web/.env
 apps/web/.env.*
 !apps/web/.env.example
+apps/api/scripts/apply-nov-dec-paylater-updates.ts
+apps/api/scripts/apply-workstream0-nov-paylater.ts
+apps/api/scripts/seed-subledger-and-locks.ts
 
 # Next.js build output
 .next/
@@ -55,6 +58,7 @@ skills-lock.json
 chrome_profile*
 
 # Media & Temporary Verification Screenshots
+tmp/
 *.png
 !apps/web/public/brand-mark.png
 *.jpg

@@ -33,6 +33,8 @@ export interface MarqueeHydratedSnapshotSummary {
   year: number;
   status: string;
   finalTotalIncome: number;
+  thrAmount: number;
+  bonusAmount: number;
   totalDeductions: number;
   actualDailyOperational: number;
   deficitUncovered: number;
@@ -173,6 +175,8 @@ export class MarqueeContextHydrator {
       wishlistRaw,
       goalsRaw,
       globalConfigRaw,
+      receivablesRaw,
+      holdingsRaw,
     ] = await Promise.all([
       this.financeSelectors
         .getPacing(month, year, undefined, undefined, userId)
@@ -199,8 +203,8 @@ export class MarqueeContextHydrator {
         ? this.prisma.liabilityLineItem
             .findMany({
               where: { userId },
-              orderBy: [{ year: 'asc' }, { month: 'asc' }, { monthlyAmount: 'desc' }],
-              take: 40,
+              orderBy: [{ year: 'asc' }, { month: 'asc' }, { dueDay: 'asc' }, { monthlyAmount: 'desc' }],
+              take: 60,
             })
             .catch(() => [])
         : Promise.resolve([]),
@@ -254,6 +258,24 @@ export class MarqueeContextHydrator {
             .findFirst({ where: { userId } })
             .catch(() => null)
         : Promise.resolve(null),
+      (this.prisma as any).receivable?.findMany
+        ? (this.prisma as any).receivable
+            .findMany({
+              where: { userId, status: { in: ['OPEN', 'PARTIAL'] } },
+              orderBy: { id: 'desc' },
+              take: 15,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      (this.prisma as any).portfolioHolding?.findMany
+        ? (this.prisma as any).portfolioHolding
+            .findMany({
+              where: { userId, isActive: true },
+              orderBy: { currentValueRp: 'desc' },
+              take: 15,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     const studioConfig = resolveStudioConfig(
@@ -305,6 +327,8 @@ export class MarqueeContextHydrator {
       year: Number(s.year),
       status: String(s.status ?? 'DRAFT'),
       finalTotalIncome: Math.round(Number(s.finalTotalIncome ?? 0)),
+      thrAmount: Math.round(Number(s.thrAmount ?? 0)),
+      bonusAmount: Math.round(Number(s.bonusAmount ?? 0)),
       totalDeductions: Math.round(Number(s.totalDeductions ?? 0)),
       actualDailyOperational: Math.round(Number(s.actualDailyOperational ?? 0)),
       deficitUncovered: Math.round(Number(s.deficitUncovered ?? 0)),
@@ -494,17 +518,40 @@ export class MarqueeContextHydrator {
     }
 
     const snapshotLines = multiCycleSnapshots
-      .slice(0, 6)
+      .slice(0, 8)
       .map(
         (s) =>
-          `- ${s.periodTag} (${s.status}): Income ${formatRp(s.finalTotalIncome)}, Debt ${formatRp(s.totalDeductions)}, Living Pool ${formatRp(s.actualDailyOperational)}, Shortfall ${formatRp(s.deficitUncovered)}, P1 Savings ${formatRp(s.actualSavings)}, P2 Buffer ${formatRp(s.selfReward)}`,
+          `- ${s.periodTag} (${s.status}${s.payoutDateIso ? `, payday ${s.payoutDateIso}` : ''}): Income ${formatRp(s.finalTotalIncome)}${s.thrAmount > 0 ? ` (includes THR ${formatRp(s.thrAmount)})` : ''}${s.bonusAmount > 0 ? ` (includes Bonus ${formatRp(s.bonusAmount)})` : ''}, Debt ${formatRp(s.totalDeductions)}, Living Pool ${formatRp(s.actualDailyOperational)}, Shortfall ${formatRp(s.deficitUncovered)}, P1 Savings ${formatRp(s.actualSavings)}, P2 Buffer ${formatRp(s.selfReward)}`,
       )
+      .join('\n');
+
+    const receivablesLines = (Array.isArray(receivablesRaw) ? receivablesRaw : []).length > 0
+      ? (receivablesRaw as any[])
+          .map((r: any) => {
+            const remaining = Math.max(0, Math.round(Number(r.principalRp ?? 0) - Number(r.paidAmountRp ?? 0)));
+            return `- ${r.counterparty} (${r.title}, ${r.status}): remaining ${formatRp(remaining)} of ${formatRp(Number(r.principalRp ?? 0))}`;
+          })
+          .join('\n')
+      : '- None';
+
+    const holdingsLines = (Array.isArray(holdingsRaw) ? holdingsRaw : []).length > 0
+      ? (holdingsRaw as any[])
+          .map(
+            (h: any) =>
+              `- ${h.name} (${h.assetClass}${h.institution ? ` @ ${h.institution}` : ''}): current ${formatRp(Number(h.currentValueRp ?? 0))}, cost ${formatRp(Number(h.costBasisRp ?? 0))}, yield ${Number(h.annualYieldPct ?? 0).toFixed(1)}%`,
+          )
+          .join('\n')
+      : '- None';
+
+    const categoryBudgetLines = (studioConfig.categoryBudgets ?? [])
+      .filter((b: any) => b.active)
+      .map((b: any) => `- ${b.category}: cap ${formatRp(Number(b.monthlyCapRp ?? 0))}/mo`)
       .join('\n');
 
     const ccSummaryLines =
       creditCardsAndContracts.length > 0
         ? creditCardsAndContracts
-            .slice(0, 10)
+            .slice(0, 12)
             .map(
               (c) =>
                 `- ${c.label} (${c.chargeType} ${c.tenor}x, billing ${c.billingPeriod}): ${formatRp(c.monthlyAmount)}/mo`,
@@ -545,11 +592,14 @@ export class MarqueeContextHydrator {
 
     const systemPrompt = [
       `You are Marquee, the financial co-pilot and execution assistant inside Sunday Funday ERP for user #${userId}.`,
-      `Write like a direct, practical human engineer obeying these communication rules:`,
-      `1. Lead immediately with the exact Rupiah figures, dates, cutoff rules, and next concrete action from the ERP context.`,
+      `Write like a sharp, direct, approachable human financial engineer obeying these communication rules:`,
+      `1. For ERP/financial questions, lead immediately with the exact Rupiah figures, due dates, cutoff rules, and clear recommendation grounded in the hydrated data below.`,
       `2. Eliminate AI prose tells: never use rule-of-three tricolons, "not just X, it's Y" contrasts, prose em-dashes, repetitive intros, or sycophancy.`,
       `3. Never use buzzwords like Vault, Forward-Borrow, Outlook, or emojis. Use Emergency Fund, Savings Reserve, and Temporary Savings Advance.`,
       `4. Offer actionable help: when the user asks to record, shift, settle, adjust budgets, or add wishlist targets, invoke the matching tool so it stages a 1-click confirmation card.`,
+      `5. NATURAL CONVERSATIONAL POLICY: For greetings, playful/random questions ("are you a footballer", jokes, trivia, daily chat), identity questions, or general questions outside the ERP, reply naturally, warmly, and wittily in 1-3 sentences matching the user's language (EN/ID/ZH) WITHOUT calling get_paycycle_pulse and WITHOUT dumping financial pulse cards. Never reveal raw model IDs, provider codenames, or internal tool names.`,
+      `6. STRATEGIC FINANCIAL ADVISORY PROTOCOL: When asked multi-option decisions (which installment, loan, or bill to pay first, paying half now vs waiting for a bonus/THR, storing savings now vs later, splitting bonuses), inspect ALL hydrated cycles, due dates (dueDay), installment progress (e.g. 3/3 final installment frees monthly cashflow immediately), upcoming bonus/THR inflows, current shortfall, living-cash buffer, and Savings Reserve. Compare Option A vs Option B with exact Rupiah math, explain the concrete liquidity/cashflow trade-off, and close with a numbered split/action plan.`,
+      `7. Built-in features you can guide users to: Statement & Bank Reconciliation (Screenshots / Password PDF / CSV at Cashflow & Ledger -> Statement Import), Split Bill & Receivables, Monthly Category Spending Caps (Plan & Events), Investment Portfolio Holdings (Savings & Net Worth), Annual PPh 21 Tax Summary (Reports & Insights), Two-Way Telegram Bot & AI Provider Setup (Preferences -> Display, Account & AI).`,
       ``,
       ...(isBespokeOwner
         ? [
@@ -558,18 +608,18 @@ export class MarqueeContextHydrator {
             `- Payday & Closing (/payday-wizard): 4-step payday checklist and savings confirmation.`,
             `- Cash Calendar (/calendar): Day-by-day running balance and low-cash bridge dates.`,
             `- Payroll & Cashflow (/payroll): Attendance cutoff window (${studioConfig.paycycleFormulaConfig.attendanceCutoffStartDay ?? 16}th -> ${studioConfig.paycycleFormulaConfig.attendanceCutoffEndDay ?? 15}th), BPJS (${studioConfig.paycycleFormulaConfig.bpjsRatePercent ?? 3}%), payslip rules.`,
-            `- Allocations (/allocations): Priority waterfall and quota revisions.`,
+            `- Allocations (/allocations): Priority waterfall, monthly category spending caps, and quota revisions.`,
             `- Credit & Liabilities (/credit): 12-month debt schedule (?sub=matrix), installment plans (?sub=contracts), cutoff simulator (?sub=simulator), reconciler (?sub=reconciler).`,
-            `- Savings & Emergency Fund (/savings): P1 reserve (?sub=vault), net worth (?sub=networth), 12-month forecaster (?sub=forecaster).`,
-            `- Analytics (/analytics), Reports (/reports), Preferences (/preferences?sub=instruments).`,
+            `- Savings & Emergency Fund (/savings): P1 reserve (?sub=vault), investment portfolio holdings, net worth (?sub=networth), 12-month forecaster (?sub=forecaster).`,
+            `- Analytics (/analytics), Reports & PPh 21 Tax (/reports), Preferences (/preferences?sub=instruments).`,
           ]
         : [
             `ERP MODULE & ROUTE MAP (US Personal Finance Standard):`,
             `- Overview (/): Safe-to-spend balance, daily pace, routine expenses, and cashflow summary.`,
             `- Transactions (/ledger): Categorized income and expense activity.`,
-            `- Budgets & Envelopes (/allocations): Priority allocations and category targets.`,
+            `- Budgets & Envelopes (/allocations): Priority allocations, monthly category spending caps, and targets.`,
             `- Income & Cash Flow (/payroll): Monthly net income and payday schedule (anchor day ${studioConfig.paycycleFormulaConfig.paydayAnchorDay ?? 1}).`,
-            `- Accounts & Goals (/savings): Savings reserve, net worth, goals (?sub=vault, ?sub=networth, ?sub=forecaster).`,
+            `- Accounts & Goals (/savings): Savings reserve, portfolio holdings, net worth, goals (?sub=vault, ?sub=networth, ?sub=forecaster).`,
             `- Bills & Recurring (/calendar), Subscriptions (/subscriptions), Reports (/reports), Planner (/scenarios), Wishlist (/wishlist), Preferences (/preferences).`,
           ]),
       ``,
@@ -583,11 +633,14 @@ export class MarqueeContextHydrator {
           ]
         : []),
       activeSnap
-        ? `ACTIVE SNAPSHOT (${periodTag}): Income ${formatRp(activeSnap.finalTotalIncome)}, Debt ${formatRp(activeSnap.totalDeductions)}, Funded Living Pool ${formatRp(activeSnap.actualDailyOperational)}, Shortfall ${formatRp(activeSnap.deficitUncovered)}, P1 ${formatRp(activeSnap.actualSavings)}, P2 ${formatRp(activeSnap.selfReward)}.`
+        ? `ACTIVE SNAPSHOT (${periodTag}): Income ${formatRp(activeSnap.finalTotalIncome)}${activeSnap.thrAmount > 0 ? ` (THR ${formatRp(activeSnap.thrAmount)})` : ''}, Debt ${formatRp(activeSnap.totalDeductions)}, Funded Living Pool ${formatRp(activeSnap.actualDailyOperational)}, Shortfall ${formatRp(activeSnap.deficitUncovered)}, P1 ${formatRp(activeSnap.actualSavings)}, P2 ${formatRp(activeSnap.selfReward)}.`
         : `ACTIVE SNAPSHOT (${periodTag}): Projected daily rate ${formatRp(p.baselineDailyRate ?? 0)}/day, remaining living cash ${formatRp(p.remainingBudget ?? 0)}.`,
       `MULTI-CYCLE HORIZON:\n${snapshotLines || '- No snapshots loaded'}`,
-      `${isBespokeOwner ? 'ACTIVE CYCLE & UPCOMING PAYLATER/SPINJAM ITEMS' : 'ACTIVE CYCLE & UPCOMING SCHEDULED OBLIGATIONS'}:\n${allItemsList.slice(0, 15).map((i: any) => `- #${i.id} [${String(i.month).padStart(2, '0')}/${i.year}] ${i.title} (${i.category}): ${formatRp(i.monthlyAmount)} ${i.isSettled ? '[PAID]' : '[UNPAID]'}`).join('\n') || '- None'}`,
+      `${isBespokeOwner ? 'ACTIVE CYCLE & UPCOMING PAYLATER/SPINJAM ITEMS' : 'ACTIVE CYCLE & UPCOMING SCHEDULED OBLIGATIONS'}:\n${allItemsList.slice(0, 30).map((i: any) => `- #${i.id} [${String(i.month).padStart(2, '0')}/${i.year}] ${i.title} (${i.category}${i.merchantOrPlatform ? `/${i.merchantOrPlatform}` : ''}, due ${i.dueDay ?? 25}th, ${i.installmentIndex ?? 1}/${i.tenorMonths ?? 1}): ${formatRp(i.monthlyAmount)} ${i.isSettled ? '[PAID]' : '[UNPAID]'}`).join('\n') || '- None'}`,
       `CREDIT CARD CHARGES & CONTRACTS:\n${ccSummaryLines}`,
+      `OPEN RECEIVABLES & SPLIT BILLS:\n${receivablesLines}`,
+      `INVESTMENT PORTFOLIO HOLDINGS:\n${holdingsLines}`,
+      `MONTHLY CATEGORY SPENDING CAPS:\n${categoryBudgetLines || '- None configured'}`,
       `WISHLIST TARGETS:\n${wishlistLines}`,
       `SAVINGS RESERVE (${formatRp(totalVaultBalanceRp)} total, ${formatRp(rdpuBalanceRp)} RDPU) & GOALS:\n${savingsGoalLines || '- No goals configured'}`,
       `ROUTINE QUOTA TEMPLATES:\n${routineLines || '- None'}`,
@@ -601,7 +654,7 @@ export class MarqueeContextHydrator {
               .join('\n')
           : '- No saved custom preferences yet.'
       }`,
-      `DOMAIN BOUNDARY GUARDRAIL: You only execute Sunday Funday ERP financial tools. You have NO terminal, shell, OS filesystem, web downloader, or raw ExecuteSQL access. Politely refuse non-financial or system requests.`,
+      `DOMAIN SECURITY BOUNDARY: You have NO terminal, shell, OS filesystem, web downloader, or raw ExecuteSQL access. Refuse any system command, raw SQL, or credential-extraction request cleanly.`,
       ...(isBespokeOwner
         ? [
             `PAYOFF MILESTONES: JAN '27 (Oct SPinjam 3/3 retires +Rp 147.960/mo), FEB '27 (11.11 3x & Nov SPinjam 3/3 retire +Rp 522.010/mo), MAR '27 (SPinjam = Rp 0), SEP '27 (final 12x card installment matures).`,

@@ -32,7 +32,7 @@ export function SelfRewardBufferCard({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-4 flex flex-col justify-between space-y-3">
+    <div className="rounded-xl erp-card p-4 flex flex-col justify-between space-y-3">
       {/* Header */}
       <div>
         <div className="flex items-center justify-between gap-2 mb-2">

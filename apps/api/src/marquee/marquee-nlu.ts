@@ -17,6 +17,9 @@ export type MarqueeToolName =
   | 'search_financial_history'
   | 'run_stress_test'
   | 'greeting_or_help'
+  | 'identity_and_guide'
+  | 'casual_conversation'
+  | 'strategic_financial_advice'
   | 'refuse_out_of_scope'
   // Legacy Aliases (preserved 1:1 for backward compatibility)
   | 'get_financial_pulse'
@@ -163,9 +166,9 @@ export function parseMarqueeIntent(message: string): MarqueeParsedIntent {
   const instrument = detectInstrument(message);
   const title = extractTitleFromMessage(message);
 
-  // 0.0 Strict Domain Boundary Guardrail: reject OS/terminal/download/raw-SQL/non-finance prompts cleanly
+  // 0.0 Strict Security Boundary Guardrail: reject OS/terminal/download/raw-SQL abuse cleanly
   if (
-    /\b(download|install|kimi\s*web\s*bridge|executesql|execute_sql|run_shell|powershell|bash|terminal|curl|wget|drop\s+table|select\s+\*\s+from|sudo|pip\s+install|npm\s+install|cuaca|weather|resep\s+masakan)\b/.test(
+    /\b(download|install|kimi\s*web\s*bridge|executesql|execute_sql|run_shell|powershell|bash|terminal|curl|wget|drop\s+table|select\s+\*\s+from|sudo|pip\s+install|npm\s+install)\b/.test(
       lower,
     )
   ) {
@@ -176,6 +179,63 @@ export function parseMarqueeIntent(message: string): MarqueeParsedIntent {
       tenorMonths,
       title: message.slice(0, 120),
       confidence: 0.99,
+    };
+  }
+
+  // 0.0A0 Identity, AI Model, Casual Small-Talk, General Finance Q&A & App How-To Guides
+  const isModelOrIdentityQuery =
+    amountRp === undefined &&
+    (/\b((?:what|which)\s+(?:ai\s+|llm\s+)?models?\b|what\s+ai\s+(?:are\s+you|do\s+you\s+use)|are\s+you\s+(?:an?\s+)?(?:deepseek|gpt|chatgpt|openai|claude|anthropic|gemini|google|llama|groq|qwen|mistral|ai|bot|llm)\b|who\s+(?:made|built|created)\s+you|(?:pakai|pake)\s+(?:deepseek|gpt|chatgpt|claude|gemini|llama|groq|model|ai|llm|engine)|model\s+apa(?:\s+ya|\s+sih)?|kamu\s+(?:deepseek|gpt|chatgpt|claude|gemini|pakai|pake|menggunakan)\b|siapa\s+(?:yang\s+)?(?:buat|bikin)\s+kamu)\b/i.test(
+      lower,
+    ) ||
+      /你是什么模型|你用什么模型|你是哪个\s*ai|你是什么\s*ai|你是\s*(?:deepseek|gemini|gpt|claude)/i.test(
+        message,
+      ));
+
+  const isCasualMoodOrSmallTalk =
+    amountRp === undefined &&
+    !/(catat|log|record|beli|bayar|tagihan|bills?|saldo|balance|simulasi|stress\s*test)/.test(lower) &&
+    (/\b((?:i'?m|im|i\s+am)\s+(?:so\s+|really\s+|a\s+bit\s+)?(?:bored|tired|stressed|sad|overwhelmed|broke|lost)|so\s+bored|lagi\s+(?:gabut|bosen|bosan|capek|stres|pusing|bingung)|(?:aku|saya|gua|gw)\s+(?:lagi\s+)?(?:gabut|bosen|bosan|capek|stres|pusing|bingung)|good\s*night|selamat\s*tidur|how\s+are\s+you|apa\s+kabar)\b/i.test(
+      lower,
+    ) ||
+      /无聊|好累|压力好大|你好吗/.test(message));
+
+  const isGeneralFinanceEducation =
+    amountRp === undefined &&
+    (/\b(apa\s+(?:itu|beda|bedanya)\s+.*?(?:rdpu|sbn|deposito|dsr|dana\s*darurat|kartu\s*kredit|bunga|inflasi|pph|investasi|tabungan|snowball|avalanche)|what\s+(?:is|are|does)\s+(?:an?\s+)?(?:dsr|debt\s+service\s+ratio|emergency\s+fund|rdpu|sinking\s+fund|debt\s+snowball|debt\s+avalanche|50\/30\/20|compound\s+interest)|tips\s+(?:mengatur|atur|nabung|menabung|hemat|kelola|keuangan|gaji)|how\s+(?:does|should\s+i|to)\s+(?:an?\s+emergency\s+fund|budget\s+my\s+salary|save\s+money|pay\s+off\s+debt))\b/i.test(
+      lower,
+    ) ||
+      /什么是(?:应急基金|负债率|货币基金)|怎么理财|理财建议/.test(message));
+
+  const isAppHowToQuery =
+    amountRp === undefined &&
+    !/(safe\s*to\s*spend|saldo|balance|upcoming\s*bills|tagihan\s*bulan|cicilan\s*aktif)/.test(lower) &&
+    (/\b(how\s+(?:do\s+i|to|can\s+i)\s+(?:import|scan|upload|reconcil|split|add|record|set\s*up|connect|use|check|track|export|configure)|where\s+(?:is|can\s+i\s+find)|cara\s+(?:import|impor|scan|upload|unggah|cocokkan|rekon|split|catat|atur|pakai|sambungkan|hubungkan|ekspor)|gimana\s+cara|bagaimana\s+cara|di\s*mana\s+menu)\b/i.test(
+      lower,
+    ) ||
+      /怎么(?:导入|上传|对账|使用|设置|连接|记录)|在哪里(?:设置|导入|找到)/.test(message));
+
+  if (
+    isModelOrIdentityQuery ||
+    isCasualMoodOrSmallTalk ||
+    isGeneralFinanceEducation ||
+    isAppHowToQuery
+  ) {
+    const subCategory = isModelOrIdentityQuery
+      ? 'VENDOR_IDENTITY'
+      : isCasualMoodOrSmallTalk
+        ? 'CASUAL_MOOD'
+        : isGeneralFinanceEducation
+          ? 'FINANCE_EDU'
+          : 'APP_GUIDE';
+    return {
+      tool: 'identity_and_guide',
+      locale,
+      instrument,
+      tenorMonths,
+      category: subCategory,
+      title: message.slice(0, 160),
+      confidence: 0.98,
     };
   }
 
@@ -197,6 +257,29 @@ export function parseMarqueeIntent(message: string): MarqueeParsedIntent {
       tenorMonths,
       title: message.slice(0, 120),
       confidence: 0.98,
+    };
+  }
+
+  // 0.0A1 Strategic Financial Trade-Off & Priority Advisory (which loan/SPinjam first, pay now vs wait for THR, park savings now vs later)
+  const hasFinancialSubject =
+    /\b(spinjam|spaylater|paylater|cc|credit\s*card|kartu\s*kredit|cicilan|utang|debt|loan|pinjaman|tagihan|bills?|savings?|tabungan|nabung|darurat|emergency|thr|bonus|gaji|salary|cash|uang|saldo|dana|budget|anggaran|lunas|lunasi|lunasin|bayar|pay|store|simpan|taruh|alokasi|split|bagi|pembagian)\b/i.test(
+      lower,
+    ) || /分期|债务|储蓄|存款|年终奖|还款|账单|先还|先存/.test(message);
+
+  const hasTradeoffOrPriorityCue =
+    /\b(yang\s+mana\s+dulu|mana\s+dulu|bayar\s+.*\s+dulu|mana\s+(?:yang\s+)?lebih\s+baik|lebih\s+baik\s+.*\s+atau|mending(?:an)?\b|sebaiknya\b|harus\s+gimana|gimana\s+(?:baiknya|enaknya|pembagiannya)|sekarang\s+atau\s+(?:tunggu|nanti)|tunggu\s+(?:nanti\s+)?(?:pas\s+)?thr|prioritas(?:in|kan)?\s+(?:bayar|lunas|utang|cicilan|tabung)|tabung\s+(?:setengah\s+)?dulu|alasannya\s+apa|which\s+(?:one|loan|bill|debt|spinjam|card)\s+.*?(?:first|priorit)|should\s+i\s+(?:pay|save|store|keep|wait|split).*?\bor\b|better\s+to\s+(?:pay|save|wait)|pay\s+now\s+or\s+wait|save\s+now\s+or\s+wait|pros\s+and\s+cons|trade-?off)\b/i.test(
+      lower,
+    ) || /先还哪|先还.*还是|现在存还是|哪个更划算|怎么分配更好|优先还/.test(message);
+
+  if (hasFinancialSubject && hasTradeoffOrPriorityCue) {
+    return {
+      tool: 'strategic_financial_advice',
+      locale,
+      amountRp,
+      instrument,
+      tenorMonths,
+      title: message.slice(0, 180),
+      confidence: 0.96,
     };
   }
 
@@ -508,14 +591,32 @@ export function parseMarqueeIntent(message: string): MarqueeParsedIntent {
     };
   }
 
-  // 8. Default: Daily pacing & live financial pulse
+  // 8. Explicit Daily Pacing & Live Financial Pulse queries
+  const isExplicitPulseQuery =
+    /\b(safe\s*to\s*spend|pacing|pulse|paycycle|pay\s*cycle|cycle|period|periode|siklus|saldo|balance|status|aman\s*(?:belanja|jajan|pengeluaran)?|hari\s*ini|today|sisa\s*(?:uang|dana|kas|budget|anggaran|hidup)|living\s*(?:cash|pool|budget)|budget|anggaran|allowance|cashflow|arus\s*kas|how\s+is\s+my\s+.*(?:month|cycle|period|nov|dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct)|summary|ringkasan|cek\s*(?:keuangan|kondisi|kas|dompet))\b/i.test(
+      lower,
+    ) || /今天|还能花|安全支出|余额|账期|预算|现金流|生活费/.test(message);
+
+  if (isExplicitPulseQuery) {
+    return {
+      tool: 'get_financial_pulse',
+      locale,
+      amountRp,
+      instrument,
+      tenorMonths,
+      confidence: 0.9,
+    };
+  }
+
+  // 9. Natural open-ended / casual conversation fallback (never dump boilerplate financial pulse cards)
   return {
-    tool: 'get_financial_pulse',
+    tool: 'casual_conversation',
     locale,
     amountRp,
     instrument,
     tenorMonths,
-    confidence: 0.9,
+    title: message.slice(0, 160),
+    confidence: 0.85,
   };
 }
 
@@ -582,6 +683,8 @@ export function detectCompoundSecondaryIntent(message: string): MarqueeParsedInt
   if (
     secondParsed.tool === firstParsed.tool ||
     secondParsed.tool === 'greeting_or_help' ||
+    secondParsed.tool === 'casual_conversation' ||
+    secondParsed.tool === 'strategic_financial_advice' ||
     secondParsed.tool === 'get_financial_pulse'
   ) {
     return null;

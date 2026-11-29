@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 import {
   updateGlobalConfig,
   PayrollMode,
@@ -217,8 +218,9 @@ export function OnboardingWizardModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-3xl rounded-lg border border-border bg-surface p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-150">
+    <OverlayPortal>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 erp-backdrop-enter">
+      <div className="w-full max-w-3xl rounded-lg border border-border bg-surface p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto erp-modal-enter">
         {/* Header */}
         <div className="flex items-start justify-between pb-3 border-b border-border-subtle">
           <div>
@@ -248,7 +250,7 @@ export function OnboardingWizardModal() {
           ].map((s) => (
             <div key={s.num} className="space-y-1">
               <div
-                className={`h-1.5 rounded-full transition-all ${
+                className={`h-1.5 rounded-full transition-[width,background-color] duration-200 ${
                   step >= s.num ? "bg-delta-positive" : "bg-surface-subtle"
                 }`}
               />
@@ -270,7 +272,7 @@ export function OnboardingWizardModal() {
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <label className="text-[11px] font-mono text-text-tertiary block mb-2">
+              <label className="text-[11px] font-sans text-text-tertiary block mb-2">
                 Select Your Workspace Blueprint (Configures Active Modules & Allocation Formula)
               </label>
               <div className="space-y-2">
@@ -281,7 +283,7 @@ export function OnboardingWizardModal() {
                       key={preset.id}
                       type="button"
                       onClick={() => handleSelectLifeStage(preset.id)}
-                      className={`w-full p-3 rounded border text-left transition-all cursor-pointer ${
+                      className={`w-full p-3 rounded border text-left transition-colors cursor-pointer ${
                         isSelected
                           ? "bg-accent/[0.06] border-accent/50 ring-1 ring-accent/20 text-text-primary"
                           : "bg-surface border-border-subtle text-text-secondary hover:border-border"
@@ -315,7 +317,7 @@ export function OnboardingWizardModal() {
 
             <div className="grid grid-cols-2 gap-4 pt-2 border-t border-border-subtle">
               <div>
-                <label className="text-[11px] font-mono text-text-tertiary block mb-1.5">
+                <label className="text-[11px] font-sans text-text-tertiary block mb-1.5">
                   Estimated Net Monthly Inflow / Pension
                 </label>
                 <div className="relative">
@@ -337,13 +339,13 @@ export function OnboardingWizardModal() {
               </div>
 
               <div>
-                <label className="text-[11px] font-mono text-text-tertiary block mb-1.5">
+                <label className="text-[11px] font-sans text-text-tertiary block mb-1.5">
                   Monthly Payday / Pension Anchor Date
                 </label>
                 <select
                   value={paydayAnchor}
                   onChange={(e) => setPaydayAnchor(parseInt(e.target.value, 10))}
-                  className="w-full px-3 py-1.5 rounded bg-surface-subtle border border-border text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
+                  className="w-full px-3 py-1.5 rounded bg-surface-subtle border border-border text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-border-strong"
                 >
                   {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d}>
@@ -467,7 +469,7 @@ export function OnboardingWizardModal() {
 
             {/* Daily Operational Pool */}
             <div className="p-3.5 rounded border border-border bg-surface-subtle space-y-1.5">
-              <label className="text-[11px] font-mono text-text-tertiary block">
+              <label className="text-[11px] font-sans text-text-tertiary block">
                 Monthly Food & General Daily Living Target
               </label>
               <div className="relative">
@@ -494,7 +496,7 @@ export function OnboardingWizardModal() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-[11px] font-mono text-text-tertiary block mb-1.5">
+                <label className="text-[11px] font-sans text-text-tertiary block mb-1.5">
                   Allocation Formula Engine
                 </label>
                 <select
@@ -502,7 +504,7 @@ export function OnboardingWizardModal() {
                   onChange={(e) =>
                     setSelectedFormula(e.target.value as FormulaEngineType)
                   }
-                  className="w-full px-3 py-2 rounded bg-surface-subtle border border-border text-xs font-mono text-text-primary"
+                  className="w-full px-3 py-2 rounded bg-surface-subtle border border-border text-xs font-sans text-text-primary"
                 >
                   <option value="DEBT_FIRST_WATERFALL">
                     Debt-First Waterfall (Bills -&gt; Living -&gt; Core Savings)
@@ -520,7 +522,7 @@ export function OnboardingWizardModal() {
               </div>
 
               <div>
-                <label className="text-[11px] font-mono text-text-tertiary block mb-1.5">
+                <label className="text-[11px] font-sans text-text-tertiary block mb-1.5">
                   Dashboard UI Density Mode
                 </label>
                 <select
@@ -528,7 +530,7 @@ export function OnboardingWizardModal() {
                   onChange={(e) =>
                     setSelectedDensity(e.target.value as UiDensityMode)
                   }
-                  className="w-full px-3 py-2 rounded bg-surface-subtle border border-border text-xs font-mono text-text-primary"
+                  className="w-full px-3 py-2 rounded bg-surface-subtle border border-border text-xs font-sans text-text-primary"
                 >
                   <option value="COMMAND_COCKPIT">
                     COMMAND_COCKPIT (Full 3-Column ERP)
@@ -541,7 +543,7 @@ export function OnboardingWizardModal() {
             </div>
 
             <div>
-              <label className="text-[11px] font-mono text-text-tertiary block mb-1.5">
+              <label className="text-[11px] font-sans text-text-tertiary block mb-1.5">
                 Target Monthly Core Savings / Reserve
               </label>
               <div className="relative">
@@ -653,5 +655,6 @@ export function OnboardingWizardModal() {
         </div>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

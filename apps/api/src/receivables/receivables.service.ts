@@ -3,10 +3,17 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { AuditCategory, AuditSeverity } from '@prisma/client';
+import {
+  AuditCategory,
+  AuditSeverity,
+  TransactionSourceType,
+  TransactionType,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditLogService } from '../audit/audit-log.service';
+import { SnapshotsService } from '../snapshots/snapshots.service';
 import {
   CreateReceivableDto,
   RecordReceivablePaymentDto,
@@ -18,6 +25,7 @@ export class ReceivablesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditLogService: AuditLogService,
+    @Optional() private readonly snapshotsService?: SnapshotsService,
   ) {}
 
   async create(dto: CreateReceivableDto, userId: number) {
@@ -43,6 +51,10 @@ export class ReceivablesService {
         issuedDate: issued,
         expectedDueDate: expectedDue,
         status: 'OPEN',
+        ...(dto.sourceTransactionId !== undefined ? { sourceTransactionId: dto.sourceTransactionId } : {}),
+        ...(dto.splitGroupId ? { splitGroupId: dto.splitGroupId.trim() } : {}),
+        ...(dto.autoRefundOnSettle !== undefined ? { autoRefundOnSettle: dto.autoRefundOnSettle } : {}),
+        ...(dto.refundTargetPool ? { refundTargetPool: dto.refundTargetPool } : {}),
         notes: dto.notes?.trim() || null,
       },
     });
@@ -109,22 +121,80 @@ export class ReceivablesService {
         },
       });
 
-      return { updated, counterparty: existing.counterparty, nextStatus };
+      let refundPoolApplied: string | null = null;
+      let recomputeSnapshotId: number | null = null;
+      if (existing.autoRefundOnSettle && !dto.skipAutoRefund) {
+        const targetPool = existing.refundTargetPool || 'DAILY_OPERATIONAL';
+        if (targetPool === 'SAVINGS' && typeof db.savingsManualTransaction?.create === 'function') {
+          await db.savingsManualTransaction.create({
+            data: {
+              userId,
+              type: 'DEPOSIT',
+              amount: payAmount,
+              date: paidDate,
+              label: `Split settlement (${existing.counterparty}): ${existing.title}`,
+              instrumentType: 'LIQUID_CASH',
+            },
+          });
+          refundPoolApplied = 'SAVINGS';
+        } else if (
+          typeof db.monthlySnapshot?.findFirst === 'function' &&
+          typeof db.transaction?.create === 'function'
+        ) {
+          const openSnap = await db.monthlySnapshot.findFirst({
+            where: { userId, status: 'DRAFT' },
+            orderBy: [{ year: 'desc' }, { month: 'desc' }],
+          });
+          if (openSnap) {
+            await db.transaction.create({
+              data: {
+                snapshotId: openSnap.id,
+                type: TransactionType.INCOME,
+                sourceType: TransactionSourceType.OPERATIONAL_REFUND,
+                sourceId: id,
+                label: `Split refund (${existing.counterparty}): ${existing.title}`,
+                amount: payAmount,
+                date: paidDate,
+              },
+            });
+            recomputeSnapshotId = openSnap.id;
+            refundPoolApplied = 'DAILY_OPERATIONAL';
+          }
+        }
+      }
+
+      return {
+        updated,
+        counterparty: existing.counterparty,
+        nextStatus,
+        refundPoolApplied,
+        recomputeSnapshotId,
+      };
     };
 
-    const { updated, counterparty, nextStatus } =
+    const { updated, counterparty, nextStatus, refundPoolApplied, recomputeSnapshotId } =
       typeof (this.prisma as any).$transaction === 'function'
         ? await (this.prisma as any).$transaction((tx: any) => executeRecord(tx))
         : await executeRecord(this.prisma);
+
+    if (recomputeSnapshotId && this.snapshotsService) {
+      await this.snapshotsService
+        .recalculateSnapshot(recomputeSnapshotId)
+        .catch(() => {});
+    }
 
     await this.auditLogService.record({
       category: AuditCategory.TRANSACTIONS,
       action: 'RECORD_RECEIVABLE_PAYMENT',
       severity: AuditSeverity.INFO,
-      summary: `Received Rp ${payAmount.toLocaleString('en-US')} from ${counterparty} (${nextStatus})`,
+      summary: `Received Rp ${payAmount.toLocaleString('en-US')} from ${counterparty} (${nextStatus})${refundPoolApplied ? ` -> credited ${refundPoolApplied}` : ''}`,
     });
 
-    return updated;
+    return {
+      ...updated,
+      autoRefundApplied: Boolean(refundPoolApplied),
+      refundPoolApplied,
+    };
   }
 
   async markStatus(id: number, status: 'OPEN' | 'PARTIAL' | 'SETTLED' | 'WRITTEN_OFF', userId: number, dto?: UpdateReceivableStatusDto) {

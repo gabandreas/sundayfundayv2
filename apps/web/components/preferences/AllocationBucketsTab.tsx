@@ -294,7 +294,7 @@ export function AllocationBucketsTab({
       )}
 
       {/* Sync Period Banner */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="rounded-xl erp-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <div className="text-xs font-semibold text-text-primary">
             Sync Rules to Draft Period ({activeMonth}/{activeYear})
@@ -308,14 +308,14 @@ export function AllocationBucketsTab({
           type="button"
           disabled={isSyncing || snapshotStatus === "LOCKED"}
           onClick={handleSyncToDraftPeriod}
-          className="px-3 py-1.5 bg-[#1f2430] hover:bg-[#282e3d] text-text-primary rounded text-xs border border-[#282e3d] transition-colors disabled:opacity-50 shrink-0 font-medium"
+          className="erp-btn-secondary px-3 py-1.5 rounded-lg text-xs disabled:opacity-50 shrink-0"
         >
           {isSyncing ? "Syncing..." : "Sync Rules to Current Draft Period"}
         </button>
       </div>
 
       {/* Dynamic Buckets Table */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+      <div className="rounded-xl erp-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-sm font-semibold text-text-primary tracking-tight">
@@ -329,14 +329,14 @@ export function AllocationBucketsTab({
             <button
               type="button"
               onClick={handleRestoreDefaults}
-              className="px-2.5 py-1.5 text-text-tertiary hover:text-text-primary rounded text-xs border border-[#282e3d] transition-colors"
+              className="px-2.5 py-1.5 text-text-tertiary hover:text-text-primary rounded-lg text-xs border border-border transition-colors"
             >
               Reset Defaults
             </button>
             <button
               type="button"
               onClick={() => setIsAddingBucket(true)}
-              className="px-2.5 py-1.5 bg-[#1f2430] hover:bg-[#282e3d] text-text-primary rounded text-xs border border-[#282e3d] transition-colors"
+              className="erp-btn-secondary px-2.5 py-1.5 rounded-lg text-xs"
             >
               + Add Custom Bucket
             </button>
@@ -345,7 +345,7 @@ export function AllocationBucketsTab({
 
         {/* Add Bucket Inline Form */}
         {isAddingBucket && (
-          <div className="mb-4 p-3 bg-[#0c0e14] border border-[#282e3d] rounded space-y-3">
+          <div className="mb-4 p-3.5 bg-canvas border border-border rounded-xl space-y-3">
             <div className="text-xs font-semibold text-text-primary">Add Custom Budget Bucket</div>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
               <div>
@@ -355,7 +355,7 @@ export function AllocationBucketsTab({
                   placeholder="e.g. Gym Membership"
                   value={newBucketLabel}
                   onChange={(e) => setNewBucketLabel(e.target.value)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 />
               </div>
               <div>
@@ -363,7 +363,7 @@ export function AllocationBucketsTab({
                 <select
                   value={newBucketGroup}
                   onChange={(e) => setNewBucketGroup(e.target.value as any)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 >
                   <option value="FIXED_ESSENTIAL">Fixed Essential</option>
                   <option value="DAILY_OPERATIONAL">Daily Operational</option>
@@ -377,7 +377,7 @@ export function AllocationBucketsTab({
                 <select
                   value={newBucketTier}
                   onChange={(e) => setNewBucketTier(Number(e.target.value))}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 >
                   <option value={0}>Tier 0: Upfront Essential</option>
                   <option value={1}>Tier 1: Core Savings</option>
@@ -389,7 +389,7 @@ export function AllocationBucketsTab({
                 <select
                   value={newBucketFormula}
                   onChange={(e) => setNewBucketFormula(e.target.value as any)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 >
                   <option value="FIXED_AMOUNT">Fixed Nominal (Rp)</option>
                   <option value="PERCENT_OF_NET_INCOME">% of Net Income</option>
@@ -404,7 +404,7 @@ export function AllocationBucketsTab({
                   type="number"
                   value={newBucketValue}
                   onChange={(e) => setNewBucketValue(Number(e.target.value))}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 />
               </div>
             </div>
@@ -412,14 +412,14 @@ export function AllocationBucketsTab({
               <button
                 type="button"
                 onClick={() => setIsAddingBucket(false)}
-                className="px-2.5 py-1 bg-[#161922] text-text-tertiary rounded text-xs hover:text-text-primary"
+                className="px-2.5 py-1 bg-surface text-text-tertiary rounded-lg text-xs hover:text-text-primary border border-border"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleAddCustomBucket}
-                className="px-2.5 py-1 bg-accent-primary text-[#0c0e14] font-medium rounded text-xs hover:opacity-90"
+                className="erp-btn-primary px-2.5 py-1 rounded-lg text-xs"
               >
                 Add Bucket
               </button>
@@ -431,7 +431,7 @@ export function AllocationBucketsTab({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[#282e3d] text-text-tertiary text-[10px]">
+              <tr className="border-b border-border text-text-tertiary text-[11px]">
                 <th className="py-2 px-2">Status</th>
                 <th className="py-2 px-2">Tier</th>
                 <th className="py-2 px-2 min-w-[130px]">Bucket Label</th>
@@ -442,7 +442,7 @@ export function AllocationBucketsTab({
                 <th className="py-2 px-2 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#282e3d]">
+            <tbody className="divide-y divide-border-subtle">
               {sortedBuckets.map((bucket) => {
                 const realIdx = buckets.findIndex((b) => b.id === bucket.id);
                 return (
@@ -453,15 +453,15 @@ export function AllocationBucketsTab({
                         onClick={() => handleToggleBucket(realIdx)}
                         className={`px-2 py-0.5 rounded text-[10px] font-sans font-medium border ${
                           bucket.isActive
-                            ? "bg-[#16231c] border-[#204e35] text-[#4ade80]"
-                            : "bg-[#1f2430] border-[#282e3d] text-text-tertiary"
+                            ? "bg-positive/12 border-positive/30 text-positive"
+                            : "bg-surface-hover border-border text-text-tertiary"
                         }`}
                       >
                         {bucket.isActive ? "Active" : "Off"}
                       </button>
                     </td>
                     <td className="py-2.5 px-2 whitespace-nowrap">
-                      <span className="inline-flex items-center whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-mono border border-[#282e3d] bg-[#0c0e14] text-text-secondary">
+                      <span className="inline-flex items-center whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-mono border border-border bg-canvas text-text-secondary">
                         Tier {bucket.priorityTier}
                       </span>
                     </td>
@@ -470,7 +470,7 @@ export function AllocationBucketsTab({
                         type="text"
                         value={bucket.label}
                         onChange={(e) => handleUpdateBucketField(realIdx, "label", e.target.value)}
-                        className="bg-transparent border-b border-transparent hover:border-[#282e3d] focus:border-accent-primary px-1 py-0.5 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 w-full min-w-[125px]"
+                        className="bg-transparent border-b border-transparent hover:border-border focus:border-accent px-1 py-0.5 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 w-full min-w-[125px]"
                       />
                     </td>
                     <td className="py-2.5 px-2 text-text-secondary text-[11px] font-sans whitespace-nowrap">
@@ -482,7 +482,7 @@ export function AllocationBucketsTab({
                         onChange={(e) =>
                           handleUpdateBucketField(realIdx, "formulaType", e.target.value)
                         }
-                        className="bg-[#0c0e14] border border-[#282e3d] rounded px-1.5 py-0.5 text-[11px] text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                        className="bg-canvas border border-border rounded px-1.5 py-0.5 text-[11px] text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                       >
                         <option value="FIXED_AMOUNT">Fixed Nominal</option>
                         <option value="PERCENT_OF_NET_INCOME">% of Net Income</option>
@@ -499,7 +499,7 @@ export function AllocationBucketsTab({
                           onChange={(e) =>
                             handleUpdateBucketField(realIdx, "value", Number(e.target.value))
                           }
-                          className="w-24 px-1.5 py-0.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                          className="w-24 px-1.5 py-0.5 bg-canvas border border-border rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                         />
                         <span className="text-[10px] text-text-tertiary font-mono">
                           {bucket.formulaType.includes("PERCENT")
@@ -524,7 +524,7 @@ export function AllocationBucketsTab({
                               e.target.value ? Number(e.target.value) : undefined
                             )
                           }
-                          className="w-16 px-1 py-0.5 bg-[#0c0e14] border border-[#282e3d] rounded text-[11px] font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                          className="w-16 px-1 py-0.5 bg-canvas border border-border rounded text-[11px] font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                         />
                         <span>Max:</span>
                         <input
@@ -538,7 +538,7 @@ export function AllocationBucketsTab({
                               e.target.value ? Number(e.target.value) : undefined
                             )
                           }
-                          className="w-16 px-1 py-0.5 bg-[#0c0e14] border border-[#282e3d] rounded text-[11px] font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                          className="w-16 px-1 py-0.5 bg-canvas border border-border rounded text-[11px] font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                         />
                       </div>
                     </td>
@@ -547,7 +547,7 @@ export function AllocationBucketsTab({
                         <button
                           type="button"
                           onClick={() => handleDeleteBucket(realIdx)}
-                          className="text-rose-400 hover:text-rose-300 text-xs transition-colors"
+                          className="text-negative hover:opacity-80 text-xs transition-opacity"
                         >
                           Delete
                         </button>
@@ -562,7 +562,7 @@ export function AllocationBucketsTab({
       </div>
 
       {/* Remainder Overflow Split Card */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+      <div className="rounded-xl erp-card p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-sm font-semibold text-text-primary tracking-tight">
@@ -575,7 +575,7 @@ export function AllocationBucketsTab({
           <div className="text-right">
             <span
               className={`text-xs font-mono font-medium ${
-                Math.round(totalSplitPercent) === 100 ? "text-emerald-400" : "text-rose-400"
+                Math.round(totalSplitPercent) === 100 ? "text-positive" : "text-negative"
               }`}
             >
               Total: {totalSplitPercent}% {Math.round(totalSplitPercent) === 100 ? "(Valid)" : "(Must equal 100%)"}
@@ -589,7 +589,7 @@ export function AllocationBucketsTab({
             return (
               <div
                 key={split.bucketId}
-                className="flex items-center justify-between p-2.5 bg-[#0c0e14] border border-[#282e3d] rounded"
+                className="flex items-center justify-between p-2.5 bg-canvas border border-border rounded-lg"
               >
                 <div className="flex items-center space-x-2">
                   <span className="text-xs font-medium text-text-primary">
@@ -609,7 +609,7 @@ export function AllocationBucketsTab({
                       onChange={(e) =>
                         handleUpdateSplitPercent(split.bucketId, Number(e.target.value))
                       }
-                      className="w-16 px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs font-mono text-text-primary text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                      className="w-16 px-2 py-1 bg-surface border border-border rounded-lg text-xs font-mono text-text-primary text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     />
                     <span className="text-xs text-text-tertiary">%</span>
                   </div>
@@ -617,7 +617,7 @@ export function AllocationBucketsTab({
                     <button
                       type="button"
                       onClick={() => handleRemoveSplitItem(split.bucketId)}
-                      className="text-text-tertiary hover:text-rose-400 text-xs px-1"
+                      className="text-text-tertiary hover:text-negative text-xs px-1"
                     >
                       ×
                     </button>
@@ -638,7 +638,7 @@ export function AllocationBucketsTab({
                 key={b.id}
                 type="button"
                 onClick={() => handleAddSplitItem(b.id)}
-                className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#1f2430] hover:bg-[#282e3d] text-text-secondary border border-[#282e3d]"
+                className="px-2 py-0.5 rounded text-[11px] font-sans bg-surface-hover hover:bg-surface-active text-text-secondary border border-border"
               >
                 + {b.label}
               </button>
@@ -650,7 +650,7 @@ export function AllocationBucketsTab({
             type="button"
             disabled={isSaving}
             onClick={handleSaveAll}
-            className="px-4 py-2 bg-[#282e3d] hover:bg-[#343b4e] text-text-primary font-medium rounded text-xs border border-[#3b4356] transition-colors disabled:opacity-50"
+            className="erp-btn-secondary px-4 py-2 rounded-lg text-xs disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save Bucket & Split Rules"}
           </button>

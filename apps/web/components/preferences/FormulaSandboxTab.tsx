@@ -54,7 +54,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
   return (
     <div className="space-y-6">
       {/* Simulation Input Controls */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+      <div className="rounded-xl erp-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-sm font-semibold text-text-primary tracking-tight">
@@ -68,7 +68,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
             type="button"
             onClick={runSimulation}
             disabled={isLoading}
-            className="px-3 py-1.5 bg-[#1f2430] hover:bg-[#282e3d] text-text-primary rounded text-xs border border-[#282e3d] transition-colors disabled:opacity-50"
+            className="erp-btn-secondary px-3 py-1.5 rounded-lg text-xs disabled:opacity-50"
           >
             {isLoading ? "Simulating..." : "Re-calculate"}
           </button>
@@ -85,7 +85,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
                 type="number"
                 value={simIncome}
                 onChange={(e) => setSimIncome(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">{formatRupiah(simIncome)}</p>
@@ -101,7 +101,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
                 type="number"
                 value={simDebts}
                 onChange={(e) => setSimDebts(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">{formatRupiah(simDebts)}</p>
@@ -117,7 +117,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
               max={40}
               value={simCycleDays}
               onChange={(e) => setSimCycleDays(Number(e.target.value))}
-              className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+              className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
             />
             <p className="text-[10px] text-text-tertiary mt-1">{simCycleDays} days in period</p>
           </div>
@@ -132,7 +132,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
               max={31}
               value={simWorkingDays}
               onChange={(e) => setSimWorkingDays(Number(e.target.value))}
-              className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+              className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
             />
             <p className="text-[10px] text-text-tertiary mt-1">{simWorkingDays} weekdays</p>
           </div>
@@ -140,7 +140,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
       </div>
 
       {error && (
-        <div className="p-3 bg-[#271719] border border-[#5e272b] text-[#f87171] rounded text-xs">
+        <div className="p-3 bg-negative/10 border border-negative/30 text-negative rounded-lg text-xs">
           {error}
         </div>
       )}
@@ -150,11 +150,11 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
         <div className="space-y-6">
           {/* Key Simulation KPIs */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-lg border border-[#282e3d] bg-[#161922]">
-              <span className="block text-[10px] font-mono text-text-tertiary">
+            <div className="p-4 rounded-xl erp-card">
+              <span className="block text-[11px] font-sans font-medium text-text-tertiary">
                 Simulated Net Income
               </span>
-              <span className="block text-xl font-serif font-bold text-text-primary mt-1 tabular-nums">
+              <span className="block text-xl font-display font-semibold tracking-tight text-text-primary mt-1.5 tabular-nums">
                 {formatRupiah(simResult.payroll.finalTotalIncome)}
               </span>
               <span className="block text-[11px] text-text-tertiary mt-1 font-mono">
@@ -162,20 +162,20 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
               </span>
             </div>
 
-            <div className="p-4 rounded-lg border border-[#282e3d] bg-[#161922]">
-              <span className="block text-[10px] font-mono text-text-tertiary">
+            <div className="p-4 rounded-xl erp-card">
+              <span className="block text-[11px] font-sans font-medium text-text-tertiary">
                 Debt Burden Ratio
               </span>
-              <span className="block text-xl font-mono font-bold text-text-primary mt-1 tabular-nums">
+              <span className="block text-xl font-display font-semibold tracking-tight text-text-primary mt-1.5 tabular-nums">
                 {simResult.policySummary.debtRatio}%
               </span>
               <span
                 className={`block text-[11px] font-mono mt-1 ${
                   simResult.policySummary.isOptimalDebt
-                    ? "text-emerald-400"
+                    ? "text-positive"
                     : simResult.policySummary.isHighDebt
-                    ? "text-rose-400"
-                    : "text-amber-400"
+                    ? "text-negative"
+                    : "text-caution"
                 }`}
               >
                 {simResult.policySummary.isOptimalDebt
@@ -186,11 +186,11 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
               </span>
             </div>
 
-            <div className="p-4 rounded-lg border border-[#282e3d] bg-[#161922]">
-              <span className="block text-[10px] font-mono text-text-tertiary">
+            <div className="p-4 rounded-xl erp-card">
+              <span className="block text-[11px] font-sans font-medium text-text-tertiary">
                 Core Savings Rate
               </span>
-              <span className="block text-xl font-mono font-bold text-emerald-400 mt-1 tabular-nums">
+              <span className="block text-xl font-display font-semibold tracking-tight text-positive mt-1.5 tabular-nums">
                 {simResult.policySummary.savingsRatePercent}%
               </span>
               <span className="block text-[11px] text-text-tertiary mt-1 font-mono">
@@ -198,16 +198,16 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
               </span>
             </div>
 
-            <div className="p-4 rounded-lg border border-[#282e3d] bg-[#161922]">
-              <span className="block text-[10px] font-mono text-text-tertiary">
+            <div className="p-4 rounded-xl erp-card">
+              <span className="block text-[11px] font-sans font-medium text-text-tertiary">
                 Waterfall Outcome
               </span>
               <span
-                className={`block text-xl font-serif font-bold mt-1 ${
-                  simResult.waterfall.isDeficit ? "text-rose-400" : "text-emerald-400"
+                className={`block text-xl font-display font-semibold tracking-tight mt-1.5 ${
+                  simResult.waterfall.isDeficit ? "text-negative" : "text-positive"
                 }`}
               >
-                {simResult.waterfall.isDeficit ? "DEFICIT" : "SURPLUS"}
+                {simResult.waterfall.isDeficit ? "Deficit" : "Surplus"}
               </span>
               <span className="block text-[11px] text-text-tertiary mt-1 font-mono">
                 {simResult.waterfall.isDeficit
@@ -218,14 +218,14 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
           </div>
 
           {/* Simulated Bucket Realization Table */}
-          <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+          <div className="rounded-xl erp-card p-5">
             <h3 className="text-sm font-semibold text-text-primary tracking-tight mb-3">
               Simulated Waterfall Allocations & Pocket Breakdown
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-[#282e3d] text-text-tertiary text-[10px]">
+                  <tr className="border-b border-border text-text-tertiary text-[11px]">
                     <th className="py-2 px-3">Priority Tier</th>
                     <th className="py-2 px-3">Bucket</th>
                     <th className="py-2 px-3">Group</th>
@@ -235,7 +235,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
                     <th className="py-2 px-3 text-right">Share of Income</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#282e3d]">
+                <tbody className="divide-y divide-border-subtle">
                   {simResult.bucketRealizations.map((b: any) => {
                     const share =
                       simResult.payroll.finalTotalIncome > 0
@@ -244,7 +244,7 @@ export function FormulaSandboxTab({ config }: FormulaSandboxTabProps) {
                     return (
                       <tr key={b.bucketId}>
                         <td className="py-2 px-3">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono border border-[#282e3d] bg-[#0c0e14] text-text-secondary">
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono border border-border bg-canvas text-text-secondary">
                             Tier {b.priorityTier}
                           </span>
                         </td>

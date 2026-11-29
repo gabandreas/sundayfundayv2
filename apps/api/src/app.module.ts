@@ -24,6 +24,10 @@ import { EventsModule } from './events/events.module';
 import { SinkingFundsModule } from './sinking-funds/sinking-funds.module';
 import { ReceivablesModule } from './receivables/receivables.module';
 import { PortfolioModule } from './portfolio/portfolio.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { CronModule } from './cron/cron.module';
+import { RulesModule } from './rules/rules.module';
+import { TelegramModule } from './telegram/telegram.module';
 
 @Module({
   imports: [
@@ -49,6 +53,10 @@ import { PortfolioModule } from './portfolio/portfolio.module';
     AdminModule,
     EmailModule,
     MarqueeModule,
+    NotificationsModule,
+    CronModule,
+    RulesModule,
+    TelegramModule,
   ],
   controllers: [AppController],
   providers: [AppService],

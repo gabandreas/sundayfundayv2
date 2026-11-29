@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -356,6 +357,16 @@ export class PaydayPlaybookDto {
   minimumSurvivalDailyRpOverride?: number;
 }
 
+export class ExtractImagePartDto {
+  @IsString()
+  @MaxLength(8000000)
+  imageBase64: string;
+
+  @IsOptional()
+  @IsString()
+  mimeType?: string;
+}
+
 export class ExtractVisualStatementDto {
   @IsInt()
   @Min(1)
@@ -367,8 +378,8 @@ export class ExtractVisualStatementDto {
   @Max(2100)
   year: number;
 
-  @IsIn(['CREDIT_CARD', 'PAYLATER', 'PERSONAL_DEBT'])
-  instrument: 'CREDIT_CARD' | 'PAYLATER' | 'PERSONAL_DEBT';
+  @IsIn(['CREDIT_CARD', 'PAYLATER', 'PERSONAL_DEBT', 'BANK_ACCOUNT'])
+  instrument: 'CREDIT_CARD' | 'PAYLATER' | 'PERSONAL_DEBT' | 'BANK_ACCOUNT';
 
   @IsOptional()
   @IsString()
@@ -378,6 +389,28 @@ export class ExtractVisualStatementDto {
   @IsOptional()
   @IsString()
   mimeType?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => ExtractImagePartDto)
+  images?: ExtractImagePartDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(12000000)
+  pdfBase64?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  pdfPassword?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  reportedStatementTotalRp?: number;
 
   @IsOptional()
   @IsString()
@@ -430,13 +463,55 @@ export class ApplyStatementDiffDto {
   @Max(2100)
   year: number;
 
-  @IsIn(['CREDIT_CARD', 'PAYLATER', 'PERSONAL_DEBT'])
-  instrument: 'CREDIT_CARD' | 'PAYLATER' | 'PERSONAL_DEBT';
+  @IsIn(['CREDIT_CARD', 'PAYLATER', 'PERSONAL_DEBT', 'BANK_ACCOUNT'])
+  instrument: 'CREDIT_CARD' | 'PAYLATER' | 'PERSONAL_DEBT' | 'BANK_ACCOUNT';
 
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ApplyStatementDiffActionDto)
   actions: ApplyStatementDiffActionDto[];
+}
+
+export class GoalBacksolveDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  month?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  year?: number;
+
+  @IsNumber()
+  @Min(0)
+  @Max(100_000_000_000)
+  targetAmountRp: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100_000_000_000)
+  currentSavedRp?: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  targetMonths: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(60)
+  expectedAnnualYieldPct?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100_000_000)
+  minSafeDailyLivingRp?: number;
 }
 
 export class QuickAddInputDto {
@@ -455,4 +530,57 @@ export class QuickAddInputDto {
   @Min(2020)
   @Max(2100)
   year?: number;
+
+  @IsOptional()
+  @IsIn(['EXPENSE', 'INCOME', 'RECEIVABLE'])
+  overrideKind?: 'EXPENSE' | 'INCOME' | 'RECEIVABLE';
+
+  @IsOptional()
+  @IsIn(['CASH', 'PAYLATER', 'CC'])
+  overridePaymentMethod?: 'CASH' | 'PAYLATER' | 'CC';
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  overrideTenorMonths?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  overrideCategory?: string;
+
+  @IsOptional()
+  @IsIn(['TRANSPORT', 'INTERNET', 'VAPE', 'HAIRCUT'])
+  overrideFixedEssentialCategory?: 'TRANSPORT' | 'INTERNET' | 'VAPE' | 'HAIRCUT' | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  overrideDateIso?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  splitCounterparty?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(10_000_000_000)
+  splitMyShareRp?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(10_000_000_000)
+  splitTheirShareRp?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  splitAutoRefund?: boolean;
+
+  @IsOptional()
+  @IsIn(['DAILY_OPERATIONAL', 'SAVINGS'])
+  splitRefundTargetPool?: 'DAILY_OPERATIONAL' | 'SAVINGS';
 }

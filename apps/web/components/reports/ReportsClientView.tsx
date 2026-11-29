@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowUpRight,
+  Loader2,
 } from "lucide-react";
 import {
   ComparativePeriodRow,
@@ -86,8 +87,8 @@ export function ReportsClientView({
     [isAmountsMasked],
   );
   const [summarySectionTab, setSummarySectionTab] = React.useState<
-    "income" | "obligations" | "savings"
-  >("income");
+    "all" | "income" | "obligations" | "savings"
+  >("all");
   const [insightsSubTab, setInsightsSubTab] = React.useState<"trends" | "audit">(
     "trends",
   );
@@ -328,14 +329,15 @@ export function ReportsClientView({
                 </button>
               </div>
               {isLoadingReport && (
-                <span className="text-[11px] font-sans text-text-tertiary whitespace-nowrap">
-                  Updating...
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-sans text-text-tertiary whitespace-nowrap">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Updating...</span>
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium cursor-pointer whitespace-nowrap"
+                className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer whitespace-nowrap"
               >
                 <Printer className="w-3.5 h-3.5" />
                 {t("reports.printPdf")}
@@ -345,19 +347,27 @@ export function ReportsClientView({
                 onClick={handleSendStatementEmail}
                 disabled={isSendingEmail}
                 title="Send 4-sheet .xlsx statement to your profile email"
-                className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
-                <Mail className="w-3.5 h-3.5" />
-                {isSendingEmail ? "Sending..." : "Email (.xlsx)"}
+                {isSendingEmail ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{isSendingEmail ? "Sending..." : "Email (.xlsx)"}</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportExcel}
                 disabled={isExportingExcel}
-                className="erp-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="erp-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-sans font-medium hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                {isExportingExcel ? t("reports.exportingExcel") : t("reports.downloadExcel")}
+                {isExportingExcel ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{isExportingExcel ? t("reports.exportingExcel") : t("reports.downloadExcel")}</span>
               </button>
             </div>
           }
@@ -420,7 +430,15 @@ export function ReportsClientView({
           label={t("reports.kpi.debtBills")}
           value={formatIDR(mc.kpis.totalDebtAndBillsPaid)}
           isCenterpiece={false}
-          footer={`${mc.kpis.debtShareOfIncomePercent}% of Money In (PayLater, CC & Personal Debt)`}
+          footer={
+            mc.kpis.totalMoneyIn <= 0
+              ? locale === "id"
+                ? "Belum ada pemasukan (PayLater, CC & Hutang)"
+                : locale === "zh"
+                  ? "暂无收入 (先享后付、信用卡与个人借款)"
+                  : "No inflow logged (PayLater, CC & Personal Debt)"
+              : `${mc.kpis.debtShareOfIncomePercent}% of Money In (PayLater, CC & Personal Debt)`
+          }
         />
 
         <MetricCard
@@ -447,12 +465,12 @@ export function ReportsClientView({
       </div>
 
       {/* Paycheck Allocation Ratio Breakdown Strip */}
-      <div className="rounded-lg border border-border bg-surface p-3.5 sm:p-4 space-y-2.5 print-avoid-break">
+      <div className="rounded-xl erp-card p-4 sm:p-5 space-y-3 print-avoid-break">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-text-primary">
+          <span className="font-sans font-medium text-text-primary">
             {t("reports.allocationStrip")} ({cs.periodLabel})
           </span>
-          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-text-secondary">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-sans tabular-nums text-text-secondary">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-xs bg-delta-negative" />
               Debt {debtRatioPct}%
@@ -493,34 +511,34 @@ export function ReportsClientView({
 
         {/* Executive Health Ratios & Burn-Down Velocity */}
         {horizon && (
-          <div className="pt-2.5 border-t border-border-subtle grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs font-mono tabular-nums">
-            <div>
-              <div className="text-[10px] text-text-tertiary">DSR Ratio</div>
-              <div className="font-semibold text-text-primary mt-0.5">
+          <div className="pt-3 border-t border-border-subtle grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            <div className="min-w-0">
+              <div className="text-[11px] font-sans text-text-tertiary">DSR Ratio</div>
+              <div className="font-mono font-semibold text-text-primary tabular-nums mt-0.5">
                 {horizon.dsrPercent}%
               </div>
             </div>
-            <div>
-              <div className="text-[10px] text-text-tertiary">Net Savings Rate</div>
-              <div className="font-semibold text-delta-positive mt-0.5">
+            <div className="min-w-0">
+              <div className="text-[11px] font-sans text-text-tertiary">Net Savings Rate</div>
+              <div className="font-mono font-semibold text-delta-positive tabular-nums mt-0.5">
                 {horizon.netSavingsRatePercent}%
               </div>
             </div>
-            <div>
-              <div className="text-[10px] text-text-tertiary">Debt Paydown</div>
-              <div className="font-semibold text-text-primary mt-0.5">
+            <div className="min-w-0">
+              <div className="text-[11px] font-sans text-text-tertiary">Debt Paydown</div>
+              <div className="font-mono font-semibold text-text-primary erp-tabular-currency mt-0.5">
                 {formatIDR(horizon.debtBurnDownVelocityRp)}/mo
               </div>
             </div>
-            <div>
-              <div className="text-[10px] text-text-tertiary">Effective Living / Day</div>
-              <div className="font-semibold text-text-primary mt-0.5">
+            <div className="min-w-0">
+              <div className="text-[11px] font-sans text-text-tertiary">Effective Living / Day</div>
+              <div className="font-mono font-semibold text-text-primary erp-tabular-currency mt-0.5">
                 {formatIDR(horizon.effectiveDailyLivingRate)}
               </div>
             </div>
-            <div className="col-span-2 lg:col-span-1">
-              <div className="text-[10px] text-text-tertiary">Next Payoff Relief</div>
-              <div className="font-semibold text-delta-positive mt-0.5 leading-snug">
+            <div className="col-span-2 lg:col-span-1 min-w-0">
+              <div className="text-[11px] font-sans text-text-tertiary">Next Payoff Relief</div>
+              <div className="font-mono font-semibold text-delta-positive mt-0.5 leading-snug">
                 {horizon.nextMilestoneLabel}
               </div>
             </div>
@@ -540,24 +558,22 @@ export function ReportsClientView({
         />
       </div>
 
-      <div className="relative space-y-6">
+      <div
+        className={`relative space-y-6 transition-opacity duration-150 ${
+          isLoadingReport ? "opacity-60 pointer-events-none" : "opacity-100"
+        }`}
+      >
       {/* =====================================================================
           TAB 1 (MAIN VIEW): EXECUTIVE & TRADING CURVE
          ===================================================================== */}
       {isExecutiveTab && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-7 min-w-0">
-              <ReportsEquityChart
-                periods={comp.periods}
-                selectedMonth={cs.month}
-                selectedYear={cs.year}
-              />
-            </div>
-            <div className="lg:col-span-5 min-w-0">
-              <ReportsSpendingBreakdown statement={cs} />
-            </div>
-          </div>
+        <div className="space-y-6 erp-tab-panel-enter">
+          <ReportsEquityChart
+            periods={comp.periods}
+            selectedMonth={cs.month}
+            selectedYear={cs.year}
+          />
+          <ReportsSpendingBreakdown statement={cs} />
 
           <div className="print-hidden flex flex-wrap items-center justify-between gap-3">
             <div
@@ -566,6 +582,7 @@ export function ReportsClientView({
               className="inline-flex rounded-md border border-border bg-surface p-0.5 text-xs font-sans"
             >
               {[
+                { key: "all" as const, label: "Full Statement (1–5)" },
                 { key: "income" as const, label: "Income & Allocation" },
                 { key: "obligations" as const, label: "Obligations & Installments" },
                 { key: "savings" as const, label: "Savings & Net Worth" },
@@ -588,7 +605,7 @@ export function ReportsClientView({
             </div>
           </div>
 
-          <div className={summarySectionTab === "income" ? "" : "hidden print:block"}>
+          <div className={summarySectionTab === "all" || summarySectionTab === "income" ? "" : "hidden print:block"}>
           <section className="bg-surface border border-border rounded-lg overflow-hidden print-avoid-break">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between bg-surface-subtle/40">
               <div>
@@ -636,7 +653,13 @@ export function ReportsClientView({
                           {formatIDR(d.amount)}
                         </div>
                         <div className="text-[11px] text-text-secondary">
-                          {d.shareOfIncomePercent}% of Money In
+                          {mc.kpis.totalMoneyIn <= 0
+                            ? locale === "id"
+                              ? "Belum ada pemasukan"
+                              : locale === "zh"
+                                ? "暂无收入"
+                                : "No inflow logged"
+                            : `${d.shareOfIncomePercent}% of Money In`}
                         </div>
                       </div>
                     </div>
@@ -702,7 +725,7 @@ export function ReportsClientView({
           </div>
 
           {/* 3. Actionable "Payday Execution Checklist" (Transfer & Payment Guide) */}
-          <div className={summarySectionTab === "obligations" ? "" : "hidden print:block"}>
+          <div className={summarySectionTab === "all" || summarySectionTab === "obligations" ? "" : "hidden print:block"}>
           <section className="bg-surface border border-border rounded-lg overflow-hidden print-avoid-break">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between bg-surface-subtle/40">
               <div>
@@ -921,12 +944,12 @@ export function ReportsClientView({
           </div>
 
           {/* STEP 1: MONEY IN (PAYROLL & EXTRA INFLOW) */}
-          <div className={summarySectionTab === "income" ? "" : "hidden print:block"}>
+          <div className={summarySectionTab === "all" || summarySectionTab === "income" ? "" : "hidden print:block"}>
           <section className="bg-surface border border-border rounded-lg overflow-hidden print-avoid-break">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between bg-surface-subtle/40">
               <div>
                 <h3 className="text-xs font-semibold text-text-primary">
-                  Step 1 · Money In (Payroll & Extra Inflow)
+                  {summarySectionTab === "all" ? "Step 1 · Money In (Payroll & Extra Inflow)" : "Money In (Payroll & Extra Inflow)"}
                 </h3>
                 <p className="text-[11px] text-text-secondary mt-0.5">
                   Attendance cutoff window: <span className="font-mono">{cs.workingDaysWindowLabel}</span> ({p.totalWorkingDays} working days)
@@ -1040,20 +1063,28 @@ export function ReportsClientView({
           </div>
 
           {/* STEP 2 & 3: DEBT & ROUTINE BILLS */}
-          <div className={summarySectionTab === "obligations" ? "space-y-6" : "hidden print:block print:space-y-6"}>
+          <div className={summarySectionTab === "all" || summarySectionTab === "obligations" ? "space-y-6" : "hidden print:block print:space-y-6"}>
           {/* STEP 2: DEBT & CREDIT BILLS (DEDUCTED FIRST) */}
           <section className="bg-surface border border-border rounded-lg overflow-hidden print-avoid-break">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between bg-surface-subtle/40">
               <div>
                 <h3 className="text-xs font-semibold text-text-primary">
-                  Step 2 · Debt & Credit Bills (Deducted First)
+                  {summarySectionTab === "all" ? "Step 2 · Debt & Credit Bills (Deducted First)" : "Debt & Credit Bills (Deducted First)"}
                 </h3>
                 <p className="text-[11px] text-text-secondary mt-0.5">
                   Upfront obligations paid off the top of your paycheck before routine bills, daily living, or savings.
                 </p>
               </div>
               <span className="font-mono text-sm font-semibold text-negative">
-                -{formatIDR(uw.totalCreditBills)} ({mc.kpis.debtShareOfIncomePercent}% of Money In)
+                -{formatIDR(uw.totalCreditBills)} (
+                {mc.kpis.totalMoneyIn <= 0
+                  ? locale === "id"
+                    ? "Belum ada pemasukan"
+                    : locale === "zh"
+                      ? "暂无收入"
+                      : "No inflow logged"
+                  : `${mc.kpis.debtShareOfIncomePercent}% of Money In`}
+                )
               </span>
             </div>
 
@@ -1198,7 +1229,7 @@ export function ReportsClientView({
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between bg-surface-subtle/40">
               <div>
                 <h3 className="text-xs font-semibold text-text-primary">
-                  Step 3 · Monthly Routine Bills (Transport, Internet, Vape, Haircut)
+                  {summarySectionTab === "all" ? "Step 3 · Monthly Routine Bills (Transport, Internet, Vape, Haircut)" : "Monthly Routine Bills (Transport, Internet, Vape, Haircut)"}
                 </h3>
                 <p className="text-[11px] text-text-secondary mt-0.5">
                   4-column view showing your initial plan, any mid-month budget edits, actual logged expenses, and remaining pool.
@@ -1305,12 +1336,12 @@ export function ReportsClientView({
           </div>
 
           {/* STEP 4: DAILY LIVING & FOOD BUDGET (DAILY OPERATIONAL) */}
-          <div className={summarySectionTab === "income" ? "" : "hidden print:block"}>
+          <div className={summarySectionTab === "all" || summarySectionTab === "income" ? "" : "hidden print:block"}>
           <section className="bg-surface border border-border rounded-lg overflow-hidden print-avoid-break">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between bg-surface-subtle/40">
               <div>
                 <h3 className="text-xs font-semibold text-text-primary">
-                  Step 4 · Daily Living & Food Budget (Daily Operational)
+                  {summarySectionTab === "all" ? "Step 4 · Daily Living & Food Budget (Daily Operational)" : "Daily Living & Food Budget (Daily Operational)"}
                 </h3>
                 <p className="text-[11px] text-text-secondary mt-0.5">
                   Payday-to-payday consumption window:{" "}
@@ -1461,12 +1492,12 @@ export function ReportsClientView({
           </div>
 
           {/* STEP 5: SAVINGS & BOTTOM LINE (WHAT YOU KEPT) */}
-          <div className={summarySectionTab === "savings" ? "" : "hidden print:block"}>
+          <div className={summarySectionTab === "all" || summarySectionTab === "savings" ? "" : "hidden print:block"}>
           <section className="bg-surface border border-border rounded-lg overflow-hidden print-avoid-break">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between bg-surface-subtle/40">
               <div>
                 <h3 className="text-xs font-semibold text-text-primary">
-                  Step 5 · Savings &amp; Bottom Line (What You Kept)
+                  {summarySectionTab === "all" ? "Step 5 · Savings & Bottom Line (What You Kept)" : "Savings & Bottom Line (What You Kept)"}
                 </h3>
                 <p className="text-[11px] text-text-secondary mt-0.5">
                   Core Savings Reserve, Discretionary, Savings Pockets, and Period Verdict.

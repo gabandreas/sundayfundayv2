@@ -426,7 +426,7 @@ export function PaycycleFormulaStudioCard({ initialConfig }: { initialConfig?: M
                     : "EARLIEST_OPEN_ACTIVE",
               })
             }
-            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 text-text-primary"
+            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 pr-8 truncate text-text-primary"
           >
             <option value="EARLIEST_OPEN_ACTIVE">Earliest Open Active Cycle</option>
             <option value="CALENDAR_WINDOW">Strict Calendar Window</option>
@@ -448,7 +448,7 @@ export function PaycycleFormulaStudioCard({ initialConfig }: { initialConfig?: M
           <select
             value={form.payslipShiftRule ?? "SHIFT_PREVIOUS_FRIDAY"}
             onChange={(e) => setForm({ ...form, payslipShiftRule: e.target.value })}
-            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 text-text-primary"
+            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 pr-8 truncate text-text-primary"
           >
             <option value="SHIFT_PREVIOUS_FRIDAY">Shift Weekend -&gt; Friday</option>
             <option value="SHIFT_NEXT_WEEKDAY">Shift Weekend -&gt; Monday</option>
@@ -522,7 +522,7 @@ export function PaycycleFormulaStudioCard({ initialConfig }: { initialConfig?: M
               );
               setForm({ ...form, milestonePriorityOrder: order });
             }}
-            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 text-text-primary"
+            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 pr-8 truncate text-text-primary"
           >
             <option value="SPINJAM_ZERO">Auto: High-Interest Loan -&gt; PayLater -&gt; Debt-Free</option>
             <option value="PAYLATER_INSTALLMENTS_ZERO">Focus: PayLater Zero Target</option>
@@ -957,9 +957,9 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
               className="rounded-md border border-border bg-canvas/70 p-3.5 space-y-3"
             >
               {/* Row 1: Identity, Instrument Type, Rate, Limit, Active & Action */}
-              <div className="grid grid-cols-12 gap-3 items-end">
-                <label className="col-span-4 space-y-1">
-                  <span className="block text-[10px] font-mono text-text-tertiary">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <label className="md:col-span-4 space-y-1">
+                  <span className="block text-[10px] font-sans text-text-tertiary">
                     Instrument Name
                   </span>
                   <input
@@ -974,8 +974,8 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   />
                 </label>
 
-                <label className="col-span-2 space-y-1">
-                  <span className="block text-[10px] font-mono text-text-tertiary">
+                <label className="md:col-span-2 space-y-1">
+                  <span className="block text-[10px] font-sans text-text-tertiary">
                     Type
                   </span>
                   <select
@@ -993,8 +993,8 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   </select>
                 </label>
 
-                <label className="col-span-2 space-y-1">
-                  <span className="block text-[10px] font-mono text-text-tertiary">
+                <label className="md:col-span-2 space-y-1">
+                  <span className="block text-[10px] font-sans text-text-tertiary">
                     Rate (% / mo)
                   </span>
                   <input
@@ -1011,8 +1011,8 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   />
                 </label>
 
-                <label className="col-span-3 space-y-1">
-                  <span className="block text-[10px] font-mono text-text-tertiary">
+                <label className="md:col-span-3 space-y-1">
+                  <span className="block text-[10px] font-sans text-text-tertiary">
                     Limit (Rp)
                   </span>
                   <input
@@ -1029,7 +1029,7 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   />
                 </label>
 
-                <div className="col-span-1 flex items-center justify-end gap-2 pb-1.5">
+                <div className="md:col-span-1 flex items-center justify-end gap-2 pb-1.5">
                   <input
                     type="checkbox"
                     title="Instrument active"
@@ -1054,8 +1054,8 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
               </div>
 
               {/* Row 2: Cutoff Formula, Boundary Rule, Pre/Post Cycle Offsets & Due Schedule */}
-              <div className="grid grid-cols-12 gap-3 items-start pt-2.5 border-t border-border-subtle/70">
-                <div className="col-span-4 space-y-1">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start pt-2.5 border-t border-border-subtle/70">
+                <div className="md:col-span-4 space-y-1">
                   <span className="block text-[10px] font-mono text-text-tertiary">
                     Cutoff Formula
                   </span>
@@ -1110,8 +1110,8 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   )}
                 </div>
 
-                <div className="col-span-3 space-y-1">
-                  <span className="block text-[10px] font-mono text-text-tertiary">
+                <div className="md:col-span-3 space-y-1">
+                  <span className="block text-[10px] font-sans text-text-tertiary">
                     Boundary Rule
                   </span>
                   {isLoan ? (
@@ -1129,7 +1129,7 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                         };
                         setRows(next);
                       }}
-                      className="w-full bg-surface border border-border rounded px-2 py-1.5 text-[11px] font-mono text-text-secondary whitespace-nowrap"
+                      className="w-full bg-surface border border-border rounded px-2 py-1.5 text-[11px] font-sans text-text-secondary whitespace-nowrap"
                     >
                       <option value="INCLUSIVE">&gt;= Cutoff rolls next</option>
                       <option value="EXCLUSIVE">&gt; Cutoff rolls next</option>
@@ -1137,8 +1137,8 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   )}
                 </div>
 
-                <div className="col-span-2 space-y-1">
-                  <span className="block text-[10px] font-mono text-text-tertiary">
+                <div className="md:col-span-2 space-y-1">
+                  <span className="block text-[10px] font-sans text-text-tertiary">
                     Offsets (Pre / Post)
                   </span>
                   <div className="flex items-center gap-1.5 font-mono">
@@ -1172,7 +1172,7 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   </div>
                 </div>
 
-                <div className="col-span-3 space-y-1">
+                <div className="md:col-span-3 space-y-1">
                   <span className="block text-[10px] font-mono text-text-tertiary">
                     Due Day / Shift
                   </span>

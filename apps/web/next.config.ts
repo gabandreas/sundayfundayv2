@@ -13,7 +13,7 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
-  `connect-src 'self' https://sundayfunday-api.vercel.app https://sundayfunday-erp.vercel.app${
+  `connect-src 'self' https://sundayfunday-api.vercel.app https://sundayfunday-erp.vercel.app https://api.sundayfunday.online https://erp.sundayfunday.online https://app.sundayfunday.online${
     isProd ? "" : " http://localhost:3001 http://127.0.0.1:3001"
   }`,
 ].join("; ");
@@ -21,6 +21,7 @@ const CONTENT_SECURITY_POLICY = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
+    optimizePackageImports: ["lucide-react"],
     staleTimes: {
       dynamic: 0,
       static: 30,

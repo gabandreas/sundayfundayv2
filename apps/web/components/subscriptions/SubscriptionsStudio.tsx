@@ -618,9 +618,9 @@ export function SubscriptionsStudio({
       </div>
 
       {/* Top Asymmetric KPI Grid */}
-      <div className="grid grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
         {/* Card A: Monthly Recurring Total (Centerpiece Display Face) */}
-        <section className="col-span-5 rounded-lg border border-border bg-surface p-5 flex flex-col justify-between min-w-0">
+        <section className="md:col-span-2 lg:col-span-5 rounded-xl erp-card p-5 flex flex-col justify-between min-w-0">
           <div>
             <div className="text-[11px] font-sans text-text-tertiary">
               {copy.monthlyRecurringLabel}
@@ -633,17 +633,17 @@ export function SubscriptionsStudio({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-border-subtle grid grid-cols-2 gap-3 text-xs font-mono tabular-nums">
+          <div className="mt-4 pt-3 border-t border-border-subtle grid grid-cols-2 gap-3 text-xs tabular-nums">
             <div className="min-w-0">
-              <div className="text-[10px] text-text-tertiary">CC Subscriptions</div>
-              <div className="text-text-primary mt-0.5 erp-tabular-currency">
+              <div className="text-[11px] font-sans text-text-tertiary">CC Subscriptions</div>
+              <div className="font-mono text-text-primary mt-0.5 erp-tabular-currency">
                 {formatRupiah(activeRecurringCcMonthly, isAmountsMasked)}
                 <span className="text-text-tertiary ml-1">({activeRecurringEntries.length})</span>
               </div>
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] text-text-tertiary">Routine Envelopes</div>
-              <div className="text-text-primary mt-0.5 erp-tabular-currency">
+              <div className="text-[11px] font-sans text-text-tertiary">Routine Envelopes</div>
+              <div className="font-mono text-text-primary mt-0.5 erp-tabular-currency">
                 {formatRupiah(totalRoutineMonthly, isAmountsMasked)}
                 <span className="text-text-tertiary ml-1">({routineCategories.length})</span>
               </div>
@@ -652,7 +652,7 @@ export function SubscriptionsStudio({
         </section>
 
         {/* Card B: Annualized Run-Rate */}
-        <section className="col-span-4 rounded-lg border border-border bg-surface p-5 flex flex-col justify-between min-w-0">
+        <section className="lg:col-span-4 rounded-xl erp-card p-5 flex flex-col justify-between min-w-0">
           <div>
             <div className="text-[11px] font-sans text-text-tertiary">
               {copy.annualizedLabel}
@@ -663,9 +663,9 @@ export function SubscriptionsStudio({
             <div className="mt-1 text-xs font-sans text-text-tertiary">{copy.annualizedSub}</div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
-            <span className="text-text-tertiary truncate">{copy.oneOffCycleLabel}</span>
-            <span className="text-text-primary erp-tabular-currency">
+          <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between gap-2 text-xs tabular-nums">
+            <span className="font-sans text-text-tertiary truncate">{copy.oneOffCycleLabel}</span>
+            <span className="font-mono text-text-primary erp-tabular-currency">
               {formatRupiah(currentPeriodOneOffAmount, isAmountsMasked)} /{" "}
               <span className="text-text-tertiary">
                 {formatRupiah(totalOneOffFullAmount, isAmountsMasked)} all
@@ -675,29 +675,29 @@ export function SubscriptionsStudio({
         </section>
 
         {/* Card C: Billing Cutoff Countdowns & Renewal Alert Exposure */}
-        <section className="col-span-3 rounded-lg border border-border bg-surface p-5 flex flex-col justify-between">
+        <section className="lg:col-span-3 rounded-xl erp-card p-5 flex flex-col justify-between min-w-0">
           <div>
-            <div className="text-[11px] font-mono text-text-tertiary">
+            <div className="text-[11px] font-sans text-text-tertiary">
               {copy.cutoffCardLabel}
             </div>
-            <div className="mt-2.5 space-y-2 text-xs font-mono tabular-nums">
-              <div className="flex items-center justify-between">
-                <span className="text-text-secondary">CC Cutoff ({statementCutoffDay}th)</span>
-                <span className="text-text-primary">
+            <div className="mt-2.5 space-y-2 text-xs tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-sans text-text-secondary">CC Cutoff ({statementCutoffDay}th)</span>
+                <span className="font-mono text-text-primary shrink-0">
                   {ccCutoffCountdown.days === 0 ? "Today" : `${ccCutoffCountdown.days}d`}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-text-secondary">CC Due ({paymentDueDay}th)</span>
-                <span className="text-text-primary">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-sans text-text-secondary">CC Due ({paymentDueDay}th)</span>
+                <span className="font-mono text-text-primary shrink-0">
                   {ccDueCountdown.days === 0 ? "Today" : `${ccDueCountdown.days}d`}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-text-secondary">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-sans text-text-secondary truncate">
                   SPayLater Cutoff (M-15d: {Math.max(1, new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 0)).getUTCDate() - 15)}th)
                 </span>
-                <span className="text-text-tertiary">
+                <span className="font-mono text-text-tertiary shrink-0">
                   {spayCutoffCountdown.days === 0 ? "Today" : `${spayCutoffCountdown.days}d`} · Due{" "}
                   {spayDueCountdown.days}d
                 </span>
@@ -705,14 +705,14 @@ export function SubscriptionsStudio({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between text-xs font-mono tabular-nums">
-            <span className="text-text-tertiary">Promo Escalation Risk</span>
+          <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between gap-2 text-xs tabular-nums">
+            <span className="font-sans text-text-tertiary">Promo Escalation Risk</span>
             <Link
               href="/preferences?tab=killswitch"
               className={
                 killSwitchExposureDelta > 0
-                  ? "text-caution hover:underline"
-                  : "text-text-secondary hover:text-text-primary"
+                  ? "font-mono text-caution hover:underline shrink-0"
+                  : "font-mono text-text-secondary hover:text-text-primary shrink-0"
               }
             >
               +{formatRupiah(killSwitchExposureDelta, isAmountsMasked)}/mo
@@ -722,8 +722,8 @@ export function SubscriptionsStudio({
       </div>
 
       {/* Main Split: Card Subscriptions & One-Offs (8 cols) + Routine Envelopes (4 cols) */}
-      <div className="grid grid-cols-12 gap-5 items-start">
-        <section className="col-span-8 rounded-lg border border-border bg-surface overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section className="lg:col-span-8 rounded-xl erp-card overflow-hidden min-w-0">
           <div className="p-4 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
             {/* Instant Client Filter Tabs */}
             <div
@@ -919,10 +919,10 @@ export function SubscriptionsStudio({
         </section>
 
         {/* Right Column: Fixed Monthly Routine Quotas */}
-        <section className="col-span-4 rounded-lg border border-border bg-surface p-5 space-y-4">
+        <section className="lg:col-span-4 rounded-xl erp-card p-5 space-y-4 min-w-0">
           <div className="flex items-center justify-between border-b border-border-subtle pb-3">
             <div>
-              <h2 className="text-xs font-semibold font-mono text-text-secondary">
+              <h2 className="text-xs font-semibold font-sans text-text-secondary">
                 {copy.routineHeading}
               </h2>
               <p className="text-[11px] text-text-tertiary mt-0.5">

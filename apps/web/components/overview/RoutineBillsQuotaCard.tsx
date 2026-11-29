@@ -380,7 +380,7 @@ export function RoutineBillsQuotaCard({
   ];
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 flex flex-col justify-between h-full">
+    <div className="rounded-xl erp-card p-5 flex flex-col justify-between h-full">
       <div>
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2 pr-0.5">
@@ -587,7 +587,7 @@ export function RoutineBillsQuotaCard({
                   {/* Progress Bar */}
                   <div className="mt-2 h-1 w-full rounded-full bg-surface-hover overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-300 ${
+                      className={`h-full transition-[width,background-color] duration-300 ${
                         isUnbudgeted || overage > 0 ? "bg-caution" : "bg-delta-positive"
                       }`}
                       style={{ width: `${utilPercent}%` }}

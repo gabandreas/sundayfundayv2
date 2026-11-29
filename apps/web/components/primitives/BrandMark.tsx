@@ -1,56 +1,133 @@
 import React from "react";
 
+export type BrandMarkVariant = "mark" | "lockup" | "stamp" | "badge";
+
 interface BrandMarkProps {
   size?: number;
+  variant?: BrandMarkVariant;
+  brandName?: string;
+  animateWordmark?: boolean;
   className?: string;
   monochrome?: boolean;
+  interactive?: boolean;
+  loading?: boolean;
 }
 
 /**
- * Minimalist geometric identity mark representing Sunday Funday ERP's
- * 3-tier waterfall capital discipline (Obligations -> Living Baseline -> Vault).
+ * Folded Kinetic Ribbon "S" brand system.
+ * Sculpted architectural ribbon monogram framed by balanced geometric arcs,
+ * diagonal emerald pivot, and terminal anchor node across mark, lockup, stamp, and badge variants.
  */
 export function BrandMark({
   size = 22,
+  variant = "mark",
+  brandName = "sunday funday",
+  animateWordmark = true,
   className = "",
   monochrome = false,
+  interactive = false,
+  loading = false,
 }: BrandMarkProps) {
-  return (
+  const isMono = monochrome || variant === "stamp";
+  const ink = isMono ? "currentColor" : "var(--erp-text-primary)";
+  const accent = isMono ? "currentColor" : "var(--erp-accent)";
+
+  const ribbonSvg = (iconSize: number) => (
     <svg
-      width={size}
-      height={size}
+      width={iconSize}
+      height={iconSize}
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={className}
+      className="shrink-0"
       aria-hidden="true"
     >
-      {/* Precision architectural outer frame */}
+      {/* Subtle architectural frame accent */}
       <rect
-        x="1.5"
-        y="1.5"
-        width="21"
-        height="21"
-        rx="4.5"
-        fill={monochrome ? "none" : "#11141c"}
-        stroke={monochrome ? "currentColor" : "#282e3d"}
-        strokeWidth="1.25"
+        x="2"
+        y="2"
+        width="20"
+        height="20"
+        rx="5.5"
+        stroke={ink}
+        strokeOpacity={isMono ? "0.22" : "0.14"}
+        strokeWidth="1.1"
       />
-      {/* Upper Datum Plane (Capital Inflow) */}
-      <polygon
-        points="6,6.5 18,6.5 15.5,9.5 6,9.5"
-        fill={monochrome ? "currentColor" : "#f3f4f6"}
+      {/* Upper folded ribbon sweep */}
+      <path
+        d="M16.8 6.8H10.2C8.05 6.8 6.6 7.95 6.6 9.65C6.6 11.15 7.8 12.05 9.9 12.4L14.2 13.15"
+        stroke={ink}
+        strokeWidth="2.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="sf-ribbon-fold"
       />
-      {/* Center Waterfall Step (Active Allocation Pivot) */}
-      <polygon
-        points="8.5,10.75 18,10.75 15.5,13.75 6,13.75"
-        fill={monochrome ? "currentColor" : "#10b78d"}
+      {/* Diagonal emerald kinetic bridge */}
+      <path
+        d="M9.1 11.2L15.1 13.1"
+        stroke={accent}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        className="sf-ribbon-fold"
       />
-      {/* Lower Settlement Anchor (Reserves / Zero-Drift Ledger) */}
-      <polygon
-        points="6,15 15.5,15 13,18 6,18"
-        fill={monochrome ? "currentColor" : "#9ca3af"}
+      {/* Lower ribbon counter-return */}
+      <path
+        d="M14.2 13.15C16.25 13.52 17.4 14.42 17.4 15.95C17.4 17.68 15.95 18.8 13.8 18.8H8.8"
+        stroke={ink}
+        strokeWidth="2.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Precision emerald terminal node */}
+      <circle
+        cx="6.7"
+        cy="18.35"
+        r="1.5"
+        fill={accent}
+        className="sf-ribbon-dot"
       />
     </svg>
+  );
+
+  const kineticClasses = `${interactive ? "sf-brand-interactive" : ""} ${
+    loading ? "sf-ribbon-loading" : ""
+  }`;
+
+  if (variant === "badge") {
+    return (
+      <span
+        className={`inline-flex items-center justify-center rounded-lg bg-[#111419] border border-[#1c1f27] text-[#f2f2ee] shrink-0 ${kineticClasses} ${className}`}
+        style={{ width: size + 10, height: size + 10 }}
+        aria-hidden="true"
+      >
+        {ribbonSvg(size)}
+      </span>
+    );
+  }
+
+  if (variant === "lockup") {
+    return (
+      <span
+        className={`inline-flex items-center gap-2.5 min-w-0 select-none ${kineticClasses} ${className}`}
+      >
+        {ribbonSvg(size)}
+        <span className="font-display text-[15px] font-semibold tracking-[-0.025em] text-text-primary truncate inline-flex items-baseline gap-1">
+          <span className={animateWordmark ? "sf-wordmark-reveal" : undefined}>
+            {brandName}
+          </span>
+          <span
+            className="sf-wordmark-dot inline-block w-1.5 h-1.5 rounded-full shrink-0"
+            style={{ backgroundColor: accent }}
+            aria-hidden="true"
+          />
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className={`inline-flex items-center justify-center shrink-0 ${kineticClasses} ${className}`}>
+      {ribbonSvg(size)}
+    </span>
   );
 }

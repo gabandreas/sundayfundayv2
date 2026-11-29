@@ -93,6 +93,13 @@ export class AuthController {
     return this.authService.revokeSession(userId, sessionId);
   }
 
+  @Post('sessions/revoke-others')
+  @HttpCode(HttpStatus.OK)
+  async revokeOtherSessions(@Req() req: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.authService.revokeOtherSessions(userId, req.sessionId);
+  }
+
   @Post('logout-all')
   @HttpCode(HttpStatus.OK)
   async logoutAll(@Req() req: any) {

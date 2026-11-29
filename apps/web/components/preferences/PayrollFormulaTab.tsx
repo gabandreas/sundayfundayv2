@@ -330,7 +330,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
       )}
 
       {/* Salary & Attendance Baselines */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+      <div className="rounded-xl erp-card p-5">
         <h2 className="text-sm font-semibold text-text-primary tracking-tight mb-4">
           Base Salary & Payday Governance
         </h2>
@@ -345,7 +345,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 type="number"
                 value={baseSalary}
                 onChange={(e) => setBaseSalary(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">
@@ -363,7 +363,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 type="number"
                 value={dailyAllowance}
                 onChange={(e) => setDailyAllowance(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">
@@ -381,7 +381,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 type="number"
                 value={laptopAllowance}
                 onChange={(e) => setLaptopAllowance(Number(e.target.value))}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               />
             </div>
             <p className="text-[10px] text-text-tertiary mt-1 font-mono">
@@ -399,7 +399,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
               max={31}
               value={payrollPayoutDay}
               onChange={(e) => setPayrollPayoutDay(Number(e.target.value))}
-              className="w-full px-3 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent-primary"
+              className="w-full px-3 py-1.5 bg-canvas border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
             />
             <p className="text-[10px] text-text-tertiary mt-1">
               Every {payrollPayoutDay}th of the month
@@ -409,7 +409,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
       </div>
 
       {/* Payroll Component Formulas Table */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5">
+      <div className="rounded-xl erp-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-sm font-semibold text-text-primary tracking-tight">
@@ -422,7 +422,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
           <button
             type="button"
             onClick={() => setIsAddingRule(true)}
-            className="px-2.5 py-1.5 bg-[#1f2430] hover:bg-[#282e3d] text-text-primary rounded text-xs border border-[#282e3d] transition-colors"
+            className="erp-btn-secondary px-2.5 py-1.5 rounded-lg text-xs"
           >
             + Add Line-Item
           </button>
@@ -430,7 +430,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
 
         {/* Modal / Add Line */}
         {isAddingRule && (
-          <div className="mb-4 p-3 bg-[#0c0e14] border border-[#282e3d] rounded space-y-3">
+          <div className="mb-4 p-3.5 bg-canvas border border-border rounded-xl space-y-3">
             <div className="text-xs font-semibold text-text-primary">Add Custom Payroll Line-Item</div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div>
@@ -440,7 +440,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                   placeholder="e.g. Parking Subsidy"
                   value={newRuleLabel}
                   onChange={(e) => setNewRuleLabel(e.target.value)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 />
               </div>
               <div>
@@ -448,7 +448,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 <select
                   value={newRuleDirection}
                   onChange={(e) => setNewRuleDirection(e.target.value as any)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 >
                   <option value="ADDITION">+ Addition</option>
                   <option value="DEDUCTION">- Deduction</option>
@@ -459,7 +459,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 <select
                   value={newRuleFormulaType}
                   onChange={(e) => setNewRuleFormulaType(e.target.value as any)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 >
                   <option value="FIXED_AMOUNT">Fixed Nominal (Rp)</option>
                   <option value="PERCENT_OF_BASE">% of Base Salary</option>
@@ -473,7 +473,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                   type="number"
                   value={newRuleValue}
                   onChange={(e) => setNewRuleValue(Number(e.target.value))}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                 />
               </div>
             </div>
@@ -481,14 +481,14 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
               <button
                 type="button"
                 onClick={() => setIsAddingRule(false)}
-                className="px-2.5 py-1 bg-[#161922] text-text-tertiary rounded text-xs hover:text-text-primary"
+                className="px-2.5 py-1 bg-surface text-text-tertiary rounded-lg text-xs hover:text-text-primary border border-border"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleAddCustomRule}
-                className="px-2.5 py-1 bg-accent-primary text-[#0c0e14] font-medium rounded text-xs hover:opacity-90"
+                className="erp-btn-primary px-2.5 py-1 rounded-lg text-xs"
               >
                 Confirm Add
               </button>
@@ -499,7 +499,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[#282e3d] text-text-tertiary text-[10px]">
+              <tr className="border-b border-border text-text-tertiary text-[11px]">
                 <th className="py-2 px-3">Status</th>
                 <th className="py-2 px-3">Line-Item</th>
                 <th className="py-2 px-3">Direction</th>
@@ -508,27 +508,27 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 <th className="py-2 px-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#282e3d]">
+            <tbody className="divide-y divide-border-subtle">
               {rules.map((rule, idx) => (
                 <tr key={rule.id} className={rule.isActive ? "" : "opacity-40"}>
                   <td className="py-2.5 px-3">
                     <button
                       type="button"
                       onClick={() => handleToggleRule(idx)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-sans font-medium border ${
                         rule.isActive
-                          ? "bg-[#16231c] border-[#204e35] text-[#4ade80]"
-                          : "bg-[#1f2430] border-[#282e3d] text-text-tertiary"
+                          ? "bg-positive/12 border-positive/30 text-positive"
+                          : "bg-surface-hover border-border text-text-tertiary"
                       }`}
                     >
-                      {rule.isActive ? "ACTIVE" : "OFF"}
+                      {rule.isActive ? "Active" : "Off"}
                     </button>
                   </td>
                   <td className="py-2.5 px-3 font-medium text-text-primary">{rule.label}</td>
                   <td className="py-2.5 px-3">
                     <span
                       className={`text-[11px] font-mono font-medium ${
-                        rule.direction === "ADDITION" ? "text-emerald-400" : "text-rose-400"
+                        rule.direction === "ADDITION" ? "text-positive" : "text-negative"
                       }`}
                     >
                       {rule.direction === "ADDITION" ? "+ Addition" : "- Deduction"}
@@ -546,7 +546,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                         type="number"
                         value={rule.value}
                         onChange={(e) => handleUpdateRuleValue(idx, Number(e.target.value))}
-                        className="w-28 px-2 py-1 bg-[#0c0e14] border border-[#282e3d] rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+                        className="w-28 px-2 py-1 bg-canvas border border-border rounded text-xs font-mono text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                       />
                       <span className="text-[11px] text-text-tertiary font-mono">
                         {rule.formulaType === "PERCENT_OF_BASE" && "%"}
@@ -561,7 +561,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                       <button
                         type="button"
                         onClick={() => handleDeleteRule(idx)}
-                        className="text-rose-400 hover:text-rose-300 text-xs transition-colors"
+                        className="text-negative hover:opacity-80 text-xs transition-opacity"
                       >
                         Delete
                       </button>
@@ -578,7 +578,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
             type="button"
             disabled={isSaving}
             onClick={handleSaveAll}
-            className="px-4 py-2 bg-[#282e3d] hover:bg-[#343b4e] text-text-primary font-medium rounded text-xs border border-[#3b4356] transition-colors disabled:opacity-50"
+            className="erp-btn-secondary px-4 py-2 rounded-lg text-xs disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save Payroll Formulas"}
           </button>
@@ -586,7 +586,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
       </div>
 
       {/* Direct Payroll Deductions & Adjustment Templates */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5 space-y-4">
+      <div className="rounded-xl erp-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-text-primary tracking-tight">
@@ -599,14 +599,14 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
           <button
             type="button"
             onClick={() => setIsAddingTpl((prev) => !prev)}
-            className="px-2.5 py-1.5 bg-[#1f2430] hover:bg-[#282e3d] text-text-primary rounded text-xs border border-[#282e3d] transition-colors cursor-pointer"
+            className="erp-btn-secondary px-2.5 py-1.5 rounded-lg text-xs cursor-pointer"
           >
             {isAddingTpl ? "Close Form" : "+ Add Direct Deduction Template"}
           </button>
         </div>
 
         {isAddingTpl && (
-          <div className="p-3.5 rounded border border-[#282e3d] bg-[#0c0e14] space-y-3">
+          <div className="p-3.5 rounded-xl border border-border bg-canvas space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div>
                 <label className="block text-[10px] text-text-tertiary mb-1">Label</label>
@@ -615,7 +615,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                   placeholder="e.g. Benefit by GreatDay: Cash Advance Repayment"
                   value={tplLabel}
                   onChange={(e) => setTplLabel(e.target.value)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary"
                 />
               </div>
               <div>
@@ -623,7 +623,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 <select
                   value={tplStage}
                   onChange={(e) => setTplStage(e.target.value as PayrollAdjustmentStage)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary"
                 >
                   <option value="POST_NET_DEDUCTION">Direct Deduction (Post-Net)</option>
                   <option value="PRE_NET_DEDUCTION">Pre-Net Deduction</option>
@@ -635,7 +635,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 <select
                   value={tplCalcType}
                   onChange={(e) => setTplCalcType(e.target.value as PayrollAdjustmentCalcType)}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary"
                 >
                   <option value="FIXED">Fixed Nominal (Rp)</option>
                   <option value="PERCENT_OF_BASE">% of Base Salary</option>
@@ -648,7 +648,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                   type="number"
                   value={tplAmount}
                   onChange={(e) => setTplAmount(Number(e.target.value))}
-                  className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs font-mono text-text-primary"
+                  className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs font-mono text-text-primary"
                 />
               </div>
             </div>
@@ -658,7 +658,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 placeholder="Optional note (e.g. Deducted directly before bank transfer)"
                 value={tplNotes}
                 onChange={(e) => setTplNotes(e.target.value)}
-                className="w-full px-2 py-1 bg-[#161922] border border-[#282e3d] rounded text-xs text-text-primary"
+                className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs text-text-primary"
               />
               <div className="flex items-center justify-between gap-3">
                 <label className="inline-flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
@@ -666,7 +666,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                     type="checkbox"
                     checked={tplRecurring}
                     onChange={(e) => setTplRecurring(e.target.checked)}
-                    className="rounded border-[#282e3d]"
+                    className="rounded border-border"
                   />
                   <span>Auto-seed on new draft months</span>
                 </label>
@@ -674,7 +674,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                   type="button"
                   disabled={isMutatingTpl || !tplLabel.trim()}
                   onClick={() => void handleCreateTemplate()}
-                  className="px-3 py-1 bg-accent-primary text-[#0c0e14] font-medium rounded text-xs hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                  className="erp-btn-primary px-3 py-1 rounded-lg text-xs disabled:opacity-40 cursor-pointer"
                 >
                   Save Template
                 </button>
@@ -691,7 +691,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#282e3d] text-text-tertiary text-[10px]">
+                <tr className="border-b border-border text-text-tertiary text-[11px]">
                   <th className="py-2 px-3">Active</th>
                   <th className="py-2 px-3">Template Label</th>
                   <th className="py-2 px-3">Stage</th>
@@ -700,7 +700,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                   <th className="py-2 px-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#282e3d]">
+              <tbody className="divide-y divide-border-subtle">
                 {templates.map((tpl) => (
                   <tr key={tpl.id} className={tpl.isActive ? "" : "opacity-50"}>
                     <td className="py-2.5 px-3">
@@ -708,10 +708,10 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                         type="button"
                         disabled={isMutatingTpl}
                         onClick={() => void handleToggleTemplateField(tpl, "isActive")}
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
+                        className={`px-2 py-0.5 rounded text-[10px] font-sans font-medium border cursor-pointer ${
                           tpl.isActive
-                            ? "bg-[#16231c] border-[#204e35] text-[#4ade80]"
-                            : "bg-[#1f2430] border-[#282e3d] text-text-tertiary"
+                            ? "bg-positive/12 border-positive/30 text-positive"
+                            : "bg-surface-hover border-border text-text-tertiary"
                         }`}
                       >
                         {tpl.isActive ? "Active" : "Paused"}
@@ -740,7 +740,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                         type="button"
                         disabled={isMutatingTpl}
                         onClick={() => void handleToggleTemplateField(tpl, "isRecurring")}
-                        className="px-2 py-0.5 rounded text-[10px] font-mono border border-[#282e3d] bg-[#0c0e14] text-text-secondary cursor-pointer"
+                        className="px-2 py-0.5 rounded text-[10px] font-sans border border-border bg-canvas text-text-secondary cursor-pointer"
                       >
                         {tpl.isRecurring ? "Recurring" : "Manual Only"}
                       </button>
@@ -750,7 +750,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                         type="button"
                         disabled={isMutatingTpl}
                         onClick={() => void handleDeleteTemplate(tpl)}
-                        className="text-rose-400 hover:text-rose-300 text-xs cursor-pointer"
+                        className="text-negative hover:opacity-80 text-xs cursor-pointer"
                       >
                         Delete
                       </button>
@@ -764,7 +764,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
       </div>
 
       {/* Holiday Bonus (THR) & Overview Preferences */}
-      <div className="rounded-lg border border-[#282e3d] bg-[#161922] p-5 space-y-5">
+      <div className="rounded-xl erp-card p-5 space-y-5">
         <div>
           <h2 className="text-sm font-semibold text-text-primary tracking-tight">
             Seasonal Bonus (THR) &amp; Overview Preferences
@@ -781,7 +781,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
                 type="checkbox"
                 checked={thrEnabled}
                 onChange={(e) => setThrEnabled(e.target.checked)}
-                className="rounded border-[#282e3d]"
+                className="rounded border-border"
               />
               <span>Enable Holiday Bonus (THR) Estimator</span>
             </label>
@@ -790,7 +790,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
               value={thrLabel}
               onChange={(e) => setThrLabel(e.target.value)}
               placeholder="Holiday Bonus (THR)"
-              className="w-full px-2.5 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs text-text-primary"
+              className="w-full px-2.5 py-1.5 bg-canvas border border-border rounded-lg text-xs text-text-primary"
             />
           </div>
 
@@ -801,7 +801,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
             <select
               value={thrPayoutMonth}
               onChange={(e) => setThrPayoutMonth(Number(e.target.value))}
-              className="w-full px-2.5 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs text-text-primary"
+              className="w-full px-2.5 py-1.5 bg-canvas border border-border rounded-lg text-xs text-text-primary"
             >
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
                 <option key={m} value={m}>
@@ -820,7 +820,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
               onChange={(e) =>
                 setThrCalcMode(e.target.value as NonNullable<ThrConfig["calculationMode"]>)
               }
-              className="w-full px-2.5 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs text-text-primary"
+              className="w-full px-2.5 py-1.5 bg-canvas border border-border rounded-lg text-xs text-text-primary"
             >
               <option value="EXACT_DAYS_365">Exact Service Days / 365</option>
               <option value="STATUTORY_MONTHS_12">Completed Months / 12</option>
@@ -856,13 +856,13 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
               type="checkbox"
               checked={thrIncludeFixed}
               onChange={(e) => setThrIncludeFixed(e.target.checked)}
-              className="rounded border-[#282e3d]"
+              className="rounded border-border"
             />
             <span>Include fixed allowances in THR base</span>
           </label>
         </div>
 
-        <div className="pt-4 border-t border-[#282e3d] grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+        <div className="pt-4 border-t border-border grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
           <div>
             <label className="block text-[11px] text-text-tertiary mb-1.5">
               Default Overview Spending Pace Mode
@@ -872,7 +872,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
               onChange={(e) =>
                 setDefaultPacingMode(e.target.value as "FLAT" | "WEIGHTED_1_5X")
               }
-              className="w-full px-2.5 py-1.5 bg-[#0c0e14] border border-[#282e3d] rounded text-xs text-text-primary"
+              className="w-full px-2.5 py-1.5 bg-canvas border border-border rounded-lg text-xs text-text-primary"
             >
               <option value="FLAT">Flat Daily Rate (Recommended)</option>
               <option value="WEIGHTED_1_5X">Weekend 1.5x Split</option>
@@ -883,7 +883,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
               type="checkbox"
               checked={showDiscretionaryCard}
               onChange={(e) => setShowDiscretionaryCard(e.target.checked)}
-              className="rounded border-[#282e3d]"
+              className="rounded border-border"
             />
             <span>Show Discretionary &amp; Reserve card on Overview</span>
           </label>
@@ -894,7 +894,7 @@ export function PayrollFormulaTab({ config }: PayrollFormulaTabProps) {
             type="button"
             disabled={isSavingPrefs}
             onClick={() => void handleSaveModulePreferences()}
-            className="px-4 py-2 bg-[#282e3d] hover:bg-[#343b4e] text-text-primary font-medium rounded text-xs border border-[#3b4356] transition-colors disabled:opacity-50 cursor-pointer"
+            className="erp-btn-secondary px-4 py-2 rounded-lg text-xs disabled:opacity-50 cursor-pointer"
           >
             {isSavingPrefs ? "Saving..." : "Save THR & Overview Preferences"}
           </button>

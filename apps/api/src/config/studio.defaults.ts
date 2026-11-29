@@ -165,6 +165,14 @@ export interface SimpleCategoryConfigRow {
   active: boolean;
 }
 
+export interface CategoryBudgetCapRow {
+  id: string;
+  category: string;
+  monthlyCapRp: number;
+  keywords: string[];
+  active: boolean;
+}
+
 export const DEFAULT_EVENT_CATEGORIES: EventCategoryConfigRow[] = [
   {
     id: 'evt_day_outing',
@@ -347,6 +355,7 @@ export interface ModularStudioConfig {
   receivableCategoriesTable: SimpleCategoryConfigRow[];
   assetClassesTable: SimpleCategoryConfigRow[];
   spendingLeakKeywords: SpendingLeakKeywordRule[];
+  categoryBudgets: CategoryBudgetCapRow[];
 }
 
 const FABRICATED_U1_ASSET_IDS = new Set([
@@ -886,6 +895,7 @@ export function buildDefaultStudioConfig(
     receivableCategoriesTable: DEFAULT_RECEIVABLE_CATEGORIES,
     assetClassesTable: DEFAULT_ASSET_CLASSES,
     spendingLeakKeywords: DEFAULT_SPENDING_LEAK_KEYWORDS,
+    categoryBudgets: [],
   };
 }
 
@@ -1190,5 +1200,28 @@ export function resolveStudioConfig(
       Array.isArray(raw?.spendingLeakKeywords) && raw.spendingLeakKeywords.length > 0
         ? raw.spendingLeakKeywords
         : DEFAULT_SPENDING_LEAK_KEYWORDS,
+    categoryBudgets: Array.isArray(raw?.categoryBudgets)
+      ? raw.categoryBudgets
+          .map((row: any, idx: number): CategoryBudgetCapRow | null => {
+            const category = String(row?.category ?? '').trim().slice(0, 48);
+            const monthlyCapRp = Math.round(Number(row?.monthlyCapRp) || 0);
+            if (!category || monthlyCapRp <= 0) return null;
+            const keywords = Array.isArray(row?.keywords)
+              ? row.keywords
+                  .map((k: unknown) => String(k ?? '').trim().toLowerCase())
+                  .filter((k: string) => k.length >= 2)
+                  .slice(0, 20)
+              : [];
+            return {
+              id: String(row?.id || `cat_${idx + 1}`).slice(0, 40),
+              category,
+              monthlyCapRp: Math.min(1_000_000_000, monthlyCapRp),
+              keywords,
+              active: row?.active !== false,
+            };
+          })
+          .filter((row: CategoryBudgetCapRow | null): row is CategoryBudgetCapRow => row !== null)
+          .slice(0, 24)
+      : defaults.categoryBudgets,
   };
 }

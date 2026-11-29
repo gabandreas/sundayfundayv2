@@ -32,6 +32,10 @@ if (!process.env.DATABASE_URL) {
 const ALLOWED_PROD_ORIGINS = new Set([
   'https://sundayfunday-erp.vercel.app',
   'https://sundayfunday-api.vercel.app',
+  'https://erp.sundayfunday.online',
+  'https://app.sundayfunday.online',
+  'https://api.sundayfunday.online',
+  'https://sundayfunday.online',
 ]);
 
 export function isAllowedCorsOrigin(
@@ -62,8 +66,8 @@ export function applySecurityMiddleware(app: {
   getHttpAdapter?: () => { getInstance?: () => { disable?: (s: string) => void } };
 }) {
   app.getHttpAdapter?.()?.getInstance?.()?.disable?.('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(express.json({ limit: '8mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '8mb' }));
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     const incomingReqId = req.headers['x-request-id'];

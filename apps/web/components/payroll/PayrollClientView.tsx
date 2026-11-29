@@ -15,12 +15,14 @@ import {
   setCached,
 } from "@/lib/api";
 import { usePeriodSlice } from "@/hooks/usePeriodSlice";
+import { useIntelligenceBundle } from "@/hooks/useIntelligenceBundle";
 import { useSubModule } from "@/hooks/useSubModule";
 import { PAYROLL_SUB_KEYS, PayrollSubKey } from "@/lib/tabs";
 import { useLanguage } from "@/context/LanguageContext";
 import { usePeriod } from "@/context/PeriodContext";
 import { usePerspective } from "@/context/PerspectiveContext";
 import { PageHeader } from "@/components/primitives/PageHeader";
+import { ProgressiveSection } from "@/components/primitives/ProgressiveSection";
 import { SubModuleNav } from "@/components/primitives/SubModuleNav";
 import { TrueHourlyLifeEnergyPanel } from "@/components/finance/ModuleGoPanels";
 import { PayrollStatementTable } from "@/components/payroll/PayrollStatementTable";
@@ -50,7 +52,7 @@ export function PayrollClientView({
   initialYear,
   initialData,
 }: PayrollClientViewProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { refreshPeriod } = usePeriod();
   const { isBespokeWorkspace, isModuleEnabled } = usePerspective();
   const showCorporatePayroll = isBespokeWorkspace || isModuleEnabled("corporate_payroll");
@@ -64,7 +66,6 @@ export function PayrollClientView({
       wizard: "closing",
     },
   );
-  const [intel, setIntel] = useState<IntelligenceBundleResponse | null>(null);
   const [showManualThrEstimator, setShowManualThrEstimator] = useState(false);
   const { month, year, revisionTick, data, isPreBoundary } =
     usePeriodSlice<PayrollPeriodData>({
@@ -94,20 +95,7 @@ export function PayrollClientView({
       },
     });
 
-  useEffect(() => {
-    let active = true;
-    const cached = getCached<IntelligenceBundleResponse | null>(`intelligence:${month}:${year}:0`);
-    if (cached && revisionTick === 0) {
-      setIntel(cached);
-    } else {
-      fetchIntelligenceBundle(month, year).then((res) => {
-        if (active && res) setIntel(res);
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [month, year, revisionTick]);
+  const { intel } = useIntelligenceBundle(month, year, revisionTick);
 
   useEffect(() => {
     setShowManualThrEstimator(false);
@@ -269,53 +257,87 @@ export function PayrollClientView({
               )}
 
               {showCorporatePayroll && (
-                <div className="rounded-lg border border-border-default bg-surface p-4 space-y-4">
-                  <div
-                    role="tablist"
-                    aria-label="Payroll setup and extra income"
-                    className="inline-flex rounded border border-border-subtle bg-canvas p-0.5 text-xs font-sans"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={secondaryToolTab === "rates"}
-                      onClick={() => setSecondaryToolTab("rates")}
-                      className={`px-3 py-1 rounded transition-colors cursor-pointer ${
-                        secondaryToolTab === "rates"
-                          ? "bg-surface text-text-primary font-medium"
-                          : "text-text-secondary hover:text-text-primary"
-                      }`}
+                <ProgressiveSection
+                  title={
+                    locale === "id"
+                      ? "Tarif Gaji Pokok & Pemasukan Tambahan"
+                      : locale === "zh"
+                        ? "基本薪资费率与额外收入"
+                        : "Base Salary Rates & Extra Income"
+                  }
+                  summary={
+                    locale === "id"
+                      ? "Atur komponen gaji kontrak atau catat bonus, lembur, dan penghasilan sampingan"
+                      : locale === "zh"
+                        ? "编辑合同薪资项或记录奖金、加班费与副业收入"
+                        : "Adjust contractual pay rates or record spot bonuses, overtime, and side income"
+                  }
+                  actionLabel={
+                    locale === "id"
+                      ? "Buka pengaturan"
+                      : locale === "zh"
+                        ? "展开设置"
+                        : "Configure rates"
+                  }
+                  defaultOpen={false}
+                  variant="hairline"
+                >
+                  <div className="rounded-xl erp-card p-4 space-y-4">
+                    <div
+                      role="tablist"
+                      aria-label="Payroll setup and extra income"
+                      className="inline-flex rounded border border-border-subtle bg-canvas p-0.5 text-xs font-sans"
                     >
-                      Base Salary Rates
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={secondaryToolTab === "income"}
-                      onClick={() => setSecondaryToolTab("income")}
-                      className={`px-3 py-1 rounded transition-colors cursor-pointer ${
-                        secondaryToolTab === "income"
-                          ? "bg-surface text-text-primary font-medium"
-                          : "text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      Extra Income
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={secondaryToolTab === "rates"}
+                        onClick={() => setSecondaryToolTab("rates")}
+                        className={`px-3 py-1 rounded transition-colors cursor-pointer ${
+                          secondaryToolTab === "rates"
+                            ? "bg-surface text-text-primary font-medium"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        {locale === "id"
+                          ? "Tarif Gaji Pokok"
+                          : locale === "zh"
+                            ? "基本薪资费率"
+                            : "Base Salary Rates"}
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={secondaryToolTab === "income"}
+                        onClick={() => setSecondaryToolTab("income")}
+                        className={`px-3 py-1 rounded transition-colors cursor-pointer ${
+                          secondaryToolTab === "income"
+                            ? "bg-surface text-text-primary font-medium"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        {locale === "id"
+                          ? "Pemasukan Tambahan"
+                          : locale === "zh"
+                            ? "额外收入"
+                            : "Extra Income"}
+                      </button>
+                    </div>
 
-                  {secondaryToolTab === "rates" ? (
-                    <ContractualBaseRateEditor
-                      key={`contract-rates-${month}-${year}`}
-                      month={month}
-                      year={year}
-                      isLocked={isLocked}
-                      config={config}
-                      hideAllowances={false}
-                    />
-                  ) : (
-                    <QuickIncomeForm month={month} year={year} isLocked={isLocked} />
-                  )}
-                </div>
+                    {secondaryToolTab === "rates" ? (
+                      <ContractualBaseRateEditor
+                        key={`contract-rates-${month}-${year}`}
+                        month={month}
+                        year={year}
+                        isLocked={isLocked}
+                        config={config}
+                        hideAllowances={false}
+                      />
+                    ) : (
+                      <QuickIncomeForm month={month} year={year} isLocked={isLocked} />
+                    )}
+                  </div>
+                </ProgressiveSection>
               )}
 
               {!showCorporatePayroll && (

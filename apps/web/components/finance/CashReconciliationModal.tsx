@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import {
   Scale,
   X,
@@ -17,8 +18,9 @@ import {
   CashReconciliationPreview,
   SurplusResolutionMode,
 } from "@/lib/api";
-import { formatIDR } from "@/lib/utils";
+import { formatCurrencyInput, formatIDR, parseCurrencyInput } from "@/lib/utils";
 import { useToast } from "@/context/ToastContext";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 interface CashReconciliationModalProps {
   month: number;
@@ -69,7 +71,7 @@ export function CashReconciliationModal({
   useEffect(() => {
     if (isOpen) {
       setActualRealBalanceInput(
-        String(Math.max(0, Math.round(systemRemainingBudget)))
+        formatCurrencyInput(Math.max(0, Math.round(systemRemainingBudget)))
       );
       setErrorMessage(null);
     }
@@ -89,17 +91,11 @@ export function CashReconciliationModal({
   // Recompute sum when multi-account counter rows change
   useEffect(() => {
     if (!useMultiAccountCounter) return;
-    const sum = accounts.reduce((acc, row) => {
-      const parsed = parseInt(row.amount.replace(/\D/g, ""), 10);
-      return acc + (Number.isNaN(parsed) ? 0 : parsed);
-    }, 0);
-    setActualRealBalanceInput(String(sum));
+    const sum = accounts.reduce((acc, row) => acc + parseCurrencyInput(row.amount), 0);
+    setActualRealBalanceInput(formatCurrencyInput(sum));
   }, [accounts, useMultiAccountCounter]);
 
-  const parsedBalance = Math.max(
-    0,
-    parseInt(actualRealBalanceInput.replace(/\D/g, ""), 10) || 0
-  );
+  const parsedBalance = Math.max(0, parseCurrencyInput(actualRealBalanceInput));
 
   // Live debounced preview fetch
   useEffect(() => {
@@ -211,7 +207,7 @@ export function CashReconciliationModal({
         type="button"
         disabled
         title="Period is locked - cash reconciliation is disabled"
-        className="px-2.5 py-1 rounded text-[11px] font-sans font-medium bg-surface-subtle text-text-tertiary border border-border-subtle opacity-60 cursor-not-allowed inline-flex items-center gap-1.5"
+        className="px-2.5 py-1 rounded text-[11px] font-sans font-medium bg-surface-subtle text-text-tertiary border border-border-subtle opacity-60 cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
       >
         <Scale className="w-3.5 h-3.5" />
         Reconcile Cash
@@ -224,17 +220,28 @@ export function CashReconciliationModal({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="px-2.5 py-1 rounded text-[11px] font-sans font-medium bg-surface-subtle hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-border transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+        className="px-2.5 py-1 rounded text-[11px] font-sans font-medium bg-surface-subtle hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-border transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
       >
         <Scale className="w-3.5 h-3.5" />
         Reconcile Cash
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-2xl rounded-lg border border-border bg-surface shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
+        <OverlayPortal>
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 sm:p-4 erp-backdrop-enter"
+          onClick={() => {
+            if (!isSubmitting) setIsOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl rounded-xl border border-border bg-surface shadow-2xl overflow-hidden flex flex-col max-h-[86dvh] erp-modal-enter"
+          >
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-4">
+            <div className="px-5 sm:px-6 py-4 border-b border-border flex items-start justify-between gap-4 shrink-0">
               <div>
                 <div className="flex items-center gap-2">
                   <Scale className="w-4 h-4 text-text-secondary" />
@@ -260,7 +267,7 @@ export function CashReconciliationModal({
             <div className="p-6 overflow-y-auto space-y-5 text-xs">
               {/* Current System State Bar */}
               {preview && (
-                <div className="grid grid-cols-4 gap-3 p-3.5 rounded bg-surface-subtle border border-border-subtle">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded bg-surface-subtle border border-border-subtle">
                   <div>
                     <div className="text-[10px] text-text-tertiary">
                       System Remaining
@@ -353,17 +360,17 @@ export function CashReconciliationModal({
                             placeholder="Account or wallet name"
                           />
                           <input
-                            type="number"
-                            min={0}
+                            type="text"
+                            inputMode="numeric"
                             value={acc.amount}
                             onChange={(e) =>
                               handleUpdateAccount(
                                 acc.id,
                                 "amount",
-                                e.target.value
+                                formatCurrencyInput(e.target.value)
                               )
                             }
-                            className="w-40 px-2.5 py-1.5 rounded bg-surface border border-border text-xs font-mono text-right text-text-primary"
+                            className="w-36 sm:w-40 px-2.5 py-1.5 rounded bg-surface border border-border text-xs font-mono text-right text-text-primary erp-tabular-currency"
                             placeholder="0"
                           />
                           {accounts.length > 1 && (
@@ -382,25 +389,31 @@ export function CashReconciliationModal({
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <input
-                      type="number"
-                      min={0}
-                      value={actualRealBalanceInput}
-                      readOnly={useMultiAccountCounter}
-                      onChange={(e) =>
-                        setActualRealBalanceInput(e.target.value)
-                      }
-                      className={`w-full px-3 py-2 rounded border border-border font-mono text-sm text-text-primary ${
-                        useMultiAccountCounter
-                          ? "bg-surface-subtle cursor-not-allowed"
-                          : "bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-text-secondary"
-                      }`}
-                      placeholder="Enter real cash balance..."
-                    />
-                    <div className="text-[10px] font-mono text-text-tertiary mt-1">
-                      Parsed Actual Balance: {formatIDR(parsedBalance)}
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-sans text-text-tertiary">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label="Actual Real Balance"
+                        value={actualRealBalanceInput}
+                        readOnly={useMultiAccountCounter}
+                        onChange={(e) =>
+                          setActualRealBalanceInput(formatCurrencyInput(e.target.value))
+                        }
+                        className={`w-full pl-9 pr-3 py-2 rounded border border-border font-mono text-sm text-text-primary erp-tabular-currency ${
+                          useMultiAccountCounter
+                            ? "bg-surface-subtle cursor-not-allowed"
+                            : "bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-text-secondary"
+                        }`}
+                        placeholder="0"
+                      />
+                    </div>
+                    <div className="text-[10px] font-sans text-text-tertiary mt-1">
+                      Parsed Actual Balance: <span className="font-mono">{formatIDR(parsedBalance)}</span>
                     </div>
                   </div>
 
@@ -445,7 +458,7 @@ export function CashReconciliationModal({
                   <div className="text-[11px] font-semibold text-positive">
                     Cash Surplus Detected (+{formatIDR(preview.adjustmentAmount)}) · Select Resolution Mode
                   </div>
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <button
                       type="button"
                       onClick={() =>
@@ -562,6 +575,21 @@ export function CashReconciliationModal({
                         </span>
                       </div>
                     </div>
+
+                    {preview.varianceAmount !== 0 && (
+                      <div className="pt-2 border-t border-border-subtle flex items-center justify-between gap-2 text-[11px] font-sans">
+                        <span className="text-text-tertiary">
+                          Want to trace what caused this difference instead of adjusting?
+                        </span>
+                        <Link
+                          href={`/calendar?sub=import&instrument=BANK_ACCOUNT&month=${month}&year=${year}`}
+                          onClick={() => setIsOpen(false)}
+                          className="text-accent font-medium hover:underline whitespace-nowrap"
+                        >
+                          Match Bank Statement -&gt;
+                        </Link>
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between">
                       <span className="text-text-secondary">
@@ -696,6 +724,7 @@ export function CashReconciliationModal({
             </div>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </>
   );

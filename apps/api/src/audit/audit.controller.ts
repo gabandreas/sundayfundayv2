@@ -45,4 +45,14 @@ export class AuditController {
     const userId = getUserIdOrThrow(req);
     return this.auditService.getFullReport(userId);
   }
+
+  /**
+   * GET /api/audit/integrity
+   * Live read-only ledger integrity audit powered by the Go doctor engine (0 Rp drift check).
+   */
+  @Get('integrity')
+  async getIntegrityReport(@Req() req?: any) {
+    const userId = getUserIdOrThrow(req);
+    return this.auditSelectors.getIntegrityReport(userId);
+  }
 }

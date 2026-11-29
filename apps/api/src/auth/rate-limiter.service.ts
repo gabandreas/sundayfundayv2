@@ -11,11 +11,34 @@ export interface RateLimitState {
 @Injectable()
 export class RateLimiterService {
   private readonly attemptsMap = new Map<string, RateLimitState>();
+  private readonly endpointBuckets = new Map<string, number[]>();
   private readonly WINDOW_MS = 15 * 60 * 1000; // 15 minutes
   private readonly MAX_ATTEMPTS = 5;
   private readonly LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
   constructor(@Optional() private readonly prisma?: PrismaService) {}
+
+  /**
+   * Sliding-window per-user rate limiter for expensive AI / Vision / Webhook endpoints.
+   * Throws HTTP 429 Too Many Requests when the bucket exceeds maxRequests within windowMs.
+   */
+  checkEndpointQuota(
+    bucketKey: string,
+    maxRequests: number,
+    windowMs: number,
+    message = 'Rate limit exceeded for this action. Please wait a moment before trying again.',
+  ): void {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const prev = this.endpointBuckets.get(bucketKey) ?? [];
+    const recent = prev.filter((ts) => ts > cutoff);
+    if (recent.length >= maxRequests) {
+      this.endpointBuckets.set(bucketKey, recent);
+      throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    recent.push(now);
+    this.endpointBuckets.set(bucketKey, recent);
+  }
 
   private hasDbStore(): boolean {
     return typeof (this.prisma as any)?.authRateLimit?.findUnique === 'function';
@@ -197,6 +220,7 @@ export class RateLimiterService {
    */
   clearAll(): void {
     this.attemptsMap.clear();
+    this.endpointBuckets.clear();
   }
 
   /**

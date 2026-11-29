@@ -5,6 +5,7 @@ import { CalendarClock, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-re
 import { TimelineSimulateResponse, simulateTimelineApi } from "@/lib/api";
 import { formatRupiah } from "@/lib/utils";
 import { usePrivacyMask } from "@/context/PrivacyMaskContext";
+import { ErpRangeSlider } from "@/components/primitives/ErpRangeSlider";
 
 interface PaydayTimelineSimulatorProps {
   month: number;
@@ -63,7 +64,7 @@ export function PaydayTimelineSimulator({ month, year }: PaydayTimelineSimulator
 
         {/* Early Split-Pay Simulator Controls */}
         <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
-          <div className="text-[10px] font-mono text-text-tertiary">
+          <div className="text-[11px] font-sans text-text-tertiary">
             SPayLater Wave 1 Early Split-Pay
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -75,7 +76,7 @@ export function PaydayTimelineSimulator({ month, year }: PaydayTimelineSimulator
                   key={preset}
                   type="button"
                   onClick={() => setEarlyPayAmount(clamped)}
-                  className={`px-2 py-1 rounded border text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${
+                  className={`px-2 py-1 rounded border text-[11px] font-sans tabular-nums transition-colors cursor-pointer ${
                     active
                       ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
                       : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
@@ -89,7 +90,7 @@ export function PaydayTimelineSimulator({ month, year }: PaydayTimelineSimulator
               <button
                 type="button"
                 onClick={() => setEarlyPayAmount(maxPaylater)}
-                className={`px-2 py-1 rounded border text-[11px] font-mono transition-colors cursor-pointer ${
+                className={`px-2 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
                   earlyPayAmount === maxPaylater
                     ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
                     : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
@@ -104,33 +105,34 @@ export function PaydayTimelineSimulator({ month, year }: PaydayTimelineSimulator
 
       {/* Slider bar */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px] font-mono text-text-secondary tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-sans text-text-secondary">
           <span>
             Early Set-Aside on Wave 1:{" "}
-            <strong className="text-text-primary">
+            <strong className="font-mono text-text-primary erp-tabular-currency">
               {formatRp(timeline?.spaylaterEarlyPayApplied ?? earlyPayAmount)}
             </strong>
           </span>
           <span>
             Deferred to Wave 2 (25th):{" "}
-            <strong className="text-text-primary">
+            <strong className="font-mono text-text-primary erp-tabular-currency">
               {formatRp(timeline?.spaylaterRemainingAfterEarly ?? Math.max(0, maxPaylater - earlyPayAmount))}
             </strong>
           </span>
         </div>
-        <input
-          type="range"
+        <ErpRangeSlider
           min={0}
           max={effectiveMaxSlider}
           step={50_000}
           value={Math.min(earlyPayAmount, effectiveMaxSlider)}
-          onChange={(e) => setEarlyPayAmount(Number(e.target.value))}
-          className="w-full accent-[#10b78d] cursor-pointer"
+          onChange={setEarlyPayAmount}
+          minLabel="Rp 0"
+          maxLabel={formatRp(effectiveMaxSlider)}
+          ariaLabel="Early PayLater Set-Aside on Wave 1"
         />
       </div>
 
       {isLoading && !timeline ? (
-        <div className="py-8 flex items-center justify-center gap-2 text-xs font-mono text-text-tertiary">
+        <div className="py-8 flex items-center justify-center gap-2 text-xs font-sans text-text-tertiary">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           Simulating multi-wave liquidity timeline...
         </div>
@@ -139,13 +141,13 @@ export function PaydayTimelineSimulator({ month, year }: PaydayTimelineSimulator
           {/* Bridge KPI Strip */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
             <div className="lg:col-span-3 rounded border border-border-subtle bg-canvas p-3 space-y-1">
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 Wave 1 Paycheck Inflow
               </div>
               <div className="font-mono text-base font-semibold tabular-nums text-text-primary">
                 {formatRp(timeline.baseline.paycheckAmount)}
               </div>
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 {timeline.baseline.thrAmount > 0
                   ? `+ Wave 2 THR: ${formatRp(timeline.baseline.thrAmount)}`
                   : "Single payroll wave"}
@@ -153,7 +155,7 @@ export function PaydayTimelineSimulator({ month, year }: PaydayTimelineSimulator
             </div>
 
             <div className="lg:col-span-3 rounded border border-border-subtle bg-canvas p-3 space-y-1">
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 21-Day Bridge Min Cash
               </div>
               <div
@@ -163,19 +165,19 @@ export function PaydayTimelineSimulator({ month, year }: PaydayTimelineSimulator
               >
                 {formatRp(timeline.preThrBridgeMinimumBalance)}
               </div>
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 Lowest cash point before Dec 18
               </div>
             </div>
 
             <div className="lg:col-span-3 rounded border border-border-subtle bg-canvas p-3 space-y-1">
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 Post-THR Liquidity
               </div>
               <div className="font-mono text-base font-semibold tabular-nums text-text-primary">
                 {formatRp(timeline.postThrBalance)}
               </div>
-              <div className="text-[10px] font-mono text-text-tertiary">
+              <div className="text-[11px] font-sans text-text-tertiary">
                 Post-PayLater (25th): {formatRp(timeline.postPaylaterRemainingBalance)}
               </div>
             </div>

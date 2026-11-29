@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   FastForward,
+  Loader2,
   RefreshCw,
   SlidersHorizontal,
   ArrowRight,
@@ -621,7 +622,7 @@ export function ActiveContractsHub({
               <button
                 type="button"
                 onClick={() => setSelectedMilestoneKey(null)}
-                className="px-2.5 py-1 rounded border border-border text-[11px] font-mono text-text-secondary hover:text-text-primary cursor-pointer"
+                className="px-2.5 py-1 rounded border border-border text-[11px] font-sans text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 Clear highlight
               </button>
@@ -735,7 +736,7 @@ export function ActiveContractsHub({
                         </div>
                         <div className="h-1.5 w-full rounded bg-surface-subtle overflow-hidden">
                           <div
-                            className={`h-full transition-all ${
+                            className={`h-full transition-[width,background-color] duration-300 ${
                               plan.isPaidForCycle ? "bg-delta-positive" : "bg-text-primary"
                             }`}
                             style={{ width: `${Math.max(4, plan.progressPct)}%` }}
@@ -779,7 +780,7 @@ export function ActiveContractsHub({
                           <button
                             type="button"
                             onClick={() => handleSimulateEarlyClose(plan)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-canvas hover:bg-surface-hover text-[11px] font-mono text-text-secondary hover:text-text-primary cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-canvas hover:bg-surface-hover text-[11px] font-sans font-medium text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
                           >
                             <span>Simulate Early Close</span>
                           </button>
@@ -789,9 +790,13 @@ export function ActiveContractsHub({
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleAccelerate(plan)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded erp-btn-primary hover:opacity-90 text-[11px] font-mono font-medium cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded erp-btn-primary hover:opacity-90 text-[11px] font-sans font-medium transition-opacity cursor-pointer disabled:opacity-50"
                             >
-                              <FastForward className="w-3 h-3" />
+                              {isBusy ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <FastForward className="w-3 h-3" />
+                              )}
                               <span>Accelerate to {periodLabel}</span>
                             </button>
                           )}

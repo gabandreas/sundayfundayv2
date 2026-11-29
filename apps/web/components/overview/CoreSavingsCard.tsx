@@ -10,6 +10,7 @@ import { usePrivacyGuard } from "@/hooks/usePrivacyGuard";
 import { useLanguage } from "@/context/LanguageContext";
 import { usePerspective } from "@/context/PerspectiveContext";
 import { useToast } from "@/context/ToastContext";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 interface CoreSavingsCardProps {
   snapshot: MonthlySnapshot | null;
@@ -85,7 +86,7 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
 
   return (
     <>
-      <div className="rounded-lg border border-border bg-surface p-4 flex flex-col justify-between space-y-3">
+      <div className="rounded-xl erp-card p-4 flex flex-col justify-between space-y-3">
         {/* Header */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -124,7 +125,7 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
           <div className="mt-2.5 space-y-1">
             <div className="h-1.5 w-full bg-surface-subtle rounded-full overflow-hidden border border-border-subtle">
               <div
-                className="h-full bg-delta-positive transition-all duration-300"
+                className="h-full bg-delta-positive transition-[width] duration-300"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -149,42 +150,46 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
         </div>
 
         {/* Footer Actions & Link */}
-        <div className="pt-2 border-t border-border-subtle flex items-center justify-between gap-2">
+        <div className="pt-2 border-t border-border-subtle flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           {snapshot && !isLocked ? (
             <button
               type="button"
+              data-compact="true"
               onClick={() => {
                 if (!requireUnmasked(t("overview.forwardBorrowP1"))) return;
                 setErrorMsg(null);
                 setIsBorrowModalOpen(true);
               }}
-              className="text-[11px] font-sans text-text-secondary hover:text-text-primary underline-offset-2 hover:underline cursor-pointer"
+              className="text-[11px] font-sans text-text-secondary hover:text-text-primary underline-offset-2 hover:underline cursor-pointer text-left whitespace-nowrap"
             >
               {t("overview.forwardBorrowP1")}
             </button>
           ) : (
-            <span className="text-[11px] text-text-tertiary font-sans">
+            <span className="text-[11px] text-text-tertiary font-sans whitespace-nowrap">
               Accumulation Ledger
             </span>
           )}
           <Link
             href="/savings"
-            className="text-[11px] font-sans font-medium text-accent hover:underline inline-flex items-center gap-1 group"
+            className="text-[11px] font-sans font-medium text-accent hover:underline inline-flex items-center gap-1 group whitespace-nowrap ml-auto"
           >
             <span>{t("overview.viewVault")}</span>
-            <ArrowUpRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            <ArrowUpRight className="w-3 h-3 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </Link>
         </div>
       </div>
 
       {/* Internal Temporary Transfer Modal */}
       {isBorrowModalOpen && snapshot && (
+        <OverlayPortal>
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 erp-backdrop-enter"
           onClick={() => setIsBorrowModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-lg border border-border bg-canvas shadow-2xl overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-canvas shadow-2xl erp-modal-enter"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-border bg-surface flex items-center justify-between">
@@ -214,7 +219,7 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
               )}
 
               <div className="space-y-1">
-                <label className="text-[10px] font-mono text-text-tertiary">
+                <label className="text-[10px] font-sans text-text-tertiary">
                   Amount to Borrow (Rp)
                 </label>
                 <input
@@ -229,13 +234,13 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-mono text-text-tertiary">
+                  <label className="text-[10px] font-sans text-text-tertiary">
                     Route Funds To
                   </label>
                   <select
                     value={destination}
                     onChange={(e) => setDestination(e.target.value as any)}
-                    className="w-full bg-surface-subtle border border-border rounded px-2 py-1.5 text-xs font-mono text-text-primary"
+                    className="w-full bg-surface-subtle border border-border rounded px-2 py-1.5 text-xs font-sans text-text-primary"
                   >
                     <option value="SELF_REWARD">{surplusTierLabel}</option>
                     <option value="LIVING_CASH">Daily Spending Pool</option>
@@ -243,13 +248,13 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-mono text-text-tertiary">
+                  <label className="text-[10px] font-sans text-text-tertiary">
                     Lock Refund In Period
                   </label>
                   <select
                     value={refundKey}
                     onChange={(e) => setRefundKey(e.target.value)}
-                    className="w-full bg-surface-subtle border border-border rounded px-2 py-1.5 text-xs font-mono text-text-primary"
+                    className="w-full bg-surface-subtle border border-border rounded px-2 py-1.5 text-xs font-sans text-text-primary"
                   >
                     {futureMonths.map((f) => (
                       <option key={f.key} value={f.key}>
@@ -261,7 +266,7 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-mono text-text-tertiary">
+                <label className="text-[10px] font-sans text-text-tertiary">
                   Purpose / Audit Note
                 </label>
                 <input
@@ -292,6 +297,7 @@ export function CoreSavingsCard({ snapshot, isLocked }: CoreSavingsCardProps) {
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </>
   );

@@ -5,7 +5,7 @@ Read this before writing or modifying any code. This is the source of truth for 
 ## MANDATORY PRE-FLIGHT PROTOCOL (READ & OBEY ON EVERY PROMPT)
 
 Before making ANY enhancement, bug fix, ledger edit, or UI adjustment, you MUST follow all 5 gates without skipping:
-1. **Read Docs First:** Read `AGENTS.md`, `CLAUDE.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, `docs/TDD_AND_ERROR_CATALOG.md`, and `docs/SECURITY_HARDENING_AND_AUDIT_PLAYBOOK.md` before changing financial logic, schedules, API endpoints, or UI modules.
+1. **Read Docs First:** Read `AGENTS.md`, `docs/SESSION_HANDOFF_AND_ROADMAP.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, `docs/TDD_AND_ERROR_CATALOG.md`, and `docs/SECURITY_HARDENING_AND_AUDIT_PLAYBOOK.md` before changing financial logic, schedules, API endpoints, or UI modules.
 2. **Strict TDD (`Red -> Green -> Refactor`):** Follow `.agent/skills/test-driven-development/SKILL.md`. Never write production code before writing and observing a failing test (`RED`), implementing minimal code to pass (`GREEN`), and keeping full suites passing (`REFACTOR`).
 3. **Human Copywriting & Zero AI-Slop:** Every UI label, tooltip, error, and AI reply must sound like a direct, capable human engineer (`docs/COPYWRITING_AND_DESIGN_SYSTEM.md`). Zero sugar-coating, zero emojis, zero generic jargon (`Vault`, `Reservoirs`, `Forward-Borrow`, `Outlook`)—use plain ERP financial words (`Emergency Fund`, `Savings & Reserve`, `Temporary Savings Advance`).
 4. **End-to-End Trilingual Parity (`EN` / `ID` / `ZH`):** Every visible UI text, status badge, modal, drawer, and table column must translate cleanly across English (`EN`), natural Indonesian (`ID`), and Simplified Chinese (`ZH`) with zero hardcoded English leaks.
@@ -129,7 +129,7 @@ No single reference is cloned. The direction is a deliberate combination of thre
 - No component-library defaults left unstyled (e.g. unmodified shadcn button/card out of the box is not acceptable as a final look).
 
 ### What's explicitly different from any single reference
-- No mobile companion view — desktop web only.
+- Multi-device web architecture: responsive across desktop (`1440px+`), laptop (`1280px`), tablet (`768–1024px`), and mobile (`375–430px`) with zero horizontal overflow and viewport-clamped (`max-h-[85dvh]`/`86dvh`) modals. See `docs/DESIGN_SYSTEM_V4_MASTER_LOCK.md`.
 - Card contents are designed from scratch per this app's actual domain concepts (waterfall priority breakdown, safe-to-spend pacing gauge with status, 12-month liability matrix, discipline/audit scorecard, wishlist debt-ratio simulator) — references inform layout rhythm and typographic treatment, not what data goes in which card.
 
 ---
@@ -160,20 +160,22 @@ Read `.agent/skills/test-driven-development/SKILL.md` and `docs/TDD_AND_ERROR_CA
   2. `cd apps/api && npx jest --no-cache` — NestJS API calculators, guards, crypto, Marquee AI tools, and Go-TS parity specs.
   3. `npx tsx scripts/verify-zero-defect-erp.ts` & `npx tsx scripts/erp-bug-bounty.ts [--live]` — Neon Cloud User #1 read-only Golden Baseline + Demo Sandbox (`userId = 2`) mutation conservation & IDOR isolation.
   4. `npx tsx scripts/erp-ux-flow-e2e.ts [--live]`, `npx tsx scripts/erp-pentest.ts [--live]`, `npx tsx scripts/erp-email-e2e.ts [--live]` — Headless DOM flows (`EN`/`ID`/`ZH`), security hardening, and SMTP workflows.
-  5. **Layer 5 Visual Browser QA (Mandatory on UI/Production changes):** Subagent screenshot audit across `/`, `/calendar`, `/credit`, `/payday-wizard`, and Marquee drawer inspecting rendered dark-slate border contrast, zero dev-trace leakage, and exact ledger numbers via `read_file`.
+  5. **Layer 5 Visual Browser QA (Mandatory on UI/Production changes):** `npm run erp:visual:qa` (multi-viewport capture & assertion across 7 hubs x 6 viewports + modal clamping checks) + screenshot inspection via `read_file`.
 
 ---
 
 ## AI Context & CLI Operations Index
 
-- Read `CLAUDE.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/SECURITY_HARDENING_AND_AUDIT_PLAYBOOK.md`, `docs/MARQUEE_AI_COPILOT.md`, `docs/GO_ENGINE_ARCHITECTURE.md`, `docs/FORMULA_DSL_AND_RESERVED_WORDS.md`, `docs/MODULAR_PREFERENCES_AND_NAVIGATION.md`, `docs/SUBMODULE_UX_AND_COPY_STANDARDS.md`, and `docs/AI_CONTEXT_MAP.md` before modifying financial logic, security controls, navigation, or liabilities.
+- Read `AGENTS.md`, `docs/SESSION_HANDOFF_AND_ROADMAP.md`, `docs/USER1_GOLDEN_LEDGER_LOCK.md`, `docs/FINANCIAL_DOMAIN_RULES.md`, `docs/PAYCYCLE_HORIZON_AND_CUTOFF_LAW.md`, `docs/COPYWRITING_AND_DESIGN_SYSTEM.md`, `docs/DESIGN_SYSTEM_V4_MASTER_LOCK.md`, `docs/SECURITY_HARDENING_AND_AUDIT_PLAYBOOK.md`, `docs/MARQUEE_AI_COPILOT.md`, `docs/GO_ENGINE_ARCHITECTURE.md`, `docs/FORMULA_DSL_AND_RESERVED_WORDS.md`, `docs/MODULAR_PREFERENCES_AND_NAVIGATION.md`, `docs/SUBMODULE_UX_AND_COPY_STANDARDS.md`, and `docs/AI_CONTEXT_MAP.md` before modifying financial logic, security controls, navigation, or liabilities.
 - Read `docs/USER1_GOLDEN_LEDGER_LOCK.md` and `docs/LIVE_LEDGER_STATE.md` (or run `npm run erp:report -- --write`) instead of running ad-hoc database queries to inspect `userId = 1` live balances.
-- Standard CLI tooling (`scripts/erp-cli.ts`):
-  - `npm run erp:go:test` / `npm run erp:go:build` — Run Go engine tests and rebuild native Go engine binaries (`apps/go-engine/bin/`).
+- Standard CLI tooling (`scripts/erp-cli.ts` & `package.json` aliases):
+  - `npm run erp:go:test` / `npm run erp:go:build:all` — Run Go engine tests and rebuild Windows + Linux ELF binaries (`apps/go-engine/bin/` + `apps/api/bin/go-engine-linux`).
   - `npm run erp:report [-- --write]` — Output verified Neon Cloud state (`userId = 1`).
   - `npm run erp:sync` — Mirror `userId = 1` records from Neon Cloud -> Local PostgreSQL (`127.0.0.1:5433`).
   - `npm run erp:doctor` — Assert `0` Rp engine drift across snapshots, 100% `LiabilityLineItem` <-> `MonthlyBulkBill` parity, and Neon/Local sync.
-  - `npx tsx scripts/verify-zero-defect-erp.ts` — Assert Go unit tests, API Jest parity, User #1 Golden Ledger baselines, formula-driven ceilings, lock-safe reconciler, and milestone progression.
+  - `npm run erp:verify` (`npx tsx scripts/verify-zero-defect-erp.ts`) — Assert Go unit tests, API Jest parity, User #1 Golden Ledger baselines, formula-driven ceilings, lock-safe reconciler, and milestone progression.
   - `npm run erp:security:audit [-- --live]` — Run 6-layer static security control audit and live red-team probes (SSRF, CORS, CSP, headers, IDOR, concurrency race, input bounds, open-redirect, AI prompt-injection non-leakage).
-  - `npx tsx scripts/erp-bug-bounty.ts [--live]` — Run the 5-layer bug bounty harness (Go 620+ vector adversarial fuzz & Go-TS parity, Demo Sandbox `userId = 2` mutation conservation & IDOR isolation, and User #1 read-only cross-route parity).
+  - `npm run erp:bounty [-- --live]` (`npx tsx scripts/erp-bug-bounty.ts`) — Run the 5-layer bug bounty harness (Go 640+ vector adversarial fuzz & Go-TS parity, Demo Sandbox `userId = 2` mutation conservation & IDOR isolation, and User #1 read-only cross-route parity).
+  - `npm run erp:ux:e2e` & `npm run erp:visual:qa` — Run headless DOM E2E (`EN`/`ID`/`ZH`) and multi-viewport Puppeteer visual QA across all 7 hubs x 6 viewports plus responsive modal viewport-clamping checks (`scripts/erp-visual-qa.ts`).
+  - `npm run build:web:bun` / `npm run dev:web:bun` — Build and serve `apps/web` via Bun.
   - `npm run erp:item:add` / `npm run erp:item:shift` — Add or shift/split `LiabilityLineItem` records atomically across both databases.

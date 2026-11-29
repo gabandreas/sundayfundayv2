@@ -8,6 +8,7 @@ import {
   confirmPeriodDeposit,
 } from "@/lib/api";
 import { formatRupiah, formatSnapshotStatus } from "@/lib/utils";
+import { OverlayPortal } from "@/components/primitives/OverlayPortal";
 
 interface SavingsAccumulationTableProps {
   ledger: SavingsPeriodLedgerItem[];
@@ -157,8 +158,9 @@ export function SavingsAccumulationTable({
 
       {/* Confirmation Modal */}
       {activeDepositPeriod && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-lg border border-border bg-surface p-5 space-y-4 shadow-xl">
+        <OverlayPortal>
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-3 sm:p-4 erp-backdrop-enter">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md max-h-[86dvh] overflow-y-auto rounded-xl border border-border bg-surface p-5 space-y-4 shadow-xl erp-modal-enter">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="text-sm font-semibold text-text-primary">
                 Confirm Savings Deposit for {activeDepositPeriod.month}/{activeDepositPeriod.year}
@@ -179,7 +181,7 @@ export function SavingsAccumulationTable({
 
             <form onSubmit={handleConfirmDeposit} className="space-y-3">
               <div>
-                <label className="text-[11px] font-mono text-text-tertiary block mb-1">
+                <label className="text-[11px] font-sans text-text-tertiary block mb-1">
                   Destination Instrument
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -247,6 +249,7 @@ export function SavingsAccumulationTable({
             </form>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

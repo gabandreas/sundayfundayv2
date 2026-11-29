@@ -26,11 +26,15 @@ import {
   setCached,
 } from "@/lib/api";
 import { usePeriodSlice } from "@/hooks/usePeriodSlice";
+import { useIntelligenceBundle } from "@/hooks/useIntelligenceBundle";
 import { useSubModule } from "@/hooks/useSubModule";
 import { CREDIT_SUB_KEYS, CreditSubKey } from "@/lib/tabs";
 import { useLanguage } from "@/context/LanguageContext";
 import { PageHeader } from "@/components/primitives/PageHeader";
+import { ProgressiveSection } from "@/components/primitives/ProgressiveSection";
 import { SubModuleNav } from "@/components/primitives/SubModuleNav";
+import { usePrivacyMask } from "@/context/PrivacyMaskContext";
+import { formatRupiah } from "@/lib/utils";
 import { CreditTabType } from "@/components/credit/CreditTabNav";
 import { CreditStudio } from "@/components/credit/CreditStudio";
 import { CreditUsageLimitPanel } from "@/components/credit/CreditUsageLimitPanel";
@@ -69,7 +73,7 @@ export function CreditPageClient({
   initialEmpty = false,
   initialData,
 }: CreditPageClientProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [activeSub, selectSub] = useSubModule<CreditSubKey>(
     CREDIT_SUB_KEYS,
     initialTab === "contracts" ? "simulator" : "matrix",
@@ -86,7 +90,6 @@ export function CreditPageClient({
       reconciler: "simulator",
     },
   );
-  const [intel, setIntel] = useState<IntelligenceBundleResponse | null>(null);
   const [simulatorMode, setSimulatorMode] = useState<"strategy" | "safespend">(
     initialTool === "cutoff" || initialTool === "safespend" ? "safespend" : "strategy",
   );
@@ -197,20 +200,7 @@ export function CreditPageClient({
       window.removeEventListener("erp:optimistic-matrix-bulk", handleOptimisticBulk);
   }, [setData]);
 
-  useEffect(() => {
-    let active = true;
-    const cached = getCached<IntelligenceBundleResponse | null>(`intelligence:${month}:${year}:0`);
-    if (cached && revisionTick === 0) {
-      setIntel(cached);
-    } else {
-      fetchIntelligenceBundle(month, year).then((res) => {
-        if (active && res) setIntel(res);
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [month, year, revisionTick]);
+  const { intel } = useIntelligenceBundle(month, year, revisionTick);
 
   if (isPreBoundary) {
     return <PreBoundaryNotice month={month} year={year} />;
@@ -226,7 +216,12 @@ export function CreditPageClient({
     installmentPlans,
   } = data;
 
+  const { isAmountsMasked } = usePrivacyMask();
   const isLocked = snapshot?.status === "LOCKED";
+  const hasLimitBreach = Boolean(
+    creditUsageLimit?.isSafeCeilingExceeded ||
+      creditUsageLimit?.isAnyConfiguredLimitExceeded,
+  );
 
   const activeCardSummary =
     cardTransactions.length === 0 && cardSummary
@@ -246,6 +241,15 @@ export function CreditPageClient({
         periodLabel={`${month}/${year}`}
         status={snapshot?.status ?? "DRAFT"}
         statusLabel={isLocked ? "Closed" : "Active Draft"}
+        rightActions={
+          <Link
+            href={`/calendar?sub=import&instrument=CREDIT_CARD&month=${month}&year=${year}`}
+            className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium"
+          >
+            <span>Reconcile Statement</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        }
       />
 
       <SubModuleNav
@@ -259,8 +263,39 @@ export function CreditPageClient({
       />
 
       {activeSub === "matrix" && (
-        <div className="space-y-6">
-          {creditUsageLimit && <CreditUsageLimitPanel limitData={creditUsageLimit} />}
+        <div key="matrix" className="space-y-6 erp-tab-panel-enter">
+          {creditUsageLimit && (
+            <div className="space-y-2.5">
+              <ProgressiveSection
+                title={
+                  locale === "id"
+                    ? `Batas Aman Kredit & Cicilan (${month}/${year})`
+                    : locale === "zh"
+                      ? `信用与分期安全上限 (${month}/${year})`
+                      : `Credit & Debt Ceiling Control (${month}/${year})`
+                }
+                summary={
+                  locale === "id"
+                    ? `Batas aman maks: ${formatRupiah(creditUsageLimit.ceilingBreakdown.recommendedSafeCombinedCeiling, isAmountsMasked)} · Ideal: ${formatRupiah(creditUsageLimit.ceilingBreakdown.recommendedOptimalCombinedCeiling, isAmountsMasked)}`
+                    : locale === "zh"
+                      ? `安全上限：${formatRupiah(creditUsageLimit.ceilingBreakdown.recommendedSafeCombinedCeiling, isAmountsMasked)} · 建议值：${formatRupiah(creditUsageLimit.ceilingBreakdown.recommendedOptimalCombinedCeiling, isAmountsMasked)}`
+                      : `Safe max ceiling: ${formatRupiah(creditUsageLimit.ceilingBreakdown.recommendedSafeCombinedCeiling, isAmountsMasked)} · Optimal: ${formatRupiah(creditUsageLimit.ceilingBreakdown.recommendedOptimalCombinedCeiling, isAmountsMasked)}`
+                }
+                actionLabel={
+                  locale === "id"
+                    ? "Atur batas"
+                    : locale === "zh"
+                      ? "调整上限"
+                      : "Configure limits"
+                }
+                tone={hasLimitBreach ? "negative" : "default"}
+                defaultOpen={hasLimitBreach}
+                variant="hairline"
+              >
+                <CreditUsageLimitPanel limitData={creditUsageLimit} />
+              </ProgressiveSection>
+            </div>
+          )}
           <CreditStudio
             month={month}
             year={year}
@@ -278,7 +313,7 @@ export function CreditPageClient({
       )}
 
       {activeSub === "commitments" && (
-        <div className="space-y-6">
+        <div key="commitments" className="space-y-6 erp-tab-panel-enter">
           <OneOffCommitmentsPanel month={month} year={year} isLocked={isLocked} />
           <CreditCommitmentsEmbed
             month={month}
@@ -291,7 +326,7 @@ export function CreditPageClient({
       )}
 
       {activeSub === "simulator" && (
-        <div className="space-y-5">
+        <div key="simulator" className="space-y-5 erp-tab-panel-enter">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div
               role="tablist"
@@ -348,12 +383,28 @@ export function CreditPageClient({
                 onMutated={refreshPeriod}
               />
 
-              <details className="rounded-lg border border-border-subtle bg-surface overflow-hidden">
-                <summary className="px-5 py-3.5 cursor-pointer flex items-center justify-between text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-subtle/40 transition-colors">
-                  <span>All Active Installment &amp; Credit Contracts ({contracts.length + installmentPlans.length})</span>
-                  <span className="font-sans text-[11px] text-text-tertiary">Expand full contract list</span>
-                </summary>
-                <div className="border-t border-border-subtle p-4">
+              <ProgressiveSection
+                title={
+                  locale === "id"
+                    ? `Seluruh Kontrak & Cicilan Aktif (${contracts.length + installmentPlans.length})`
+                    : locale === "zh"
+                      ? `所有进行中的分期与信用合同 (${contracts.length + installmentPlans.length})`
+                      : `All Active Installment & Credit Contracts (${contracts.length + installmentPlans.length})`
+                }
+                summary={
+                  locale === "id"
+                    ? "Buka daftar lengkap kontrak dan jadwal pembayaran cicilan"
+                    : locale === "zh"
+                      ? "展开完整合同列表与分期还款计划"
+                      : "Expand full contract list and payment schedules"
+                }
+                actionLabel={
+                  locale === "id" ? "Lihat kontrak" : locale === "zh" ? "查看合同" : "View contracts"
+                }
+                defaultOpen={false}
+                variant="hairline"
+              >
+                <div className="rounded-xl erp-card p-4">
                   <CreditContractsTable
                     contracts={contracts}
                     installmentPlans={installmentPlans}
@@ -361,7 +412,7 @@ export function CreditPageClient({
                     currentYear={year}
                   />
                 </div>
-              </details>
+              </ProgressiveSection>
             </div>
           ) : matrixData ? (
             <SafeSpendSimulatorPanel

@@ -113,6 +113,45 @@ enum PayrollAdjustmentCalcType {
   PER_WORKING_DAY
 }
 
+enum NotificationType {
+  BILL_DUE_REMINDER
+  BILL_OVERDUE
+  CUTOFF_ALERT
+  KILL_SWITCH_ALERT
+  WEEKLY_PACE_DIGEST
+  AUTO_CLOSE_REMINDER
+  TELEGRAM_CAPTURE
+  SYSTEM
+}
+
+enum NotificationSeverity {
+  INFO
+  CAUTION
+  URGENCY
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  SNOOZED
+  ACTIONED
+  DISMISSED
+}
+
+enum RuleMatchField {
+  LABEL
+  MERCHANT
+  ANY
+}
+
+enum RuleTargetType {
+  EXPENSE
+  INCOME
+  ROUTINE_BILL
+  CREDIT_CARD
+  PAYLATER
+}
+
 // ─────────────────────────────────────────────
 // 0. User & TrustedIpAddress — Multi-Tenant & Security
 // ─────────────────────────────────────────────
@@ -165,6 +204,9 @@ model User {
   receivables                Receivable[]
   receivablePayments         ReceivablePayment[]
   portfolioHoldings          PortfolioHolding[]
+  portfolioTransactions      PortfolioTransaction[]
+  notifications              ErpNotification[]
+  transactionRules           TransactionRule[]
 
   @@unique([accountName, username])
 }
@@ -237,6 +279,11 @@ model GlobalConfig {
   killSwitchWaPhone                 String?
   killSwitchWaApiKey                String?
   killSwitchCustomMessageTemplate   String?
+  telegramBotTokenEnc               String?
+  telegramAllowedChatId             String?
+  telegramWebhookSecretHash         String?
+  telegramEnabled                   Boolean  @default(false)
+  telegramNotifyOnCron              Boolean  @default(false)
   createdAt             DateTime @default(now())
   updatedAt          DateTime @updatedAt
 }
@@ -871,22 +918,26 @@ model SinkingFundItem {
 // ─────────────────────────────────────────────
 
 model Receivable {
-  id              Int                 @id @default(autoincrement())
-  userId          Int
-  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  counterparty    String
-  title           String
-  category        String              @default("PEER_LOAN")
-  principalRp     Float
-  paidAmountRp    Float               @default(0)
-  fundingSource   String              @default("OPERATIONAL_CASH")
-  issuedDate      DateTime
-  expectedDueDate DateTime?
-  status          String              @default("OPEN") // "OPEN" | "PARTIAL" | "SETTLED" | "WRITTEN_OFF"
-  notes           String?
-  payments        ReceivablePayment[]
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  id                  Int                 @id @default(autoincrement())
+  userId              Int
+  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  counterparty        String
+  title               String
+  category            String              @default("PEER_LOAN")
+  principalRp         Float
+  paidAmountRp        Float               @default(0)
+  fundingSource       String              @default("OPERATIONAL_CASH")
+  issuedDate          DateTime
+  expectedDueDate     DateTime?
+  status              String              @default("OPEN") // "OPEN" | "PARTIAL" | "SETTLED" | "WRITTEN_OFF"
+  sourceTransactionId Int?
+  splitGroupId        String?
+  autoRefundOnSettle  Boolean             @default(true)
+  refundTargetPool    String              @default("DAILY_OPERATIONAL")
+  notes               String?
+  payments            ReceivablePayment[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   @@index([userId, status])
 }
@@ -906,21 +957,91 @@ model ReceivablePayment {
 }
 
 model PortfolioHolding {
-  id             Int       @id @default(autoincrement())
-  userId         Int
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name           String
-  assetClass     String    @default("MONEY_MARKET")
-  institution    String    @default("")
-  units          Float     @default(1)
-  costBasisRp    Float
-  currentValueRp Float
-  annualYieldPct Float     @default(0)
-  acquiredDate   DateTime?
-  notes          String?
-  isActive       Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id              Int                    @id @default(autoincrement())
+  userId          Int
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  assetClass      String                 @default("MONEY_MARKET")
+  institution     String                 @default("")
+  units           Float                  @default(1)
+  costBasisRp     Float
+  currentValueRp  Float
+  annualYieldPct  Float                  @default(0)
+  currencyCode    String                 @default("IDR")
+  fxRateToIdr     Float                  @default(1)
+  targetWeightPct Float                  @default(0)
+  riskBucket      String                 @default("LIQUID")
+  acquiredDate    DateTime?
+  notes           String?
+  isActive        Boolean                @default(true)
+  transactions    PortfolioTransaction[]
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
 
   @@index([userId, isActive])
+}
+
+model PortfolioTransaction {
+  id             Int              @id @default(autoincrement())
+  userId         Int
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  holdingId      Int
+  holding        PortfolioHolding @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+  type           String // "BUY" | "SELL" | "DIVIDEND" | "COUPON"
+  txDate         DateTime
+  unitsDelta     Float            @default(0)
+  amountOriginal Float
+  fxRateToIdr    Float            @default(1)
+  amountIdr      Float
+  feeIdr         Float            @default(0)
+  note           String?
+  createdAt      DateTime         @default(now())
+
+  @@index([userId, holdingId, txDate])
+}
+
+// ─────────────────────────────────────────────
+// 23. Long Sprint: Real-Time Notifications & Smart Merchant Rules
+// ─────────────────────────────────────────────
+
+model ErpNotification {
+  id                Int                  @id @default(autoincrement())
+  userId            Int
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dedupeKey         String
+  type              NotificationType
+  severity          NotificationSeverity @default(INFO)
+  title             String
+  body              String
+  actionPayloadJson Json?
+  status            NotificationStatus   @default(UNREAD)
+  snoozedUntil      DateTime?
+  readAt            DateTime?
+  actionedAt        DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, status, createdAt])
+}
+
+model TransactionRule {
+  id                     Int                     @id @default(autoincrement())
+  userId                 Int
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                   String
+  pattern                String
+  matchField             RuleMatchField          @default(ANY)
+  targetType             RuleTargetType          @default(EXPENSE)
+  targetCategory         String
+  targetBucketKey        String?
+  fixedEssentialCategory FixedEssentialCategory?
+  markRecurring          Boolean                 @default(false)
+  priority               Int                     @default(100)
+  isActive               Boolean                 @default(true)
+  hitCount               Int                     @default(0)
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  @@index([userId, isActive, priority])
 }

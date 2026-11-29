@@ -801,7 +801,7 @@ export function UserGuideClientView({ month, year }: { month: number; year: numb
                             <button
                               type="button"
                               onClick={() => resetChecklistGroup(group)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border-subtle text-[10px] font-mono text-text-tertiary hover:text-text-primary transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border-subtle text-[10px] font-sans text-text-tertiary hover:text-text-primary transition-colors cursor-pointer"
                             >
                               <RotateCcw className="w-2.5 h-2.5" />
                               <span>{content.resetChecklist}</span>

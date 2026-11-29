@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, JetBrains_Mono, Newsreader } from "next/font/google";
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { AppShell } from "@/components/shell/AppShell";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -13,14 +20,13 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-});
+const THEME_STORAGE_KEY = "erp_theme";
 
 export const viewport: Viewport = {
-  themeColor: "#0c0e14",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8f7f4" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0b0e" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -28,8 +34,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Sunday Funday | Personal Finance ERP",
-    template: "%s | Sunday Funday ERP",
+    default: "sunday funday | Personal Finance ERP",
+    template: "%s | sunday funday",
   },
   description:
     "Desktop and mobile personal finance ERP for payroll waterfall allocation, 12-month rolling liability tracking, daily safe-to-spend pacing, and audit reporting.",
@@ -45,7 +51,7 @@ export const metadata: Metadata = {
     follow: false,
   },
   openGraph: {
-    title: "Sunday Funday | Personal Finance ERP",
+    title: "sunday funday | Personal Finance ERP",
     description:
       "Payroll waterfall allocation, 12-month debt matrix, and real-time safe-to-spend cash flow control.",
     type: "website",
@@ -54,7 +60,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "SundayERP",
+    title: "sunday funday",
   },
 };
 
@@ -66,8 +72,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${jetbrainsMono.variable} ${newsreader.variable} h-full antialiased`}
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${plusJakartaSans.variable} ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <meta name="erp-theme-key" content={THEME_STORAGE_KEY} />
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/theme-init.js" />
+      </head>
       <body className="h-full bg-canvas text-text-primary overflow-hidden">
         <AppShell>{children}</AppShell>
       </body>

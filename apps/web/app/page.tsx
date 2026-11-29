@@ -6,6 +6,7 @@ import {
   fetchTransactions,
   fetchSavingsVault,
   fetchGlobalConfig,
+  fetchIntelligenceBundle,
   fetchKillSwitches,
 } from "@/lib/api";
 import { OverviewClientView } from "@/components/overview/OverviewClientView";
@@ -32,7 +33,7 @@ export default async function OverviewPage({ searchParams }: OverviewPageProps) 
     return <PreBoundaryNotice month={month} year={year} />;
   }
 
-  const [snapshot, pacing, transactions, vault, config, killSwitches] =
+  const [snapshot, pacing, transactions, vault, config, killSwitches, intelligence] =
     await Promise.all([
       fetchSnapshot(month, year),
       fetchPacing(month, year),
@@ -40,6 +41,7 @@ export default async function OverviewPage({ searchParams }: OverviewPageProps) 
       fetchSavingsVault(),
       fetchGlobalConfig(),
       fetchKillSwitches(),
+      fetchIntelligenceBundle(month, year),
     ]);
 
   return (
@@ -53,6 +55,7 @@ export default async function OverviewPage({ searchParams }: OverviewPageProps) 
         vault,
         config,
         killSwitches,
+        intelligence,
       }}
     />
   );
