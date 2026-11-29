@@ -7,12 +7,12 @@
  *
  * Environment variables:
  *   SUNDAYFUNDAY_MARQUEE_TOKEN  Required per-user X-Marquee-Token from /preferences?sub=ai
- *   SUNDAYFUNDAY_API_URL        Optional API base URL (default: https://sundayfunday-api.vercel.app)
+ *   SUNDAYFUNDAY_API_URL        Optional API base URL (default: https://api.sundayfunday.online)
  */
 import * as readline from 'node:readline';
 
 const API_BASE = (
-  process.env.SUNDAYFUNDAY_API_URL || 'https://sundayfunday-api.vercel.app'
+  process.env.SUNDAYFUNDAY_API_URL || 'https://api.sundayfunday.online'
 ).replace(/\/$/, '');
 const TOKEN = (process.env.SUNDAYFUNDAY_MARQUEE_TOKEN || '').trim();
 

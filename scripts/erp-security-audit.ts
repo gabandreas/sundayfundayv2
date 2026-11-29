@@ -7,12 +7,12 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const API_URL = (
   process.env.SECURITY_AUDIT_API_URL ||
   process.env.ERP_API_URL ||
-  'https://sundayfunday-api.vercel.app'
+  'https://api.sundayfunday.online'
 ).replace(/\/$/, '');
 const WEB_URL = (
   process.env.SECURITY_AUDIT_WEB_URL ||
   process.env.ERP_WEB_URL ||
-  'https://sundayfunday-erp.vercel.app'
+  'https://erp.sundayfunday.online'
 ).replace(/\/$/, '');
 
 const isLive = process.argv.includes('--live');

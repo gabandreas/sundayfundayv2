@@ -33,6 +33,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://erp.sundayfunday.online"),
   title: {
     default: "sunday funday | Personal Finance ERP",
     template: "%s | sunday funday",
@@ -54,7 +55,24 @@ export const metadata: Metadata = {
     title: "sunday funday | Personal Finance ERP",
     description:
       "Payroll waterfall allocation, 12-month debt matrix, and real-time safe-to-spend cash flow control.",
+    url: "https://erp.sundayfunday.online",
+    siteName: "Sunday Funday ERP",
     type: "website",
+    images: [
+      {
+        url: "/og-preview.png",
+        width: 1200,
+        height: 630,
+        alt: "Sunday Funday ERP | Personal Finance & Cashflow Dashboard",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Sunday Funday ERP | Personal Finance & Cashflow Platform",
+    description:
+      "Payday-cycle budgeting, 12-month credit tracking, and real-time safe-to-spend cash flow control.",
+    images: ["/og-preview.png"],
   },
   manifest: "/manifest.webmanifest",
   appleWebApp: {

@@ -396,7 +396,7 @@ function buildCoverSheet(spec: GuideBookSpec): string {
     </div>
 
     <div class="cover-bottom">
-      <span>sundayfunday-erp.vercel.app</span>
+      <span>erp.sundayfunday.online</span>
       <span class="mono">Obsidian-Slate Manual · Newsreader + Inter + JetBrains Mono</span>
     </div>
   </section>`;

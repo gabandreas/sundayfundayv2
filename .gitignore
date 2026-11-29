@@ -61,6 +61,8 @@ chrome_profile*
 tmp/
 *.png
 !apps/web/public/brand-mark.png
+!apps/web/public/og-preview.png
+!docs/assets/overview-demo.png
 *.jpg
 *.jpeg
 *.webp

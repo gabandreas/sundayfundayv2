@@ -1230,7 +1230,7 @@ export class AuthService implements OnModuleInit {
     });
 
     const webBase = (
-      process.env.WEB_PUBLIC_URL || 'https://sundayfunday-erp.vercel.app'
+      process.env.WEB_PUBLIC_URL || 'https://erp.sundayfunday.online'
     ).replace(/\/$/, '');
     const resetUrl = `${webBase}/reset-password?token=${encodeURIComponent(reset.raw)}`;
 

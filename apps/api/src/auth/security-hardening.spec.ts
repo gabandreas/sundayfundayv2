@@ -10,13 +10,14 @@ import { FinanceController } from '../finance/finance.controller';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 
 describe('Production Security & CORS Hardening', () => {
-  it('allows strictly Sunday Funday Vercel origins and localhost (dev only) while rejecting unrelated or attacker-claimed sundayfunday-* Vercel origins', () => {
-    expect(isAllowedCorsOrigin('https://sundayfunday-erp.vercel.app')).toBe(true);
-    expect(isAllowedCorsOrigin('https://sundayfunday-api.vercel.app')).toBe(true);
+  it('allows strictly active Sunday Funday custom and org-scoped Vercel preview origins while rejecting killed legacy .vercel.app and attacker origins', () => {
+    expect(isAllowedCorsOrigin('https://sundayfunday-erp.vercel.app')).toBe(false);
+    expect(isAllowedCorsOrigin('https://sundayfunday-api.vercel.app')).toBe(false);
+    expect(isAllowedCorsOrigin('https://app.sundayfunday.online')).toBe(false);
     expect(isAllowedCorsOrigin('https://erp.sundayfunday.online')).toBe(true);
-    expect(isAllowedCorsOrigin('https://app.sundayfunday.online')).toBe(true);
     expect(isAllowedCorsOrigin('https://api.sundayfunday.online')).toBe(true);
     expect(isAllowedCorsOrigin('https://sundayfunday.online')).toBe(true);
+    expect(isAllowedCorsOrigin('https://www.sundayfunday.online')).toBe(true);
     expect(isAllowedCorsOrigin('https://sundayfunday-preview123-sundayfunday-org.vercel.app')).toBe(true);
     expect(isAllowedCorsOrigin('http://localhost:3000', [], 'development')).toBe(true);
 

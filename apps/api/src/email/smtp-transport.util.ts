@@ -2,7 +2,7 @@ import nodemailer, { SendMailOptions } from 'nodemailer';
 
 export const PLATFORM_EMAIL_FROM = `"Sunday Funday ERP" <sundayfundayerp@gmail.com>`;
 export const PLATFORM_EMAIL_REPLY_TO = `"Sunday Funday ERP" <sundayfundayerp@gmail.com>`;
-export const BRAND_MARK_IMAGE_URL = `${(process.env.WEB_PUBLIC_URL || 'https://sundayfunday-erp.vercel.app').replace(/\/$/, '')}/brand-mark.png`;
+export const BRAND_MARK_IMAGE_URL = `${(process.env.WEB_PUBLIC_URL || 'https://erp.sundayfunday.online').replace(/\/$/, '')}/brand-mark.png`;
 
 function escapeMastheadHtml(text: string): string {
   return text

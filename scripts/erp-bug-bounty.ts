@@ -19,7 +19,7 @@ const isLiveFlag = process.argv.includes('--live');
 const externalBaseUrl =
   urlArg ||
   process.env.BUG_BOUNTY_BASE_URL ||
-  (isLiveFlag ? 'https://sundayfunday-api.vercel.app' : '');
+  (isLiveFlag ? 'https://api.sundayfunday.online' : '');
 
 if (!externalBaseUrl) {
   process.env.NODE_ENV = 'production';

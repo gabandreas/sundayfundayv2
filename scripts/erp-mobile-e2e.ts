@@ -7,7 +7,7 @@ const isLiveFlag = process.argv.includes('--live');
 const externalBaseUrl =
   urlArg ||
   process.env.MOBILE_E2E_BASE_URL ||
-  (isLiveFlag ? 'https://sundayfunday-api.vercel.app' : '');
+  (isLiveFlag ? 'https://api.sundayfunday.online' : '');
 
 if (!externalBaseUrl) {
   process.env.NODE_ENV = 'production';

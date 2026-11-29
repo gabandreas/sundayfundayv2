@@ -45,12 +45,12 @@ const runs = Number.isFinite(runsRaw) && runsRaw > 0 ? runsRaw : 5;
 
 const API_BASE = (
   getArgValue('--api-url=') ??
-  (isLocal ? 'http://127.0.0.1:3001' : 'https://sundayfunday-api.vercel.app')
+  (isLocal ? 'http://127.0.0.1:3001' : 'https://api.sundayfunday.online')
 ).replace(/\/$/, '');
 
 const WEB_BASE = (
   getArgValue('--web-url=') ??
-  (isLocal ? 'http://127.0.0.1:3000' : 'https://sundayfunday-erp.vercel.app')
+  (isLocal ? 'http://127.0.0.1:3000' : 'https://erp.sundayfunday.online')
 ).replace(/\/$/, '');
 
 function percentile95(sorted: number[]): number {

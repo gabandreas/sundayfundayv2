@@ -30,12 +30,10 @@ if (!process.env.DATABASE_URL) {
 }
 
 const ALLOWED_PROD_ORIGINS = new Set([
-  'https://sundayfunday-erp.vercel.app',
-  'https://sundayfunday-api.vercel.app',
   'https://erp.sundayfunday.online',
-  'https://app.sundayfunday.online',
   'https://api.sundayfunday.online',
   'https://sundayfunday.online',
+  'https://www.sundayfunday.online',
 ]);
 
 export function isAllowedCorsOrigin(

@@ -4,6 +4,8 @@ Deterministic Personal Finance, Cashflow Pacing, and Credit Cycle Allocation Pla
 
 Live Production App: [https://erp.sundayfunday.online/login](https://erp.sundayfunday.online/login)
 
+![Sunday Funday ERP Demo Overview](docs/assets/overview-demo.png)
+
 Sunday Funday ERP is a full-stack multi-tenant financial engineering system built around a deterministic integer calculation core, payday-to-payday consumption windows, 12-month credit/PayLater cutoff modeling, statement reconciliation, and an auditable AI co-pilot.
 
 ---

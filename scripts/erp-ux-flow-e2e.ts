@@ -8,12 +8,12 @@ const urlArg = process.argv.find((a) => a.startsWith('--url='))?.slice(6);
 const WEB_URL = (
   urlArg ||
   process.env.ERP_WEB_URL ||
-  (isLive ? 'https://sundayfunday-erp.vercel.app' : 'http://localhost:3000')
+  (isLive ? 'https://erp.sundayfunday.online' : 'http://localhost:3000')
 ).replace(/\/$/, '');
 
 const API_URL = (
   process.env.ERP_API_URL ||
-  (isLive ? 'https://sundayfunday-api.vercel.app' : 'http://localhost:3001')
+  (isLive ? 'https://api.sundayfunday.online' : 'http://localhost:3001')
 ).replace(/\/$/, '');
 
 function resolveBrowserExecutable(): string {
