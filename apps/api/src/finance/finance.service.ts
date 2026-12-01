@@ -42,6 +42,21 @@ import {
   SandboxState,
 } from '../config/sandbox.defaults';
 
+function resolveSafeStatementDateIso(
+  rawDateIso: string | undefined,
+  month: number,
+  year: number,
+): string {
+  const fallback = `${year}-${String(month).padStart(2, '0')}-01`;
+  const trimmed = String(rawDateIso ?? '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return fallback;
+  const parsed = new Date(`${trimmed}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== trimmed) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 @Injectable()
 export class FinanceService {
   constructor(
@@ -799,8 +814,7 @@ export class FinanceService {
               type: TransactionType.DEDUCTION,
               label: item.label,
               amount,
-              date:
-                item.dateIso || `${dto.year}-${String(dto.month).padStart(2, '0')}-01`,
+              date: resolveSafeStatementDateIso(item.dateIso, dto.month, dto.year),
               paymentMethod: 'CASH',
               paylaterTenor: 1,
               category: resolvedCategory,
@@ -823,8 +837,7 @@ export class FinanceService {
               chargeType,
               tenor,
               category: item.category || 'Card Reconciliation',
-              transactionDate:
-                item.dateIso || `${dto.year}-${String(dto.month).padStart(2, '0')}-01`,
+              transactionDate: resolveSafeStatementDateIso(item.dateIso, dto.month, dto.year),
               billingMonth: dto.month,
               billingYear: dto.year,
             },

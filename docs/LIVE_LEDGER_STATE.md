@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-01T06:33:27.989Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-01T15:53:07.686Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration

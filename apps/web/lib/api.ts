@@ -8596,6 +8596,25 @@ export interface VisualStatementDiffResponse {
   };
 }
 
+function resolveStatementHttpError(res: Response, body: any, fallback: string): string {
+  if (Array.isArray(body?.message) && body.message.length > 0) {
+    return body.message.map((m: unknown) => String(m)).join("; ");
+  }
+  if (typeof body?.message === "string" && body.message.trim().length > 0) {
+    return body.message;
+  }
+  if (res.status === 413) {
+    return "Screenshot batch is too large (413). Upload 1-3 screenshots per batch.";
+  }
+  if (res.status === 504) {
+    return "Statement scan timed out (504). Try scanning 1-3 screenshots per batch or use PDF / CSV mode.";
+  }
+  if (res.status === 429) {
+    return "Rate limit reached (429). Wait a moment and retry.";
+  }
+  return fallback;
+}
+
 export async function extractVisualStatement(payload: {
   month: number;
   year: number;
@@ -8616,7 +8635,10 @@ export async function extractVisualStatement(payload: {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { success: false, error: body?.message || "Statement extraction failed" };
+      return {
+        success: false,
+        error: resolveStatementHttpError(res, body, "Statement extraction failed"),
+      };
     }
     return { success: true, data: body };
   } catch (err: any) {
@@ -8647,7 +8669,10 @@ export async function applyStatementDiff(payload: {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { success: false, error: body?.message || "Failed to apply statement diff" };
+      return {
+        success: false,
+        error: resolveStatementHttpError(res, body, "Failed to apply statement diff"),
+      };
     }
     invalidateCache();
     return { success: true, appliedCount: body?.appliedCount ?? 0 };

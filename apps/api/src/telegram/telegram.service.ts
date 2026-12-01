@@ -23,7 +23,10 @@ import {
   verifySecretToken,
 } from '../common/crypto.util';
 import { assertSafeExternalUrl } from '../common/ssrf-guard.util';
-import { callGeminiGenerateContent } from '../common/gemini-client.util';
+import {
+  callGeminiGenerateContent,
+  parseGeminiJsonObject,
+} from '../common/gemini-client.util';
 import { getPayrollPeriodForDate } from '../calculator/pacing';
 import { resolveStudioConfig } from '../config/studio.defaults';
 import {
@@ -579,6 +582,7 @@ export class TelegramService {
     const gemRes = await callGeminiGenerateContent({
       apiKey: geminiKey,
       timeoutMs: 20_000,
+      fastJson: true,
       body: {
         contents: [
           {
@@ -594,9 +598,7 @@ export class TelegramService {
       },
     });
     if (!gemRes.ok) return null;
-    const textPart = gemRes.payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!textPart) return null;
-    const parsed = JSON.parse(String(textPart));
+    const parsed = parseGeminiJsonObject(gemRes.payload);
     const amountRp = Math.round(Number(parsed?.amountRp ?? 0));
     const merchant = String(parsed?.merchant || 'Receipt Purchase').trim();
     if (amountRp <= 0) return null;

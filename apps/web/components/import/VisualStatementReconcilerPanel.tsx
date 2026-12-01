@@ -65,6 +65,74 @@ const ACTION_LABEL: Record<string, Record<"en" | "id" | "zh", string>> = {
   IGNORE_SELF_TRANSFER: { en: "Ignored (internal move)", id: "Diabaikan (transfer internal)", zh: "已忽略(内部转账)" },
 };
 
+function isActionSelectable(
+  entry: { suggestedAction: string },
+  instrument: "CREDIT_CARD" | "PAYLATER" | "PERSONAL_DEBT" | "BANK_ACCOUNT",
+): boolean {
+  if (
+    entry.suggestedAction === "NONE" ||
+    entry.suggestedAction === "IGNORE_SELF_TRANSFER"
+  ) {
+    return false;
+  }
+  if (instrument !== "CREDIT_CARD" && entry.suggestedAction === "DEFER_TO_NEXT_CYCLE") {
+    return false;
+  }
+  return true;
+}
+
+function getDataUrlBase64Length(dataUrl: string): number {
+  return String(dataUrl || "").replace(/^data:[^;]+;base64,/i, "").length;
+}
+
+function compressImageElement(
+  rawDataUrl: string,
+  originalMime: string,
+  originalBytes: number,
+  maxSide: number,
+  quality: number,
+  forceRecompress: boolean,
+): Promise<{ dataUrl: string; mimeType: string }> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined" || typeof Image === "undefined") {
+      resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const needsScale = img.width > maxSide || img.height > maxSide;
+      const needsCompress =
+        forceRecompress || originalBytes > 160_000 || originalMime !== "image/jpeg";
+      if (!needsScale && !needsCompress) {
+        resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+        return;
+      }
+      const scale = needsScale ? Math.min(maxSide / img.width, maxSide / img.height) : 1;
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+        return;
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      const compressed = canvas.toDataURL("image/jpeg", quality);
+      if (compressed.length < rawDataUrl.length || needsScale || forceRecompress) {
+        resolve({ dataUrl: compressed, mimeType: "image/jpeg" });
+      } else {
+        resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+      }
+    };
+    img.onerror = () => resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
+    img.src = rawDataUrl;
+  });
+}
+
 export function VisualStatementReconcilerPanel({
   month,
   year,
@@ -77,7 +145,7 @@ export function VisualStatementReconcilerPanel({
 
   const [instrument, setInstrument] = useState<
     "CREDIT_CARD" | "PAYLATER" | "PERSONAL_DEBT" | "BANK_ACCOUNT"
-  >("CREDIT_CARD");
+  >("BANK_ACCOUNT");
   const [inputMode, setInputMode] = useState<"screenshots" | "pdf" | "text">("screenshots");
   const [images, setImages] = useState<Array<{ dataUrl: string; mimeType: string; name: string }>>(
     [],
@@ -91,7 +159,9 @@ export function VisualStatementReconcilerPanel({
   const [analyzeStage, setAnalyzeStage] = useState<number>(0);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
   const [tipIndex, setTipIndex] = useState<number>(0);
-  const [missingVisionKey, setMissingVisionKey] = useState(false);
+  const [missingVisionKey, setMissingVisionKey] = useState<"missing" | "invalid" | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
   const [csvFileName, setCsvFileName] = useState("");
   const [applying, setApplying] = useState(false);
   const [diffRes, setDiffRes] = useState<VisualStatementDiffResponse | null>(null);
@@ -137,6 +207,13 @@ export function VisualStatementReconcilerPanel({
       setInstrument(param);
     }
   }, []);
+
+  useEffect(() => {
+    setDiffRes(null);
+    setSelectedIdx({});
+    setScanError(null);
+    setAppliedNotice(null);
+  }, [instrument, month, year]);
 
   const copy =
     locale === "id"
@@ -237,44 +314,7 @@ export function VisualStatementReconcilerPanel({
     originalMime: string,
     originalBytes: number,
   ): Promise<{ dataUrl: string; mimeType: string }> =>
-    new Promise((resolve) => {
-      if (typeof window === "undefined" || typeof Image === "undefined") {
-        resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
-        return;
-      }
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 1600;
-        const needsScale = img.width > maxSide || img.height > maxSide;
-        const needsCompress = originalBytes > 220_000 || originalMime === "image/png";
-        if (!needsScale && !needsCompress) {
-          resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
-          return;
-        }
-        const scale = needsScale ? Math.min(maxSide / img.width, maxSide / img.height) : 1;
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
-          return;
-        }
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL("image/jpeg", 0.86);
-        if (compressed.length < rawDataUrl.length || needsScale) {
-          resolve({ dataUrl: compressed, mimeType: "image/jpeg" });
-        } else {
-          resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
-        }
-      };
-      img.onerror = () => resolve({ dataUrl: rawDataUrl, mimeType: originalMime || "image/jpeg" });
-      img.src = rawDataUrl;
-    });
+    compressImageElement(rawDataUrl, originalMime, originalBytes, 1440, 0.78, false);
 
   const appendImageFile = (file: File) => {
     const reader = new FileReader();
@@ -346,7 +386,8 @@ export function VisualStatementReconcilerPanel({
     if (content) {
       setRawText(content);
       setCsvFileName(file.name);
-      setMissingVisionKey(false);
+      setMissingVisionKey(null);
+      setScanError(null);
     }
   };
 
@@ -375,14 +416,56 @@ export function VisualStatementReconcilerPanel({
   const runAnalyze = async () => {
     if (!canAnalyze) return;
     setAnalyzing(true);
-    setMissingVisionKey(false);
+    setMissingVisionKey(null);
+    setScanError(null);
+    setAppliedNotice(null);
+
+    let imagesToSend = images;
+    if (inputMode === "screenshots" && imagesToSend.length > 0) {
+      let totalB64 = imagesToSend.reduce((sum, im) => sum + getDataUrlBase64Length(im.dataUrl), 0);
+      if (totalB64 > 3_200_000) {
+        const compressed = await Promise.all(
+          imagesToSend.map(async (im) => {
+            const next = await compressImageElement(
+              im.dataUrl,
+              im.mimeType,
+              1_000_000,
+              1150,
+              0.68,
+              true,
+            );
+            return { ...im, dataUrl: next.dataUrl, mimeType: next.mimeType };
+          }),
+        );
+        imagesToSend = compressed;
+        setImages(compressed);
+        totalB64 = compressed.reduce((sum, im) => sum + getDataUrlBase64Length(im.dataUrl), 0);
+      }
+      if (totalB64 > 3_600_000) {
+        const sizeErr =
+          locale === "id"
+            ? "Ukuran gabungan screenshot masih terlalu besar untuk sekali kirim. Bagi menjadi batch 1-3 screenshot lalu coba lagi."
+            : locale === "zh"
+              ? "截图合集体积过大，无法单次上传。请分成每批 1-3 张截图后重试。"
+              : "Combined screenshot payload is too large for a single upload. Split into batches of 1-3 screenshots and retry.";
+        setAnalyzing(false);
+        setScanError(sizeErr);
+        toast({
+          title: copy.title,
+          description: sizeErr,
+          variant: "warning",
+        });
+        return;
+      }
+    }
+
     const reportedVal = parseCurrencyInput(reportedTotalInput);
     const res = await extractVisualStatement({
       month,
       year,
       instrument,
-      ...(inputMode === "screenshots" && images.length > 0
-        ? { images: images.map((im) => ({ imageBase64: im.dataUrl, mimeType: im.mimeType })) }
+      ...(inputMode === "screenshots" && imagesToSend.length > 0
+        ? { images: imagesToSend.map((im) => ({ imageBase64: im.dataUrl, mimeType: im.mimeType })) }
         : {}),
       ...(inputMode === "pdf" && pdfBase64
         ? { pdfBase64, pdfPassword: pdfPassword || undefined }
@@ -393,15 +476,24 @@ export function VisualStatementReconcilerPanel({
     setAnalyzing(false);
     if (!res.success || !res.data) {
       const errText = res.error || "Unable to read statement.";
+      const isInvalidKey = errText.includes("VISION_KEY_INVALID");
       const isMissingKey =
-        errText.includes("VISION_KEY_MISSING") ||
-        /Gemini API key/i.test(errText);
-      const cleanMsg = errText.replace("[VISION_KEY_MISSING]", "").trim();
-      setMissingVisionKey(isMissingKey);
+        errText.includes("VISION_KEY_MISSING") || /Gemini API key/i.test(errText);
+      const cleanMsg = errText
+        .replace("[VISION_KEY_MISSING]", "")
+        .replace("[VISION_KEY_INVALID]", "")
+        .trim();
+      if (isInvalidKey) {
+        setMissingVisionKey("invalid");
+      } else if (isMissingKey) {
+        setMissingVisionKey("missing");
+      } else {
+        setScanError(cleanMsg);
+      }
       toast({
         title: copy.title,
         description: cleanMsg,
-        variant: isMissingKey ? "warning" : "error",
+        variant: isInvalidKey || isMissingKey ? "warning" : "error",
       });
       return;
     }
@@ -411,10 +503,7 @@ export function VisualStatementReconcilerPanel({
     }
     const nextSel: Record<number, boolean> = {};
     res.data.diff.entries.forEach((entry, idx) => {
-      if (
-        entry.suggestedAction !== "NONE" &&
-        entry.suggestedAction !== "IGNORE_SELF_TRANSFER"
-      ) {
+      if (isActionSelectable(entry, instrument)) {
         nextSel[idx] = true;
       }
     });
@@ -423,34 +512,31 @@ export function VisualStatementReconcilerPanel({
 
   const runApply = async () => {
     if (!diffRes) return;
-    const actions = diffRes.diff.entries
+    const picked = diffRes.diff.entries
       .map((entry, idx) => ({ entry, idx }))
-      .filter(
-        ({ entry, idx }) =>
-          selectedIdx[idx] &&
-          entry.suggestedAction !== "NONE" &&
-          entry.suggestedAction !== "IGNORE_SELF_TRANSFER",
-      )
-      .map(({ entry }) => {
-        const act = entry.suggestedAction as "UPDATE_AMOUNT" | "CREATE_ITEM" | "DEFER_TO_NEXT_CYCLE";
-        return {
-          action: act,
-          existingItemId: entry.existingItem?.id,
-          label: entry.statementLine?.label || entry.existingItem?.label || "Statement Item",
-          amountRp: entry.statementLine?.amountRp ?? entry.existingItem?.amountRp ?? 0,
-          dateIso: entry.statementLine?.dateIso,
-          chargeType: (["FULL", "INSTALLMENT", "RECURRING"].includes(
-            entry.statementLine?.chargeType || "",
-          )
-            ? entry.statementLine?.chargeType
-            : "FULL") as "FULL" | "INSTALLMENT" | "RECURRING",
-          tenorMonths: entry.statementLine?.totalTenor ?? 1,
-          category: entry.statementLine?.category,
-        };
-      });
+      .filter(({ entry, idx }) => selectedIdx[idx] && isActionSelectable(entry, instrument));
+
+    const actions = picked.map(({ entry }) => {
+      const act = entry.suggestedAction as "UPDATE_AMOUNT" | "CREATE_ITEM" | "DEFER_TO_NEXT_CYCLE";
+      return {
+        action: act,
+        existingItemId: entry.existingItem?.id,
+        label: entry.statementLine?.label || entry.existingItem?.label || "Statement Item",
+        amountRp: entry.statementLine?.amountRp ?? entry.existingItem?.amountRp ?? 0,
+        dateIso: entry.statementLine?.dateIso,
+        chargeType: (["FULL", "INSTALLMENT", "RECURRING"].includes(
+          entry.statementLine?.chargeType || "",
+        )
+          ? entry.statementLine?.chargeType
+          : "FULL") as "FULL" | "INSTALLMENT" | "RECURRING",
+        tenorMonths: entry.statementLine?.totalTenor ?? 1,
+        category: entry.statementLine?.category,
+      };
+    });
 
     if (actions.length === 0) return;
     setApplying(true);
+    setAppliedNotice(null);
     const res = await applyStatementDiff({
       month,
       year,
@@ -466,14 +552,85 @@ export function VisualStatementReconcilerPanel({
       });
       return;
     }
+    const countApplied = res.appliedCount ?? actions.length;
+    const noticeMsg =
+      locale === "id"
+        ? `Berhasil menerapkan ${countApplied} pembaruan ke ledger.`
+        : locale === "zh"
+          ? `已成功将 ${countApplied} 项更新写入账本。`
+          : `Applied ${countApplied} updates to ledger.`;
     toast({
       title: copy.title,
-      description: `Applied ${res.appliedCount ?? actions.length} updates.`,
+      description: noticeMsg,
       variant: "success",
     });
     window.dispatchEvent(new Event("erp:data-mutated"));
     onApplied?.();
+
+    if (inputMode === "screenshots") {
+      const appliedIndices = new Set(picked.map((p) => p.idx));
+      let erpDelta = 0;
+      const nextEntries: VisualStatementDiffResponse["diff"]["entries"] = [];
+      diffRes.diff.entries.forEach((entry, idx) => {
+        if (!appliedIndices.has(idx)) {
+          nextEntries.push(entry);
+          return;
+        }
+        if (entry.suggestedAction === "CREATE_ITEM") {
+          const amt = entry.statementLine?.amountRp ?? 0;
+          erpDelta += amt;
+          nextEntries.push({
+            status: "MATCHED",
+            statementLine: entry.statementLine,
+            existingItem: {
+              id: -(idx + 1),
+              label: entry.statementLine?.label || "Statement Item",
+              amountRp: amt,
+              chargeType: entry.statementLine?.chargeType || "FULL",
+              isActive: true,
+            },
+            suggestedAction: "NONE",
+            deltaRp: 0,
+          });
+        } else if (entry.suggestedAction === "UPDATE_AMOUNT") {
+          const stmtAmt = entry.statementLine?.amountRp ?? 0;
+          const prevAmt = entry.existingItem?.amountRp ?? 0;
+          erpDelta += stmtAmt - prevAmt;
+          nextEntries.push({
+            status: "MATCHED",
+            statementLine: entry.statementLine,
+            existingItem: entry.existingItem
+              ? { ...entry.existingItem, amountRp: stmtAmt }
+              : undefined,
+            suggestedAction: "NONE",
+            deltaRp: 0,
+          });
+        } else if (entry.suggestedAction === "DEFER_TO_NEXT_CYCLE") {
+          erpDelta -= entry.existingItem?.amountRp ?? 0;
+        }
+      });
+
+      const nextErpTotal = Math.max(0, diffRes.diff.erpCurrentTotalRp + erpDelta);
+      setDiffRes({
+        ...diffRes,
+        diff: {
+          ...diffRes.diff,
+          erpCurrentTotalRp: nextErpTotal,
+          netDeltaRp: diffRes.diff.statementTotalRp - nextErpTotal,
+          matchedCount: nextEntries.filter((e) => e.status === "MATCHED").length,
+          diffCount: nextEntries.filter((e) => e.status === "AMOUNT_DIFF").length,
+          missingCount: nextEntries.filter((e) => e.status === "MISSING_IN_ERP").length,
+          duplicateCount: nextEntries.filter((e) => e.status === "DUPLICATE_IN_ERP").length,
+          entries: nextEntries,
+        },
+      });
+      setSelectedIdx({});
+      setAppliedNotice(noticeMsg);
+      return;
+    }
+
     await runAnalyze();
+    setAppliedNotice(noticeMsg);
   };
 
   const handleDownloadJson = () => {
@@ -721,11 +878,17 @@ export function VisualStatementReconcilerPanel({
             <KeyRound className="w-4 h-4 text-caution shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div className="font-sans font-semibold text-text-primary">
-                {locale === "id"
-                  ? "Kunci Gemini API belum diisi untuk scan screenshot"
-                  : locale === "zh"
-                    ? "尚未配置用于识别截图的 Gemini API Key"
-                    : "Gemini API key required to scan statement screenshots"}
+                {missingVisionKey === "invalid"
+                  ? locale === "id"
+                    ? "Kunci Gemini API ditolak saat memindai screenshot"
+                    : locale === "zh"
+                      ? "Gemini API Key 无效或无权限，无法识别截图"
+                      : "Gemini API key was rejected when scanning screenshots"
+                  : locale === "id"
+                    ? "Kunci Gemini API belum diisi untuk scan screenshot"
+                    : locale === "zh"
+                      ? "尚未配置用于识别截图的 Gemini API Key"
+                      : "Gemini API key required to scan statement screenshots"}
               </div>
               <p className="font-sans text-text-secondary leading-relaxed">
                 {locale === "id"
@@ -751,12 +914,46 @@ export function VisualStatementReconcilerPanel({
               type="button"
               data-compact="true"
               onClick={() => {
-                setMissingVisionKey(false);
+                setMissingVisionKey(null);
                 setInputMode("pdf");
               }}
               className="erp-btn-secondary px-2.5 py-1.5 rounded text-xs font-sans font-medium cursor-pointer"
             >
               {copy.tabPdf}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {scanError && (
+        <div
+          role="alert"
+          className="erp-section-reveal rounded-lg border border-urgency/40 bg-urgency/5 p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <AlertTriangle className="w-4 h-4 text-urgency shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-sans font-semibold text-text-primary">
+                {locale === "id"
+                  ? "Pemindaian mutasi gagal"
+                  : locale === "zh"
+                    ? "账单识别失败"
+                    : "Statement scan failed"}
+              </div>
+              <p className="font-sans text-text-secondary leading-relaxed break-words">
+                {scanError}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-compact="true"
+              disabled={!canAnalyze}
+              onClick={() => void runAnalyze()}
+              className="erp-btn-secondary px-3 py-1.5 rounded text-xs font-sans font-medium cursor-pointer disabled:opacity-50"
+            >
+              {locale === "id" ? "Coba Lagi" : locale === "zh" ? "重试" : "Retry"}
             </button>
           </div>
         </div>
@@ -950,76 +1147,119 @@ export function VisualStatementReconcilerPanel({
             </div>
           </div>
 
-          <div className="erp-table-scroll rounded border border-border-subtle">
-            <table className="w-full text-xs font-sans min-w-[600px]">
-              <thead className="bg-surface-subtle text-text-tertiary border-b border-border-subtle">
-                <tr>
-                  <th className="py-2 px-3 text-left font-medium w-8" />
-                  <th className="py-2 px-3 text-left font-medium">{copy.colItem}</th>
-                  <th className="py-2 px-3 text-right font-medium">{copy.colStmt}</th>
-                  <th className="py-2 px-3 text-right font-medium">{copy.colErp}</th>
-                  <th className="py-2 px-3 text-left font-medium">{copy.colAction}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                {diffRes.diff.entries.map((entry, idx) => {
-                  const badge = STATUS_BADGE[entry.status] ?? STATUS_BADGE.MATCHED;
-                  const canSelect =
-                    entry.suggestedAction !== "NONE" &&
-                    entry.suggestedAction !== "IGNORE_SELF_TRANSFER";
-                  const actText =
-                    ACTION_LABEL[entry.suggestedAction]?.[locale] ?? entry.suggestedAction;
-                  return (
-                    <tr key={idx} className="hover:bg-surface-hover/50">
-                      <td className="py-2 px-3">
-                        {canSelect && (
-                          <button
-                            type="button"
-                            data-compact="true"
-                            onClick={() =>
-                              setSelectedIdx((prev) => ({ ...prev, [idx]: !prev[idx] }))
-                            }
-                            className="text-text-secondary hover:text-text-primary cursor-pointer"
-                            aria-label="Toggle diff row"
-                          >
-                            {selectedIdx[idx] ? (
-                              <CheckSquare className="w-4 h-4 text-accent" />
-                            ) : (
+          {diffRes.diff.entries.length === 0 ? (
+            <div className="rounded border border-border-subtle bg-surface-subtle/30 p-4 text-xs font-sans text-text-secondary">
+              {locale === "id"
+                ? `Tidak ada transaksi debit terbaca untuk periode ${String(month).padStart(2, "0")}/${year}. Periksa pemilih periode atau gunakan mode Teks / CSV.`
+                : locale === "zh"
+                  ? `未在 ${String(month).padStart(2, "0")}/${year} 的输入中识别到支出明细。请核对周期或改用文本 / CSV 模式。`
+                  : `No debit transactions were extracted for ${String(month).padStart(2, "0")}/${year}. Check the selected period or try Paste Text / CSV mode.`}
+            </div>
+          ) : (
+            <div className="erp-table-scroll rounded border border-border-subtle">
+              <table className="w-full text-xs font-sans min-w-[600px]">
+                <thead className="bg-surface-subtle text-text-tertiary border-b border-border-subtle">
+                  <tr>
+                    <th className="py-2 px-3 text-left font-medium w-8" />
+                    <th className="py-2 px-3 text-left font-medium">{copy.colItem}</th>
+                    <th className="py-2 px-3 text-right font-medium">{copy.colStmt}</th>
+                    <th className="py-2 px-3 text-right font-medium">{copy.colErp}</th>
+                    <th className="py-2 px-3 text-left font-medium">{copy.colAction}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {diffRes.diff.entries.map((entry, idx) => {
+                    const badge = STATUS_BADGE[entry.status] ?? STATUS_BADGE.MATCHED;
+                    const canSelect = isActionSelectable(entry, instrument);
+                    const isBankOtherEntry =
+                      instrument === "BANK_ACCOUNT" && entry.status === "DUPLICATE_IN_ERP";
+                    const isDisabledDefer =
+                      !canSelect &&
+                      instrument !== "CREDIT_CARD" &&
+                      entry.suggestedAction === "DEFER_TO_NEXT_CYCLE";
+                    const badgeLabel = isBankOtherEntry
+                      ? locale === "id"
+                        ? "Sudah di ledger (bank lain)"
+                        : locale === "zh"
+                          ? "账本已有(其他账户)"
+                          : "Already in ledger (other bank)"
+                      : badge.label[locale];
+                    const actText = isDisabledDefer
+                      ? locale === "id"
+                        ? "Tidak perlu diubah"
+                        : locale === "zh"
+                          ? "无需操作"
+                          : "No change needed"
+                      : (ACTION_LABEL[entry.suggestedAction]?.[locale] ?? entry.suggestedAction);
+                    return (
+                      <tr key={idx} className="hover:bg-surface-hover/50">
+                        <td className="py-2 px-3">
+                          {canSelect ? (
+                            <button
+                              type="button"
+                              data-compact="true"
+                              onClick={() =>
+                                setSelectedIdx((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                              }
+                              className="text-text-secondary hover:text-text-primary cursor-pointer"
+                              aria-label="Toggle diff row"
+                            >
+                              {selectedIdx[idx] ? (
+                                <CheckSquare className="w-4 h-4 text-accent" />
+                              ) : (
+                                <Square className="w-4 h-4" />
+                              )}
+                            </button>
+                          ) : isDisabledDefer ? (
+                            <button
+                              type="button"
+                              data-compact="true"
+                              disabled
+                              aria-disabled="true"
+                              className="text-text-disabled opacity-40 cursor-not-allowed"
+                              aria-label="Row requires no action"
+                            >
                               <Square className="w-4 h-4" />
-                            )}
-                          </button>
-                        )}
-                      </td>
-                      <td className="py-2 px-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-text-primary">
-                            {entry.statementLine?.label || entry.existingItem?.label}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${badge.cls}`}
-                          >
-                            {badge.label[locale]}
-                          </span>
-                        </div>
-                        {entry.statementLine?.dateIso && (
-                          <div className="text-[11px] font-mono tabular-nums text-text-tertiary">
-                            {entry.statementLine.dateIso}
+                            </button>
+                          ) : null}
+                        </td>
+                        <td className="py-2 px-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-text-primary">
+                              {entry.statementLine?.label || entry.existingItem?.label}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${badge.cls}`}
+                            >
+                              {badgeLabel}
+                            </span>
                           </div>
-                        )}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums text-text-primary">
-                        {entry.statementLine ? maskRp(entry.statementLine.amountRp) : "-"}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums text-text-secondary">
-                        {entry.existingItem ? maskRp(entry.existingItem.amountRp) : "-"}
-                      </td>
-                      <td className="py-2 px-3 text-text-secondary">{actText}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          {entry.statementLine?.dateIso && (
+                            <div className="text-[11px] font-mono tabular-nums text-text-tertiary">
+                              {entry.statementLine.dateIso}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-text-primary">
+                          {entry.statementLine ? maskRp(entry.statementLine.amountRp) : "-"}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-text-secondary">
+                          {entry.existingItem ? maskRp(entry.existingItem.amountRp) : "-"}
+                        </td>
+                        <td className="py-2 px-3 text-text-secondary">{actText}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {appliedNotice && (
+            <div className="rounded border border-delta-positive/30 bg-delta-positive/5 px-3 py-2 text-xs font-sans text-delta-positive">
+              {appliedNotice}
+            </div>
+          )}
 
           <div className="flex justify-end">
             <button
@@ -1027,8 +1267,8 @@ export function VisualStatementReconcilerPanel({
               disabled={
                 applying ||
                 !Object.entries(selectedIdx).some(([k, v]) => {
-                  const act = diffRes.diff.entries[Number(k)]?.suggestedAction;
-                  return v && act && act !== "NONE" && act !== "IGNORE_SELF_TRANSFER";
+                  const entry = diffRes.diff.entries[Number(k)];
+                  return Boolean(v && entry && isActionSelectable(entry, instrument));
                 })
               }
               onClick={runApply}

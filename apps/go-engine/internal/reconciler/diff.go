@@ -165,6 +165,20 @@ func isSelfTransferLabel(label string) bool {
 		"bareksa",
 		"tabungan sendiri",
 		"self transfer",
+		"pembayaran kartu kredit",
+		"bayar kartu kredit",
+		"bayar spaylater",
+		"pembayaran spaylater",
+		"bayar spinjam",
+		"pembayaran spinjam",
+		"topup shopeepay",
+		"top up shopeepay",
+		"topup e money",
+		"top up e money",
+		"topup emoney",
+		"top up emoney",
+		"blu by bca",
+		"transfer antar rekening",
 	}
 	for _, kw := range keywords {
 		if strings.Contains(norm, kw) {

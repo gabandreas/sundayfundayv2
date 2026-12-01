@@ -1,10 +1,7 @@
 export const GEMINI_FLASH_FALLBACK_MODELS = [
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
-  'gemini-2.5-flash',
 ] as const;
 
 const UNHEALTHY_COOLDOWN_MS = 5 * 60 * 1000;
@@ -44,15 +41,125 @@ function prioritizeHealthyModels(models: readonly string[], now: number): string
   return [...healthy, ...cooling];
 }
 
-function withFastJsonThinkingDisabled(body: Record<string, any>): Record<string, any> {
+function isGemini3OrNewer(model: string): boolean {
+  return /^gemini-(3|4)/i.test(model);
+}
+
+function isAuthCredentialError(status: number, errBody: string): boolean {
+  if (status === 401 || status === 403) return true;
+  if (status === 400) {
+    return /api[\s_-]?key|permission_denied|unauthenticated|invalid.*key|key.*invalid/i.test(
+      errBody,
+    );
+  }
+  return false;
+}
+
+function buildModelRequestBody(
+  model: string,
+  body: Record<string, any>,
+  fastJson?: boolean,
+): Record<string, any> {
+  const rawGenCfg =
+    body.generationConfig && typeof body.generationConfig === 'object'
+      ? { ...body.generationConfig }
+      : {};
+
+  if (isGemini3OrNewer(model)) {
+    // Gemini 3.x+ ignores or rejects legacy sampling params and thinkingBudget integers
+    delete rawGenCfg.temperature;
+    delete rawGenCfg.topP;
+    delete rawGenCfg.topK;
+
+    const prevThinking =
+      rawGenCfg.thinkingConfig && typeof rawGenCfg.thinkingConfig === 'object'
+        ? { ...rawGenCfg.thinkingConfig }
+        : {};
+    delete prevThinking.thinkingBudget;
+
+    if (fastJson) {
+      const isFlashLite = /flash-lite/i.test(model);
+      const defaultLevel = isFlashLite ? 'minimal' : 'low';
+      const existingLevel =
+        typeof prevThinking.thinkingLevel === 'string'
+          ? prevThinking.thinkingLevel.toLowerCase()
+          : '';
+      const validLevel =
+        existingLevel === 'low' ||
+        existingLevel === 'medium' ||
+        existingLevel === 'high' ||
+        (existingLevel === 'minimal' && isFlashLite)
+          ? existingLevel
+          : defaultLevel;
+      rawGenCfg.thinkingConfig = {
+        ...prevThinking,
+        thinkingLevel: validLevel,
+      };
+    } else if (Object.keys(prevThinking).length > 0) {
+      rawGenCfg.thinkingConfig = prevThinking;
+    } else {
+      delete rawGenCfg.thinkingConfig;
+    }
+  } else if (fastJson && !rawGenCfg.thinkingConfig) {
+    rawGenCfg.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  return Object.keys(rawGenCfg).length > 0
+    ? { ...body, generationConfig: rawGenCfg }
+    : { ...body, ...(body.generationConfig ? { generationConfig: rawGenCfg } : {}) };
+}
+
+function stripThinkingAndSamplingConfig(body: Record<string, any>): Record<string, any> {
   const genCfg =
     body.generationConfig && typeof body.generationConfig === 'object'
       ? { ...body.generationConfig }
       : {};
-  if (!genCfg.thinkingConfig) {
-    genCfg.thinkingConfig = { thinkingBudget: 0 };
+  delete genCfg.thinkingConfig;
+  delete genCfg.temperature;
+  delete genCfg.topP;
+  delete genCfg.topK;
+  if (Object.keys(genCfg).length === 0) {
+    const rest = { ...body };
+    delete rest.generationConfig;
+    return rest;
   }
   return { ...body, generationConfig: genCfg };
+}
+
+export function extractGeminiResponseText(payload: any): string {
+  const parts: any[] = payload?.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter((p) => p && p.thought !== true && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('\n')
+    .trim();
+}
+
+export function parseGeminiJsonObject(payloadOrText: any): Record<string, any> {
+  const rawText =
+    typeof payloadOrText === 'string'
+      ? payloadOrText.trim()
+      : extractGeminiResponseText(payloadOrText);
+  if (!rawText) return {};
+
+  const fencedMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = (fencedMatch?.[1] ?? rawText).trim();
+  try {
+    const parsed = JSON.parse(candidate);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    const firstBrace = candidate.indexOf('{');
+    const lastBrace = candidate.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      try {
+        const sliced = JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+        return sliced && typeof sliced === 'object' ? sliced : {};
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  }
 }
 
 export async function callGeminiGenerateContent(params: {
@@ -81,9 +188,7 @@ export async function callGeminiGenerateContent(params: {
       model,
     )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
 
-    const requestBody = params.fastJson
-      ? withFastJsonThinkingDisabled(params.body)
-      : params.body;
+    const requestBody = buildModelRequestBody(model, params.body, params.fastJson);
 
     const sendOnce = async (payloadBody: Record<string, any>) =>
       doFetch(url, {
@@ -98,11 +203,9 @@ export async function callGeminiGenerateContent(params: {
     try {
       let res = await sendOnce(requestBody);
 
-      if (!res.ok && res.status === 400 && params.fastJson) {
+      if (!res.ok && res.status === 400) {
         const errBody = (await res.text().catch(() => '')) || '';
-        if (/thinkingConfig|thinking_config|thinkingBudget/i.test(errBody)) {
-          res = await sendOnce(params.body);
-        } else {
+        if (isAuthCredentialError(res.status, errBody)) {
           return {
             ok: false,
             status: res.status,
@@ -110,6 +213,30 @@ export async function callGeminiGenerateContent(params: {
             triedModels,
             elapsedMs: Date.now() - startedAt,
           };
+        }
+        if (/thinkingConfig|thinking_config|thinkingBudget|thinkingLevel|temperature|top_p|top_k/i.test(errBody)) {
+          res = await sendOnce(stripThinkingAndSamplingConfig(requestBody));
+          if (!res.ok) {
+            const retryErr = (await res.text().catch(() => '')) || `HTTP ${res.status}`;
+            if (isAuthCredentialError(res.status, retryErr)) {
+              return {
+                ok: false,
+                status: res.status,
+                errorText: retryErr,
+                triedModels,
+                elapsedMs: Date.now() - startedAt,
+              };
+            }
+            lastStatus = res.status;
+            lastErrorText = retryErr;
+            modelCooldownUntil.set(model, Date.now() + UNHEALTHY_COOLDOWN_MS);
+            continue;
+          }
+        } else {
+          lastStatus = res.status;
+          lastErrorText = errBody || 'HTTP 400';
+          modelCooldownUntil.set(model, Date.now() + UNHEALTHY_COOLDOWN_MS);
+          continue;
         }
       }
 
@@ -127,8 +254,7 @@ export async function callGeminiGenerateContent(params: {
       lastStatus = res.status;
       lastErrorText = (await res.text().catch(() => '')) || `HTTP ${res.status}`;
 
-      // Stop immediately on invalid credentials or malformed payload
-      if (res.status === 400 || res.status === 401 || res.status === 403) {
+      if (isAuthCredentialError(res.status, lastErrorText)) {
         return {
           ok: false,
           status: lastStatus,

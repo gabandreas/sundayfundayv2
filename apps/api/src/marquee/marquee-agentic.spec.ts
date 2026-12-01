@@ -740,7 +740,7 @@ describe('Workstream 2 — Marquee Agentic Co-Pilot Upgrade (TDD)', () => {
     expect(uiCtx.cloudAiActive).toBe(false);
   });
 
-  it('cools down failing Cloud AI providers (401/429/5xx), skips tools with thinkingBudget=0 for casual_conversation, and uses content:null on tool_calls', async () => {
+  it('cools down failing Cloud AI providers (401/429/5xx), skips tools with thinkingLevel=low for casual_conversation, and uses content:null on tool_calls', async () => {
     resetMarqueeProviderCircuitBreaker();
     const llm = new MarqueeLlmService();
     const origFetch = global.fetch;
@@ -782,7 +782,7 @@ describe('Workstream 2 — Marquee Agentic Co-Pilot Upgrade (TDD)', () => {
       const casualIntent = parseMarqueeIntent('are you a footballer');
       expect(casualIntent.tool).toBe('casual_conversation');
 
-      // Turn 1: DeepSeek returns 401 -> fails over to Gemini fast-path (thinkingBudget=0, no tools)
+      // Turn 1: DeepSeek returns 401 -> fails over to Gemini fast-path (thinkingLevel=low, no tools)
       const turn1 = await llm.resolveWithProvider({
         provider: 'AUTO',
         deepseekApiKey: 'sk-dead-key-123456',
@@ -797,7 +797,8 @@ describe('Workstream 2 — Marquee Agentic Co-Pilot Upgrade (TDD)', () => {
 
       const geminiCall1 = fetchCalls.find((c) => c.url.includes('generativelanguage.googleapis.com'));
       expect(geminiCall1).toBeDefined();
-      expect(geminiCall1?.body?.generationConfig?.thinkingConfig?.thinkingBudget).toBe(0);
+      expect(geminiCall1?.body?.generationConfig?.thinkingConfig?.thinkingLevel).toBe('low');
+      expect(geminiCall1?.body?.generationConfig?.thinkingConfig?.thinkingBudget).toBeUndefined();
       expect(geminiCall1?.body?.tools).toBeUndefined();
 
       // Turn 2: DeepSeek is in 10-minute cooldown -> 0 DeepSeek calls!

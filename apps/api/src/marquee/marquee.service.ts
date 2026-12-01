@@ -20,6 +20,7 @@ import {
   MarqueeAiProvider,
   MarqueeLlmService,
 } from './marquee-llm.service';
+import { GEMINI_FLASH_FALLBACK_MODELS } from '../common/gemini-client.util';
 
 const MCP_EXPOSED_TOOLS = new Set<string>([
   'get_paycycle_pulse',
@@ -250,7 +251,7 @@ export class MarqueeService {
       hasWebhookToken: Boolean(stored.webhookTokenHash),
       webhookTokenPreview: stored.webhookTokenPreview ?? '',
       webhookEnabled: stored.webhookEnabled ?? true,
-      geminiModel: 'gemini-3.6-flash',
+      geminiModel: GEMINI_FLASH_FALLBACK_MODELS[0],
       groqModel: 'llama-3.3-70b-versatile',
     };
   }

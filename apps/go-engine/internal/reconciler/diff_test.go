@@ -46,9 +46,13 @@ func TestDedupeAndBankSelfTransferAndMathVerification(t *testing.T) {
 		{DateIso: "2026-11-10", Label: "Kopi Kenangan", AmountRp: 34000, ChargeType: "FULL"},
 		{DateIso: "2026-11-10", Label: "KOPI KENANGAN", AmountRp: 34000, ChargeType: "FULL"},
 		{DateIso: "2026-11-11", Label: "TRANSFER KE REKENING SENDIRI BIBIT", AmountRp: 500000, ChargeType: "FULL"},
+		{DateIso: "2026-11-29", Label: "Transfer ke blu by BCA", AmountRp: 1000000, ChargeType: "FULL"},
+		{DateIso: "2026-11-29", Label: "Topup ShopeePay", AmountRp: 616000, ChargeType: "FULL"},
+		{DateIso: "2026-11-28", Label: "Pembayaran Kartu Kredit Permata", AmountRp: 704196, ChargeType: "FULL"},
+		{DateIso: "2026-12-01", Label: "Bayar SPayLater", AmountRp: 500000, ChargeType: "FULL"},
 	})
-	if removed != 1 || len(deduped) != 2 {
-		t.Fatalf("expected 1 overlap removed and 2 lines remaining, got removed=%d len=%d", removed, len(deduped))
+	if removed != 1 || len(deduped) != 6 {
+		t.Fatalf("expected 1 overlap removed and 6 lines remaining, got removed=%d len=%d", removed, len(deduped))
 	}
 
 	res := DiffStatementItems(StatementDiffRequest{
@@ -59,8 +63,8 @@ func TestDedupeAndBankSelfTransferAndMathVerification(t *testing.T) {
 			{Id: 1, Label: "Kopi Kenangan", AmountRp: 34000, ChargeType: "FULL", IsActive: true},
 		},
 	})
-	if res.SelfTransferIgnoredCount != 1 {
-		t.Fatalf("expected SelfTransferIgnoredCount 1, got %d", res.SelfTransferIgnoredCount)
+	if res.SelfTransferIgnoredCount != 5 {
+		t.Fatalf("expected SelfTransferIgnoredCount 5, got %d", res.SelfTransferIgnoredCount)
 	}
 	if !res.MathVerified {
 		t.Fatalf("expected MathVerified true when non-self-transfer total equals 34000, got var=%d", res.MathVarianceRp)

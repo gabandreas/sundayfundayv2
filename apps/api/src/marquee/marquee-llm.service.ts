@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MarqueeParsedIntent, MarqueeToolName } from './marquee-nlu';
 import { assertSafeExternalUrlWithDns } from '../common/ssrf-guard.util';
-import { callGeminiGenerateContent } from '../common/gemini-client.util';
+import {
+  callGeminiGenerateContent,
+  extractGeminiResponseText,
+} from '../common/gemini-client.util';
 
 export type MarqueeAiProvider =
   | 'TIER1_ONLY'
@@ -592,10 +595,6 @@ export class MarqueeLlmService {
       const gemBody: Record<string, any> = {
         systemInstruction: { parts: [{ text: sys }] },
         contents,
-        generationConfig: {
-          temperature: isCasual ? 0.55 : 0.35,
-          thinkingConfig: { thinkingBudget: 0 },
-        },
       };
       if (!isCasual) {
         gemBody.tools = [
@@ -674,11 +673,7 @@ export class MarqueeLlmService {
         continue;
       }
 
-      const rawText = parts
-        .map((p) => (typeof p?.text === 'string' ? p.text : ''))
-        .filter(Boolean)
-        .join('\n')
-        .trim();
+      const rawText = extractGeminiResponseText(gemRes.payload);
       const stripped = stripReasoningBlocks(rawText);
       if (stripped.reasoning) reasoningParts.push(stripped.reasoning);
       if (executedHops.length > 0 && lastToolName) {

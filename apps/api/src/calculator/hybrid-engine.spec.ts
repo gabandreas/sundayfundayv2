@@ -831,6 +831,24 @@ describe('Hybrid Engine (Go <-> TypeScript Parity & Financial Precision)', () =>
     expect(sdSrc).toBe('GO_BINARY');
     expect(sdGo).toEqual(diffStatementItemsTs(sdReq));
 
+    const sdBankReq = {
+      instrument: 'BANK_ACCOUNT' as const,
+      reportedStatementTotalRp: 34000,
+      statementLines: [
+        { dateIso: '2026-12-01', label: 'QRIS Kopi Kenangan', amountRp: 34000, chargeType: 'FULL' as const, category: 'Food' },
+        { dateIso: '2026-11-29', label: 'Transfer ke blu by BCA', amountRp: 1000000, chargeType: 'FULL' as const, category: 'Transfer' },
+        { dateIso: '2026-11-29', label: 'Topup ShopeePay', amountRp: 616000, chargeType: 'FULL' as const, category: 'Transfer' },
+        { dateIso: '2026-11-28', label: 'Pembayaran Kartu Kredit Permata', amountRp: 704196, chargeType: 'FULL' as const, category: 'Bill' },
+        { dateIso: '2026-12-01', label: 'Bayar SPayLater', amountRp: 500000, chargeType: 'FULL' as const, category: 'Bill' },
+        { dateIso: '2026-12-01', label: 'Top up e-money', amountRp: 300000, chargeType: 'FULL' as const, category: 'Transfer' },
+      ],
+      existingItems: [],
+    };
+    const { engineSource: sdBankSrc, ...sdBankGo } = await bridge.diffStatementItems(sdBankReq);
+    expect(sdBankSrc).toBe('GO_BINARY');
+    expect(sdBankGo).toEqual(diffStatementItemsTs(sdBankReq));
+    expect(sdBankGo.selfTransferIgnoredCount).toBe(5);
+
     // 12. doctor-audit via persistent NDJSON worker + cleanup
     const docReq = {
       lineItems: [{ id: 1, month: 12, year: 2026, category: 'PAYLATER', amount: 300000 }],
