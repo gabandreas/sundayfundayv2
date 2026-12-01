@@ -441,6 +441,7 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
   PERSONAL_DEBT: "Personal debt",
   CC_TRANSACTION: "Card charge",
   OPERATIONAL_REFUND: "Operational refund",
+  SAVINGS_TRANSFER: "Savings transfer",
 };
 
 export const FIXED_ESSENTIAL_LABELS: Record<string, string> = {
@@ -484,6 +485,9 @@ export function getSourceBadge(
   if (sourceType === "CC_TRANSACTION") {
     return { text: "Card charge", variant: "default" };
   }
+  if (sourceType === "SAVINGS_TRANSFER") {
+    return { text: "Internal transfer", variant: "positive" };
+  }
   return { text: sourceType, variant: "default" };
 }
 
@@ -491,6 +495,7 @@ export const TRANSACTION_TYPE_LABELS: Record<string, string> = {
   INCOME: "Income",
   DEDUCTION: "Deduction",
   CREDIT_BILL: "Credit bill",
+  SAVINGS_TRANSFER: "Savings transfer",
 };
 
 export function formatTransactionType(type?: string): string {

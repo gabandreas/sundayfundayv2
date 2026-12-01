@@ -13,7 +13,10 @@ import { RulesSelectors } from '../rules/rules.selectors';
 import { GoBridgeService, WithEngineMeta } from '../calculator/go-bridge.service';
 import { decryptSecret } from '../common/crypto.util';
 import { callGeminiGenerateContent } from '../common/gemini-client.util';
-import { calculateCardDueAmountForMonth } from '../credit/credit.utils';
+import { extractPeriodTagFromLabel } from '../savings/savings.utils';
+import {
+  calculateCardDueAmountForMonth,
+} from '../credit/credit.utils';
 import {
   CashRadarResult,
   CutoffSimulateResult,
@@ -96,7 +99,8 @@ export class FinanceSelectors {
     month: number,
     year: number,
     userId: number = 1,
-  ): Promise<Transaction[]> {
+    options?: { includeSavingsTransfers?: boolean },
+  ): Promise<any[]> {
     const snapshot = await this.prisma.monthlySnapshot.findUnique({
       where: { userId_month_year: { userId, month, year } },
     });
@@ -105,10 +109,52 @@ export class FinanceSelectors {
       return [];
     }
 
-    return this.prisma.transaction.findMany({
+    const txs = await this.prisma.transaction.findMany({
       where: { snapshotId: snapshot.id },
       orderBy: { date: 'asc' },
     });
+
+    if (!options?.includeSavingsTransfers) {
+      return txs;
+    }
+
+    const savingsRows = await this.prisma.savingsManualTransaction.findMany({
+      where: { userId },
+      orderBy: { date: 'asc' },
+    });
+
+    const transferItems = savingsRows
+      .filter((row: any) => {
+        const amt = Math.round(Number(row.amount) || 0);
+        if (amt <= 0) return false;
+        const lbl = String(row.label || '');
+        if (lbl.startsWith('Internal Vault Rebalance:')) return false;
+        const tag = extractPeriodTagFromLabel(lbl);
+        return tag?.month === month && tag?.year === year;
+      })
+      .map((row: any) => ({
+        id: -Number(row.id),
+        snapshotId: snapshot.id,
+        type: 'SAVINGS_TRANSFER',
+        sourceType: 'SAVINGS_TRANSFER',
+        sourceId: Number(row.id),
+        fixedEssentialCategory: null,
+        bucketKey: null,
+        label: row.label,
+        amount: Math.round(Number(row.amount) || 0),
+        date: row.date,
+        createdAt: row.createdAt ?? row.date,
+        readOnly: true,
+        instrumentType: row.instrumentType,
+      }));
+
+    if (transferItems.length === 0) {
+      return txs;
+    }
+
+    return [...txs, ...transferItems].sort(
+      (a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+    );
   }
 
   private computePayrollForSnapshot(params: {

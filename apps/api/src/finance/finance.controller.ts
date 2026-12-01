@@ -89,7 +89,9 @@ export class FinanceController {
     }
 
     const userId = getUserIdOrThrow(req);
-    return this.financeSelectors.listTransactions(month, year, userId);
+    return this.financeSelectors.listTransactions(month, year, userId, {
+      includeSavingsTransfers: true,
+    });
   }
 
   @Post('transactions')

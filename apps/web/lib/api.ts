@@ -31,14 +31,15 @@ export interface FixedEssentialsRealizationSummary {
 export interface Transaction {
   id: number;
   snapshotId: number;
-  type: "INCOME" | "DEDUCTION" | "CREDIT_BILL";
+  type: "INCOME" | "DEDUCTION" | "CREDIT_BILL" | "SAVINGS_TRANSFER";
   sourceType:
     | "MANUAL"
     | "CONTRACT"
     | "CC_TRANSACTION"
     | "BULK_BILL"
     | "PERSONAL_DEBT"
-    | "OPERATIONAL_REFUND";
+    | "OPERATIONAL_REFUND"
+    | "SAVINGS_TRANSFER";
   sourceId: number | null;
   fixedEssentialCategory?: FixedEssentialCategory | null;
   bucketKey?: string | null;
@@ -46,6 +47,8 @@ export interface Transaction {
   amount: number;
   date: string;
   createdAt: string;
+  readOnly?: boolean;
+  instrumentType?: "LIQUID_CASH" | "INVESTMENT_RDPU";
 }
 
 export type BudgetRevisionCategory =

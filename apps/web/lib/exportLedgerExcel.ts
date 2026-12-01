@@ -70,6 +70,9 @@ export async function exportLedgerToExcel({
   const totalOutflow = transactions
     .filter((t) => t.type === "DEDUCTION" || t.type === "CREDIT_BILL")
     .reduce((sum, t) => sum + t.amount, 0);
+  const totalSavingsTransfers = transactions
+    .filter((t) => t.type === "SAVINGS_TRANSFER" || t.sourceType === "SAVINGS_TRANSFER")
+    .reduce((sum, t) => sum + t.amount, 0);
   const netCashflow = totalInflow - totalOutflow;
 
   const wsSummary = wb.addWorksheet("Summary", {
@@ -90,6 +93,9 @@ export async function exportLedgerToExcel({
     ["Total Transactions", transactions.length],
     ["Total Inflow (Income)", Math.round(totalInflow)],
     ["Total Outflow (Deductions & Debt)", Math.round(totalOutflow)],
+    ...(totalSavingsTransfers > 0
+      ? ([["Internal Savings Transfers (Excluded from Spend)", Math.round(totalSavingsTransfers)]] as Array<[string, number]>)
+      : []),
     ["Net Cashflow", Math.round(netCashflow)],
     ["Exported At", new Date().toISOString().replace("T", " ").substring(0, 19)],
   ];

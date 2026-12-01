@@ -47,7 +47,8 @@ export type LedgerFilterTab =
   | "ALL"
   | "DAILY_SPEND"
   | "ROUTINE_QUOTAS"
-  | "DEBT_BILLS";
+  | "DEBT_BILLS"
+  | "SAVINGS_TRANSFERS";
 
 export function LedgerClientView({
   transactions,
@@ -76,14 +77,17 @@ export function LedgerClientView({
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
-  // Categorize transactions into the 4 functional buckets
+  // Categorize transactions into the functional buckets
   const categorizedBuckets = useMemo(() => {
     const dailySpend: Transaction[] = [];
     const routineQuotas: Transaction[] = [];
     const debtBills: Transaction[] = [];
+    const savingsTransfers: Transaction[] = [];
 
     for (const t of transactions) {
-      if (t.fixedEssentialCategory) {
+      if (t.type === "SAVINGS_TRANSFER" || t.sourceType === "SAVINGS_TRANSFER") {
+        savingsTransfers.push(t);
+      } else if (t.fixedEssentialCategory) {
         routineQuotas.push(t);
       } else if (
         t.sourceType === "BULK_BILL" ||
@@ -104,6 +108,7 @@ export function LedgerClientView({
       dailySpend,
       routineQuotas,
       debtBills,
+      savingsTransfers,
     };
   }, [transactions]);
 
@@ -116,6 +121,8 @@ export function LedgerClientView({
         return categorizedBuckets.routineQuotas;
       case "DEBT_BILLS":
         return categorizedBuckets.debtBills;
+      case "SAVINGS_TRANSFERS":
+        return categorizedBuckets.savingsTransfers;
       case "ALL":
       default:
         return categorizedBuckets.all;
@@ -253,6 +260,11 @@ export function LedgerClientView({
               id: "DEBT_BILLS",
               label: "Upfront Debt & Credit Bills",
               count: categorizedBuckets.debtBills.length,
+            },
+            {
+              id: "SAVINGS_TRANSFERS",
+              label: t("ledger.tab.savingsTransfers"),
+              count: categorizedBuckets.savingsTransfers.length,
             },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
@@ -392,8 +404,13 @@ export function LedgerClientView({
         ) : (
           <div className="divide-y divide-border-subtle">
             {displayedTransactions.map((tx) => {
+              const isSavingsTransfer =
+                tx.type === "SAVINGS_TRANSFER" ||
+                tx.sourceType === "SAVINGS_TRANSFER";
               const isIncome = tx.type === "INCOME";
-              const formattedAmt = isIncome
+              const formattedAmt = isSavingsTransfer
+                ? formatRupiah(tx.amount)
+                : isIncome
                 ? `+${formatRupiah(tx.amount)}`
                 : `-${formatRupiah(tx.amount)}`;
 
@@ -403,14 +420,17 @@ export function LedgerClientView({
                 tx.fixedEssentialCategory
               );
 
-              const localizedCategory =
-                tx.type === "INCOME"
-                  ? t("badge.incomeInflow")
-                  : tx.type === "CREDIT_BILL"
-                  ? t("badge.creditCardBill")
-                  : t("badge.dailyLiving");
+              const localizedCategory = isSavingsTransfer
+                ? t("badge.savingsTransfer")
+                : tx.type === "INCOME"
+                ? t("badge.incomeInflow")
+                : tx.type === "CREDIT_BILL"
+                ? t("badge.creditCardBill")
+                : t("badge.dailyLiving");
 
-              const localizedBadgeText = tx.fixedEssentialCategory
+              const localizedBadgeText = isSavingsTransfer
+                ? t("badge.internalTransfer")
+                : tx.fixedEssentialCategory
                 ? t("badge.routineBill")
                 : tx.sourceType === "BULK_BILL"
                 ? t("badge.paylaterSettlement")
@@ -426,8 +446,9 @@ export function LedgerClientView({
               const isManualOrRefund =
                 tx.sourceType === "MANUAL" ||
                 tx.sourceType === "OPERATIONAL_REFUND";
-              const canEdit = !isLocked;
-              const canDelete = isManualOrRefund && !isLocked;
+              const canEdit = !isLocked && !isSavingsTransfer && !tx.readOnly;
+              const canDelete =
+                isManualOrRefund && !isLocked && !isSavingsTransfer && !tx.readOnly;
 
               return (
                 <DataTableRow
@@ -435,7 +456,9 @@ export function LedgerClientView({
                   date={formatDate(tx.date)}
                   title={tx.label}
                   subtitle={
-                    tx.sourceType === "OPERATIONAL_REFUND"
+                    isSavingsTransfer
+                      ? t("ledger.subtitle.savingsTransfer")
+                      : tx.sourceType === "OPERATIONAL_REFUND"
                       ? "Reimbursement / Patungan offset (absorbs into daily spend)"
                       : tx.fixedEssentialCategory
                       ? `Routine Quota Pool (${tx.fixedEssentialCategory.toLowerCase()})`
@@ -453,7 +476,13 @@ export function LedgerClientView({
                       : undefined
                   }
                   amount={formattedAmt}
-                  type={isIncome ? "income" : "deduction"}
+                  type={
+                    isSavingsTransfer
+                      ? "neutral"
+                      : isIncome
+                      ? "income"
+                      : "deduction"
+                  }
                   action={
                     <div className="flex items-center gap-1">
                       {/* Inline Edit Trigger */}
@@ -509,7 +538,9 @@ export function LedgerClientView({
                           type="button"
                           disabled
                           title={
-                            isLocked
+                            isSavingsTransfer
+                              ? "Managed in Accounts & Goals module"
+                              : isLocked
                               ? "Period is locked against alterations"
                               : "Managed in Credit & Liabilities module"
                           }

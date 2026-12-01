@@ -25,6 +25,10 @@ export function LedgerSummaryStrip({ transactions, snapshot }: LedgerSummaryStri
     .filter((t) => t.type === "DEDUCTION" || t.type === "CREDIT_BILL")
     .reduce((sum, t) => sum + t.amount, 0);
 
+  const savingsTransfersTotal = transactions
+    .filter((t) => t.type === "SAVINGS_TRANSFER" || t.sourceType === "SAVINGS_TRANSFER")
+    .reduce((sum, t) => sum + t.amount, 0);
+
   const netCashflow = totalInflow - totalOutflow;
 
   const rawManualDailySpend = transactions
@@ -96,7 +100,7 @@ export function LedgerSummaryStrip({ transactions, snapshot }: LedgerSummaryStri
             </div>
           </div>
           <div className="text-[11px] font-mono text-text-tertiary pt-2 border-t border-border-subtle">
-            {transactions.filter((t) => t.type !== "INCOME").length} expense & liability items
+            {transactions.filter((t) => t.type === "DEDUCTION" || t.type === "CREDIT_BILL").length} expense & liability items
           </div>
         </div>
 
@@ -123,6 +127,9 @@ export function LedgerSummaryStrip({ transactions, snapshot }: LedgerSummaryStri
           </div>
           <div className="text-[11px] font-mono text-text-tertiary pt-2 border-t border-border-subtle">
             {transactions.length} total logged transactions
+            {savingsTransfersTotal > 0
+              ? ` · ${formatRupiah(savingsTransfersTotal, isAmountsMasked)} transferred to savings`
+              : ""}
           </div>
         </div>
       </div>

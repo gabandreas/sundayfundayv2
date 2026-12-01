@@ -270,6 +270,10 @@ const EN_DICT = {
   "badge.incomeInflow": "Income Inflow",
   "badge.operationalRefund": "Refund Offset",
   "badge.installment": "Installment",
+  "badge.savingsTransfer": "Savings Transfer",
+  "badge.internalTransfer": "Internal Transfer",
+  "ledger.tab.savingsTransfers": "Savings Transfers",
+  "ledger.subtitle.savingsTransfer": "Internal transfer to savings (excluded from spending balance)",
 
   // Expandable Sub-Modules
   "sub.cashflow.calendar": "Cash Calendar",
@@ -622,6 +626,10 @@ const ID_DICT: Record<TranslationKey, string> = {
   "badge.incomeInflow": "Pemasukan",
   "badge.operationalRefund": "Penyesuaian Refund",
   "badge.installment": "Cicilan",
+  "badge.savingsTransfer": "Transfer Tabungan",
+  "badge.internalTransfer": "Transfer Internal",
+  "ledger.tab.savingsTransfers": "Transfer Tabungan",
+  "ledger.subtitle.savingsTransfer": "Transfer internal ke tabungan (tidak memotong jatah harian)",
 
   "sub.cashflow.calendar": "Kalender Arus Kas",
   "sub.cashflow.ledger": "Buku Transaksi",
@@ -970,6 +978,10 @@ const ZH_DICT: Record<TranslationKey, string> = {
   "badge.incomeInflow": "收入入账",
   "badge.operationalRefund": "退款冲抵",
   "badge.installment": "分期",
+  "badge.savingsTransfer": "储蓄转账",
+  "badge.internalTransfer": "内部转账",
+  "ledger.tab.savingsTransfers": "储蓄转账",
+  "ledger.subtitle.savingsTransfer": "内部储蓄转账（不计入日常消费额度）",
 
   "sub.cashflow.calendar": "现金流日历",
   "sub.cashflow.ledger": "交易流水账",
