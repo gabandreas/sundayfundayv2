@@ -70,3 +70,34 @@ func TestDedupeAndBankSelfTransferAndMathVerification(t *testing.T) {
 		t.Fatalf("expected MathVerified true when non-self-transfer total equals 34000, got var=%d", res.MathVarianceRp)
 	}
 }
+
+func TestDedupeMergesCroppedGenericStubsOnlyAndPreservesDistinctMerchants(t *testing.T) {
+	deduped, removed := DedupeExtractedLines([]StatementExtractedLine{
+		// Stub BEFORE full row (same date, same amount)
+		{DateIso: "2026-11-28", Label: "TRANSAKSI DEBIT", AmountRp: 25000, ChargeType: "FULL"},
+		{DateIso: "2026-11-28", Label: "XEN MUTIAR TRANSAKSI DEBIT", AmountRp: 25000, ChargeType: "FULL"},
+		// Full row BEFORE stub (same date, same amount)
+		{DateIso: "2026-11-29", Label: "AYAM GEPRE TRANSAKSI DEBIT", AmountRp: 36000, ChargeType: "FULL"},
+		{DateIso: "2026-11-29", Label: "TRANSAKSI DEBIT", AmountRp: 36000, ChargeType: "FULL"},
+		// Distinct merchants on same date and same amount -> MUST keep BOTH
+		{DateIso: "2026-11-30", Label: "IDM INDOMA TRANSAKSI DEBIT", AmountRp: 19000, ChargeType: "FULL"},
+		{DateIso: "2026-11-30", Label: "Kopi Kenan TRANSAKSI DEBIT", AmountRp: 19000, ChargeType: "FULL"},
+		// Generic labels with different amounts -> MUST keep ALL 3
+		{DateIso: "2026-11-29", Label: "TRSF E-BANKING DB", AmountRp: 11000, ChargeType: "FULL"},
+		{DateIso: "2026-11-29", Label: "TRSF E-BANKING DB", AmountRp: 10000, ChargeType: "FULL"},
+		{DateIso: "2026-11-29", Label: "TRSF E-BANKING DB", AmountRp: 14000, ChargeType: "FULL"},
+	})
+
+	if removed != 2 {
+		t.Fatalf("expected exactly 2 cropped overlap stubs removed, got %d", removed)
+	}
+	if len(deduped) != 7 {
+		t.Fatalf("expected 7 lines remaining, got %d", len(deduped))
+	}
+	if deduped[0].Label != "XEN MUTIAR TRANSAKSI DEBIT" {
+		t.Fatalf("expected richer label 'XEN MUTIAR TRANSAKSI DEBIT', got %q", deduped[0].Label)
+	}
+	if deduped[1].Label != "AYAM GEPRE TRANSAKSI DEBIT" {
+		t.Fatalf("expected richer label 'AYAM GEPRE TRANSAKSI DEBIT', got %q", deduped[1].Label)
+	}
+}

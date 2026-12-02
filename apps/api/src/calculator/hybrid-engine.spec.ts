@@ -849,6 +849,31 @@ describe('Hybrid Engine (Go <-> TypeScript Parity & Financial Precision)', () =>
     expect(sdBankGo).toEqual(diffStatementItemsTs(sdBankReq));
     expect(sdBankGo.selfTransferIgnoredCount).toBe(5);
 
+    const sdCropOverlapReq = {
+      instrument: 'BANK_ACCOUNT' as const,
+      statementLines: [
+        { dateIso: '2026-11-28', label: 'TRANSAKSI DEBIT', amountRp: 25000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-28', label: 'XEN MUTIAR TRANSAKSI DEBIT', amountRp: 25000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-29', label: 'AYAM GEPRE TRANSAKSI DEBIT', amountRp: 36000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-29', label: 'TRANSAKSI DEBIT', amountRp: 36000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-30', label: 'IDM INDOMA TRANSAKSI DEBIT', amountRp: 19000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-30', label: 'Kopi Kenan TRANSAKSI DEBIT', amountRp: 19000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-29', label: 'TRSF E-BANKING DB', amountRp: 11000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-29', label: 'TRSF E-BANKING DB', amountRp: 10000, chargeType: 'FULL' as const },
+        { dateIso: '2026-11-29', label: 'TRSF E-BANKING DB', amountRp: 14000, chargeType: 'FULL' as const },
+      ],
+      existingItems: [],
+    };
+    const { engineSource: sdCropSrc, ...sdCropGo } = await bridge.diffStatementItems(sdCropOverlapReq);
+    expect(sdCropSrc).toBe('GO_BINARY');
+    expect(sdCropGo).toEqual(diffStatementItemsTs(sdCropOverlapReq));
+    expect(sdCropGo.overlapRemovedCount).toBe(2);
+    expect(sdCropGo.missingCount).toBe(7);
+    expect(sdCropGo.entries.map((e: any) => e.statementLine?.label)).toContain('XEN MUTIAR TRANSAKSI DEBIT');
+    expect(sdCropGo.entries.map((e: any) => e.statementLine?.label)).toContain('AYAM GEPRE TRANSAKSI DEBIT');
+    expect(sdCropGo.entries.map((e: any) => e.statementLine?.label)).toContain('IDM INDOMA TRANSAKSI DEBIT');
+    expect(sdCropGo.entries.map((e: any) => e.statementLine?.label)).toContain('Kopi Kenan TRANSAKSI DEBIT');
+
     // 12. doctor-audit via persistent NDJSON worker + cleanup
     const docReq = {
       lineItems: [{ id: 1, month: 12, year: 2026, category: 'PAYLATER', amount: 300000 }],

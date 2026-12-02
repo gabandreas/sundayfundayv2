@@ -24,6 +24,7 @@ import { usePrivacyMask } from "@/context/PrivacyMaskContext";
 import { formatCurrencyInput, formatRupiah, parseCurrencyInput } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
+import { ErpDatePicker } from "@/components/primitives/ErpDatePicker";
 
 interface VisualStatementReconcilerPanelProps {
   month: number;
@@ -166,6 +167,7 @@ export function VisualStatementReconcilerPanel({
   const [applying, setApplying] = useState(false);
   const [diffRes, setDiffRes] = useState<VisualStatementDiffResponse | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<Record<number, boolean>>({});
+  const [dateOverrides, setDateOverrides] = useState<Record<number, string>>({});
 
   useEffect(() => {
     if (!analyzing) {
@@ -211,6 +213,7 @@ export function VisualStatementReconcilerPanel({
   useEffect(() => {
     setDiffRes(null);
     setSelectedIdx({});
+    setDateOverrides({});
     setScanError(null);
     setAppliedNotice(null);
   }, [instrument, month, year]);
@@ -419,6 +422,7 @@ export function VisualStatementReconcilerPanel({
     setMissingVisionKey(null);
     setScanError(null);
     setAppliedNotice(null);
+    setDateOverrides({});
 
     let imagesToSend = images;
     if (inputMode === "screenshots" && imagesToSend.length > 0) {
@@ -516,14 +520,19 @@ export function VisualStatementReconcilerPanel({
       .map((entry, idx) => ({ entry, idx }))
       .filter(({ entry, idx }) => selectedIdx[idx] && isActionSelectable(entry, instrument));
 
-    const actions = picked.map(({ entry }) => {
+    const actions = picked.map(({ entry, idx }) => {
       const act = entry.suggestedAction as "UPDATE_AMOUNT" | "CREATE_ITEM" | "DEFER_TO_NEXT_CYCLE";
+      const overrideDate = dateOverrides[idx];
+      const resolvedDateIso =
+        overrideDate && /^\d{4}-\d{2}-\d{2}$/.test(overrideDate)
+          ? overrideDate
+          : entry.statementLine?.dateIso;
       return {
         action: act,
         existingItemId: entry.existingItem?.id,
         label: entry.statementLine?.label || entry.existingItem?.label || "Statement Item",
         amountRp: entry.statementLine?.amountRp ?? entry.existingItem?.amountRp ?? 0,
-        dateIso: entry.statementLine?.dateIso,
+        dateIso: resolvedDateIso,
         chargeType: (["FULL", "INSTALLMENT", "RECURRING"].includes(
           entry.statementLine?.chargeType || "",
         )
@@ -578,10 +587,15 @@ export function VisualStatementReconcilerPanel({
         }
         if (entry.suggestedAction === "CREATE_ITEM") {
           const amt = entry.statementLine?.amountRp ?? 0;
+          const overrideDate = dateOverrides[idx];
+          const updatedStatementLine =
+            entry.statementLine && overrideDate && /^\d{4}-\d{2}-\d{2}$/.test(overrideDate)
+              ? { ...entry.statementLine, dateIso: overrideDate }
+              : entry.statementLine;
           erpDelta += amt;
           nextEntries.push({
             status: "MATCHED",
-            statementLine: entry.statementLine,
+            statementLine: updatedStatementLine,
             existingItem: {
               id: -(idx + 1),
               label: entry.statementLine?.label || "Statement Item",
@@ -625,10 +639,12 @@ export function VisualStatementReconcilerPanel({
         },
       });
       setSelectedIdx({});
+      setDateOverrides({});
       setAppliedNotice(noticeMsg);
       return;
     }
 
+    setDateOverrides({});
     await runAnalyze();
     setAppliedNotice(noticeMsg);
   };
@@ -1234,11 +1250,22 @@ export function VisualStatementReconcilerPanel({
                               {badgeLabel}
                             </span>
                           </div>
-                          {entry.statementLine?.dateIso && (
+                          {canSelect && entry.suggestedAction === "CREATE_ITEM" ? (
+                            <div className="mt-1">
+                              <ErpDatePicker
+                                compact
+                                ariaLabel="Edit transaction date"
+                                value={dateOverrides[idx] ?? entry.statementLine?.dateIso ?? ""}
+                                onChange={(isoDate) =>
+                                  setDateOverrides((prev) => ({ ...prev, [idx]: isoDate }))
+                                }
+                              />
+                            </div>
+                          ) : entry.statementLine?.dateIso ? (
                             <div className="text-[11px] font-mono tabular-nums text-text-tertiary">
                               {entry.statementLine.dateIso}
                             </div>
-                          )}
+                          ) : null}
                         </td>
                         <td className="py-2 px-3 text-right font-mono tabular-nums text-text-primary">
                           {entry.statementLine ? maskRp(entry.statementLine.amountRp) : "-"}

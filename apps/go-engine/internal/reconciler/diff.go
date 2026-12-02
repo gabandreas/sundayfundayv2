@@ -111,9 +111,42 @@ func tokenOverlapScore(a, b string) float64 {
 	return float64(inter) / float64(len(union))
 }
 
+var genericBankStubs = map[string]bool{
+	"transaksi debit":  true,
+	"trsf e banking db": true,
+	"trsf e banking":   true,
+	"byr e banking db": true,
+	"byr e banking":    true,
+	"bi fast":          true,
+	"qris":             true,
+	"debit":            true,
+	"transfer":         true,
+	"pembayaran":       true,
+}
+
+func wordCount(norm string) int {
+	return len(strings.Fields(norm))
+}
+
+func pickRicherCroppedOverlap(normA, normB string) int {
+	// Returns: 1 to keep A, 2 to replace A with B, 0 for no merge
+	isGenA := genericBankStubs[normA]
+	isGenB := genericBankStubs[normB]
+	if isGenA && isGenB {
+		return 0
+	}
+	if len(normA) >= 4 && !isGenB && strings.Contains(normB, normA) && (isGenA || wordCount(normA) < wordCount(normB)) {
+		return 2
+	}
+	if len(normB) >= 4 && !isGenA && strings.Contains(normA, normB) && (isGenB || wordCount(normB) < wordCount(normA)) {
+		return 1
+	}
+	return 0
+}
+
 func DedupeExtractedLines(lines []StatementExtractedLine) ([]StatementExtractedLine, int) {
 	seen := make(map[string]bool, len(lines))
-	out := make([]StatementExtractedLine, 0, len(lines))
+	pass1 := make([]StatementExtractedLine, 0, len(lines))
 	removed := 0
 	for _, ln := range lines {
 		norm := normalizeDiffLabel(ln.Label)
@@ -123,7 +156,36 @@ func DedupeExtractedLines(lines []StatementExtractedLine) ([]StatementExtractedL
 			continue
 		}
 		seen[key] = true
-		out = append(out, ln)
+		pass1 = append(pass1, ln)
+	}
+
+	out := make([]StatementExtractedLine, 0, len(pass1))
+	outNorms := make([]string, 0, len(pass1))
+	for _, ln := range pass1 {
+		norm := normalizeDiffLabel(ln.Label)
+		merged := false
+		for idx, existing := range out {
+			if existing.DateIso != ln.DateIso || existing.AmountRp != ln.AmountRp {
+				continue
+			}
+			decision := pickRicherCroppedOverlap(outNorms[idx], norm)
+			if decision == 2 {
+				out[idx] = ln
+				outNorms[idx] = norm
+				removed++
+				merged = true
+				break
+			}
+			if decision == 1 {
+				removed++
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			out = append(out, ln)
+			outNorms = append(outNorms, norm)
+		}
 	}
 	return out, removed
 }

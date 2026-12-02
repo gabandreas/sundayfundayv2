@@ -2965,12 +2965,52 @@ function tokenOverlapScoreTs(a: string, b: string): number {
   return inter / union.size;
 }
 
+const GENERIC_BANK_STUBS = new Set<string>([
+  'transaksi debit',
+  'trsf e banking db',
+  'trsf e banking',
+  'byr e banking db',
+  'byr e banking',
+  'bi fast',
+  'qris',
+  'debit',
+  'transfer',
+  'pembayaran',
+]);
+
+function countNormWords(norm: string): number {
+  return norm ? norm.split(' ').filter(Boolean).length : 0;
+}
+
+function pickRicherCroppedOverlapTs(normA: string, normB: string): 0 | 1 | 2 {
+  const isGenA = GENERIC_BANK_STUBS.has(normA);
+  const isGenB = GENERIC_BANK_STUBS.has(normB);
+  if (isGenA && isGenB) return 0;
+  if (
+    normA.length >= 4 &&
+    !isGenB &&
+    normB.includes(normA) &&
+    (isGenA || countNormWords(normA) < countNormWords(normB))
+  ) {
+    return 2;
+  }
+  if (
+    normB.length >= 4 &&
+    !isGenA &&
+    normA.includes(normB) &&
+    (isGenB || countNormWords(normB) < countNormWords(normA))
+  ) {
+    return 1;
+  }
+  return 0;
+}
+
 export function dedupeExtractedLinesTs(lines: StatementExtractedLine[]): {
   deduped: StatementExtractedLine[];
   removed: number;
 } {
   const seen = new Set<string>();
-  const deduped: StatementExtractedLine[] = [];
+  const pass1: StatementExtractedLine[] = [];
   let removed = 0;
   for (const ln of lines) {
     const key = `${ln.dateIso}|${normalizeDiffLabelTs(ln.label)}|${Math.trunc(ln.amountRp || 0)}`;
@@ -2979,7 +3019,37 @@ export function dedupeExtractedLinesTs(lines: StatementExtractedLine[]): {
       continue;
     }
     seen.add(key);
-    deduped.push(ln);
+    pass1.push(ln);
+  }
+
+  const deduped: StatementExtractedLine[] = [];
+  const norms: string[] = [];
+  for (const ln of pass1) {
+    const norm = normalizeDiffLabelTs(ln.label);
+    const amt = Math.trunc(ln.amountRp || 0);
+    let merged = false;
+    for (let i = 0; i < deduped.length; i++) {
+      if (deduped[i].dateIso !== ln.dateIso || Math.trunc(deduped[i].amountRp || 0) !== amt) {
+        continue;
+      }
+      const decision = pickRicherCroppedOverlapTs(norms[i], norm);
+      if (decision === 2) {
+        deduped[i] = ln;
+        norms[i] = norm;
+        removed++;
+        merged = true;
+        break;
+      }
+      if (decision === 1) {
+        removed++;
+        merged = true;
+        break;
+      }
+    }
+    if (!merged) {
+      deduped.push(ln);
+      norms.push(norm);
+    }
   }
   return { deduped, removed };
 }

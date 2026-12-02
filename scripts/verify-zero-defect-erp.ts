@@ -60,8 +60,8 @@ async function main() {
     assert.equal(Math.round(oct26?.totalDeductions ?? -1), 4082655, '10/2026 Total Debt must be 4,082,655');
     assert.equal(Math.round(oct26?.deficitUncovered ?? -1), 0, '10/2026 deficit must be 0');
 
-    // Active period today (22 Nov 2026): 11/2026 (28 Oct – 26 Nov 2026, Day 26 of 30, 5 days remaining)
-    assert.equal(nov26?.status, 'DRAFT', '11/2026 must be DRAFT (active cycle)');
+    // 11/2026 (28 Oct – 26 Nov 2026) was closed on 2 Dec 2026 and is now LOCKED
+    assert.equal(nov26?.status, 'LOCKED', '11/2026 must be LOCKED (closed cycle)');
     assert.equal(nov26?.isManualOverride, true, '11/2026 isManualOverride must be true');
     assert.equal(Math.round(nov26?.finalTotalIncome ?? -1), 5891000, '11/2026 finalTotalIncome must be 5,891,000 (never inflated by bridgeInflowAmount)');
     assert.equal(Math.round(nov26?.bridgeInflowAmount ?? -1), 900000, '11/2026 bridgeInflowAmount must be 900,000');
@@ -284,13 +284,13 @@ async function main() {
     assert.equal(creditDec.isSafeCeilingExceeded, false, '12/2026 isSafeCeilingExceeded must be false with Natal THR & CC #31 deleted');
     assert.equal(
       creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling,
-      5821954,
-      `12/2026 Safe Ceiling must be Rp 5,821,954 (incl. 12/2026 Transport Quota Rp 300k & Dec 1 cash sync Rp 208,282), got ${creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling}`,
+      5647591,
+      `12/2026 Safe Ceiling must be Rp 5,647,591 (incl. 12/2026 Transport Quota Rp 300k & cleaned myBCA daily spend Rp 382,645), got ${creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling}`,
     );
     assert.equal(creditDec.maturityMonth, 12, '12/2026 credit usage card must map directly to 12/2026 maturity');
     assert.equal(creditDec.maturityYear, 2026, '12/2026 credit usage maturity year must be 2026');
     console.log(
-      `  PASS: 12/2026 Safe Ceiling = Rp 5,821,954, isSafeCeilingExceeded = ${creditDec.isSafeCeilingExceeded}, Maturity = 12/2026.`,
+      `  PASS: 12/2026 Safe Ceiling = Rp 5,647,591, isSafeCeilingExceeded = ${creditDec.isSafeCeilingExceeded}, Maturity = 12/2026.`,
     );
 
     // 6. Verify Debt Optimizer excludes P1_VAULT_REFUND & matches exact SPinjam unlocks
@@ -352,7 +352,7 @@ async function main() {
     assert.equal(parsed.rows[0].originalPeriodCode, '09/2026', 'Expected row 0 pre-cutoff SPayLater originalPeriodCode === 09/2026');
     assert.equal(parsed.rows[1].originalPeriodCode, '10/2026', 'Expected row 1 Cash originalPeriodCode === 10/2026');
     for (const r of parsed.rows) {
-      assert.equal(r.targetPeriodCode, '11/2026', `Expected lock-safe 11/2026, got ${r.targetPeriodCode}`);
+      assert.equal(r.targetPeriodCode, '12/2026', `Expected lock-safe 12/2026, got ${r.targetPeriodCode}`);
       assert.equal(r.advancedFromLocked, true, 'Expected advancedFromLocked === true');
     }
     const formulaRes = await financeSelectors.evaluateFormulaSuiteForUser(
@@ -364,7 +364,7 @@ async function main() {
     );
     assert.equal(formulaRes.evaluation.allValid, true);
     assert.equal(formulaRes.evaluation.results.tenPctIncome.valueRp, 937693);
-    console.log('  PASS: Reconciler locks 10/2026 safely into 11/2026 & Formula DSL evaluates accurately.');
+    console.log('  PASS: Reconciler locks 10/2026 & 11/2026 safely into 12/2026 & Formula DSL evaluates accurately.');
 
     // 9. Verify Dynamic Milestone Progression in 03/2027 (SPINJAM_ZERO -> PAYLATER_INSTALLMENTS_ZERO)
     console.log('\n[9/11] Verifying Dynamic Milestone progression from 11/2026 & 12/2026 to 03/2027...');
