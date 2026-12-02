@@ -497,7 +497,7 @@ async function main() {
       u1.token,
       u1.user,
     );
-    await page.goto(`${WEB_URL}/?month=11&year=2026`, { waitUntil: 'networkidle2', timeout: 60000 });
+    await page.goto(`${WEB_URL}/?month=12&year=2026`, { waitUntil: 'networkidle2', timeout: 60000 });
     await page.waitForSelector('#account-menu-trigger', { timeout: 15000 });
     await page.waitForSelector('[data-testid="cycle-pace-breakdown"]', { timeout: 10000 });
     await page.waitForSelector('[data-testid="cycle-allocation-mix"]', { timeout: 10000 });
@@ -714,7 +714,7 @@ async function main() {
     assert.equal(payrollAudit.hasDriftedDecThr, false, '/payroll Dec 2026 must not drift to Rp 3.833.667');
 
     // Phase 4 read-only UI check: Event & Activity Budgets form (no save) + Calendar Privacy Mask chip masking
-    await page.goto(`${WEB_URL}/allocations?sub=events&month=11&year=2026`, { waitUntil: 'networkidle2', timeout: 60000 });
+    await page.goto(`${WEB_URL}/allocations?sub=events&month=12&year=2026`, { waitUntil: 'networkidle2', timeout: 60000 });
     await page.waitForFunction(() => document.body.innerText.includes('Event & Activity Budgets'), { timeout: 15000 });
     const clickedPlanEvent = await page.evaluate(() => {
       const btn = Array.from(document.querySelectorAll('button')).find((b) =>
