@@ -403,6 +403,37 @@ export function SafeSpendSimulatorPanel({
   const impacts: CutoffMonthImpactDto[] = cutoffAdvice?.monthImpacts ?? [];
   const visibleImpacts = showAllMonths ? impacts : impacts.slice(0, 6);
 
+  const routingBadgeDisplay = useMemo(() => {
+    if (!cutoffAdvice) return "";
+    const startLabel = formatMonthYear(
+      cutoffAdvice.startPeriodMonth,
+      cutoffAdvice.startPeriodYear,
+      locale,
+    );
+    const endLabel = formatMonthYear(
+      cutoffAdvice.endPeriodMonth,
+      cutoffAdvice.endPeriodYear,
+      locale,
+    );
+    const dueLabel = formatDayMonth(cutoffAdvice.firstDueDateIso, locale);
+    if (effectiveTenor > 1) {
+      if (locale === "id") {
+        return `${effectiveTenor}x cicilan (${startLabel} -> ${endLabel}), jatuh tempo 1: ${dueLabel}`;
+      }
+      if (locale === "zh") {
+        return `${effectiveTenor} 期 (${startLabel} -> ${endLabel}), 首期 ${dueLabel}`;
+      }
+      return `${effectiveTenor}x slices (${startLabel} -> ${endLabel}), 1st due ${dueLabel}`;
+    }
+    if (locale === "id") {
+      return `${startLabel} · jatuh tempo ${dueLabel}`;
+    }
+    if (locale === "zh") {
+      return `${startLabel} · 到期 ${dueLabel}`;
+    }
+    return `${startLabel} · due ${dueLabel}`;
+  }, [cutoffAdvice, effectiveTenor, locale]);
+
   const routingExplanation = useMemo(() => {
     if (!cutoffAdvice) return "";
     const buyText = formatDayMonth(purchaseDate, locale);
@@ -604,129 +635,133 @@ export function SafeSpendSimulatorPanel({
       </div>
 
       {/* Primary Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3.5">
-        <div className="xl:col-span-3 space-y-1">
-          <label className="text-[11px] font-sans text-text-secondary block">
-            {copy.itemLabel}
-          </label>
-          <input
-            type="text"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={copy.itemPlaceholder}
-            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 text-xs font-sans text-text-primary placeholder:text-text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
-          />
-        </div>
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+          <div className="md:col-span-5 space-y-1">
+            <label className="text-[11px] font-sans text-text-secondary block">
+              {copy.itemLabel}
+            </label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={copy.itemPlaceholder}
+              className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 text-xs font-sans text-text-primary placeholder:text-text-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+            />
+          </div>
 
-        <div className="xl:col-span-2 space-y-1">
-          <label className="text-[11px] font-sans text-text-secondary block">
-            {copy.amountLabel}
-          </label>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={principalRaw}
-            onChange={(e) => setPrincipalRaw(formatCurrencyInput(e.target.value))}
-            className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 text-xs font-mono tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
-          />
-        </div>
+          <div className="md:col-span-3 space-y-1">
+            <label className="text-[11px] font-sans text-text-secondary block">
+              {copy.amountLabel}
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={principalRaw}
+              onChange={(e) => setPrincipalRaw(formatCurrencyInput(e.target.value))}
+              className="w-full bg-canvas border border-border rounded px-2.5 py-1.5 text-xs font-mono tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+            />
+          </div>
 
-        <div className="xl:col-span-3 space-y-1">
-          <label className="text-[11px] font-sans text-text-secondary block">
-            {copy.instrumentLabel}
-          </label>
-          <div className="grid grid-cols-4 gap-1">
-            {(["PAYLATER", "CREDIT_CARD", "SPINJAM", "CASH"] as const).map(
-              (inst) => (
+          <div className="md:col-span-4 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-sans text-text-secondary whitespace-nowrap">
+                {copy.dateLabel}
+              </label>
+              <div className="flex items-center gap-1 shrink-0">
                 <button
-                  key={inst}
                   type="button"
-                  onClick={() => setInstrument(inst)}
-                  className={`py-1.5 px-1 rounded border text-[11px] font-sans transition-colors cursor-pointer active:scale-[0.98] ${
-                    instrument === inst
+                  data-compact="true"
+                  onClick={() => {
+                    setPurchaseDate(todayIso);
+                    setHoldPastCutoff(false);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] font-sans border transition-colors whitespace-nowrap cursor-pointer ${
+                    purchaseDate === todayIso
+                      ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                      : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary"
+                  }`}
+                >
+                  {copy.todayChip}
+                </button>
+                <button
+                  type="button"
+                  data-compact="true"
+                  onClick={() => {
+                    setPurchaseDate(doubleDateIso);
+                    setHoldPastCutoff(false);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors whitespace-nowrap cursor-pointer ${
+                    purchaseDate === doubleDateIso
+                      ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                      : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary"
+                  }`}
+                >
+                  {copy.promoChip}
+                </button>
+              </div>
+            </div>
+            <ErpDatePicker
+              compact
+              value={purchaseDate}
+              onChange={(iso) => {
+                if (iso) {
+                  setPurchaseDate(iso);
+                  setHoldPastCutoff(false);
+                }
+              }}
+              ariaLabel={copy.dateLabel}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+          <div className="md:col-span-7 space-y-1">
+            <label className="text-[11px] font-sans text-text-secondary block">
+              {copy.instrumentLabel}
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {(["PAYLATER", "CREDIT_CARD", "SPINJAM", "CASH"] as const).map(
+                (inst) => (
+                  <button
+                    key={inst}
+                    type="button"
+                    onClick={() => setInstrument(inst)}
+                    className={`py-1.5 px-2.5 rounded border text-xs font-sans transition-colors whitespace-nowrap cursor-pointer active:scale-[0.98] ${
+                      instrument === inst
+                        ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
+                        : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
+                    }`}
+                  >
+                    {copy.instruments[inst]}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
+
+          <div className="md:col-span-5 space-y-1">
+            <label className="text-[11px] font-sans text-text-secondary block">
+              {copy.tenorLabel}
+            </label>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[1, 3, 6, 12].map((tVal) => (
+                <button
+                  key={tVal}
+                  type="button"
+                  disabled={instrument === "CASH"}
+                  onClick={() => setTenor(tVal)}
+                  className={`py-1.5 rounded border text-xs font-mono transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 active:scale-[0.98] ${
+                    effectiveTenor === tVal
                       ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
                       : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
                   }`}
                 >
-                  {copy.instruments[inst]}
+                  {tVal}x
                 </button>
-              ),
-            )}
-          </div>
-        </div>
-
-        <div className="xl:col-span-2 space-y-1">
-          <label className="text-[11px] font-sans text-text-secondary block">
-            {copy.tenorLabel}
-          </label>
-          <div className="grid grid-cols-4 gap-1">
-            {[1, 3, 6, 12].map((tVal) => (
-              <button
-                key={tVal}
-                type="button"
-                disabled={instrument === "CASH"}
-                onClick={() => setTenor(tVal)}
-                className={`py-1.5 rounded border text-[11px] font-mono transition-colors cursor-pointer disabled:opacity-40 active:scale-[0.98] ${
-                  effectiveTenor === tVal
-                    ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
-                    : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
-                }`}
-              >
-                {tVal}x
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="xl:col-span-2 space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <label className="text-[11px] font-sans text-text-secondary">
-              {copy.dateLabel}
-            </label>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                data-compact="true"
-                onClick={() => {
-                  setPurchaseDate(todayIso);
-                  setHoldPastCutoff(false);
-                }}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-sans border transition-colors cursor-pointer ${
-                  purchaseDate === todayIso
-                    ? "bg-accent/15 text-accent border-accent/40 font-medium"
-                    : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary"
-                }`}
-              >
-                {copy.todayChip}
-              </button>
-              <button
-                type="button"
-                data-compact="true"
-                onClick={() => {
-                  setPurchaseDate(doubleDateIso);
-                  setHoldPastCutoff(false);
-                }}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors cursor-pointer ${
-                  purchaseDate === doubleDateIso
-                    ? "bg-accent/15 text-accent border-accent/40 font-medium"
-                    : "bg-surface-subtle text-text-tertiary border-border hover:text-text-primary"
-                }`}
-              >
-                {copy.promoChip}
-              </button>
+              ))}
             </div>
           </div>
-          <ErpDatePicker
-            compact
-            value={purchaseDate}
-            onChange={(iso) => {
-              if (iso) {
-                setPurchaseDate(iso);
-                setHoldPastCutoff(false);
-              }
-            }}
-            ariaLabel={copy.dateLabel}
-          />
         </div>
       </div>
 
@@ -904,7 +939,7 @@ export function SafeSpendSimulatorPanel({
                   {copy.verdictTitles[cutoffAdvice.verdict]}
                 </span>
                 <span className="text-xs font-mono tabular-nums opacity-80">
-                  {cutoffAdvice.routingSummary}
+                  {routingBadgeDisplay}
                 </span>
               </div>
               <p className="text-xs font-sans opacity-95">{routingExplanation}</p>
