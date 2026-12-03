@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-02T13:56:05.807Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-03T14:16:41.708Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -20,19 +20,19 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 09/2026 | LOCKED | NO | Rp 5.881.400 | Rp 2.985.684 | Rp 2.045.000 | Rp 500.000 | Rp 716 | Rp 0 | 2026-08-25 |
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
-| 12/2026 | DRAFT | NO | Rp 9.376.925 | Rp 5.102.594 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.474.331 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 3.111.017 | Rp 1.500.000 | Rp 794.983 | Rp 0 | Rp 0 | 2026-12-28 |
-| 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.157.062 | Rp 1.500.000 | Rp 1.000.000 | Rp 698.938 | Rp 0 | 2027-01-27 |
-| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 940.325 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.915.675 | Rp 0 | 2027-02-26 |
-| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 804.055 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.926.945 | Rp 0 | 2027-03-29 |
-| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 399.373 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.481.627 | Rp 0 | 2027-04-27 |
-| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 399.373 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.456.627 | Rp 0 | 2027-05-27 |
-| 07/2027 | DRAFT | NO | Rp 5.841.000 | Rp 399.373 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.406.627 | Rp 0 | 2027-06-29 |
-| 08/2027 | DRAFT | NO | Rp 5.941.000 | Rp 399.373 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.506.627 | Rp 0 | 2027-07-27 |
-| 09/2027 | DRAFT | NO | Rp 5.916.000 | Rp 399.373 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.481.627 | Rp 0 | 2027-08-27 |
-| 10/2027 | DRAFT | NO | Rp 5.916.000 | Rp 277.269 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.603.731 | Rp 0 | 2027-09-28 |
-| 11/2027 | DRAFT | NO | Rp 5.941.000 | Rp 277.269 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.628.731 | Rp 0 | 2027-10-27 |
-| 12/2027 | DRAFT | NO | Rp 5.916.000 | Rp 277.269 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.603.731 | Rp 0 | 2027-11-29 |
+| 12/2026 | DRAFT | NO | Rp 9.376.925 | Rp 5.153.266 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.423.659 | Rp 0 | 2026-11-27 |
+| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 3.251.836 | Rp 1.500.000 | Rp 654.164 | Rp 0 | Rp 0 | 2026-12-28 |
+| 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.297.881 | Rp 1.500.000 | Rp 1.000.000 | Rp 558.119 | Rp 0 | 2027-01-27 |
+| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.030.472 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.825.528 | Rp 0 | 2027-02-26 |
+| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 894.202 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.836.798 | Rp 0 | 2027-03-29 |
+| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 489.520 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.391.480 | Rp 0 | 2027-04-27 |
+| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 489.520 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.366.480 | Rp 0 | 2027-05-27 |
+| 07/2027 | DRAFT | NO | Rp 5.841.000 | Rp 489.520 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.316.480 | Rp 0 | 2027-06-29 |
+| 08/2027 | DRAFT | NO | Rp 5.941.000 | Rp 489.520 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.416.480 | Rp 0 | 2027-07-27 |
+| 09/2027 | DRAFT | NO | Rp 5.916.000 | Rp 489.520 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.391.480 | Rp 0 | 2027-08-27 |
+| 10/2027 | DRAFT | NO | Rp 5.916.000 | Rp 367.416 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.513.584 | Rp 0 | 2027-09-28 |
+| 11/2027 | DRAFT | NO | Rp 5.941.000 | Rp 367.416 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.538.584 | Rp 0 | 2027-10-27 |
+| 12/2027 | DRAFT | NO | Rp 5.916.000 | Rp 367.416 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.513.584 | Rp 0 | 2027-11-29 |
 | 01/2028 | DRAFT | NO | Rp 5.941.000 | Rp 170.940 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.735.060 | Rp 0 | 2027-12-28 |
 | 10/2028 | DRAFT | NO | Rp 5.966.000 | Rp 170.940 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.760.060 | Rp 0 | 2028-09-27 |
 | 11/2028 | DRAFT | NO | Rp 5.891.000 | Rp 170.940 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.685.060 | Rp 0 | 2028-10-27 |
@@ -47,14 +47,14 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | SEP '26 (9/2026) | Rp 2.728.684 | Rp 0 | Rp 257.000 | Rp 2.985.684 |
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
-| DEC '26 (12/2026) | Rp 3.151.709 | Rp 704.196 | Rp 1.246.689 | Rp 5.102.594 |
-| JAN '27 (1/2027) | Rp 1.708.462 | Rp 732.585 | Rp 669.970 | Rp 3.111.017 |
-| FEB '27 (2/2027) | Rp 902.467 | Rp 732.585 | Rp 522.010 | Rp 2.157.062 |
-| MAR '27 (3/2027) | Rp 207.740 | Rp 732.585 | Rp 0 | Rp 940.325 |
-| APR '27 (4/2027) | Rp 88.182 | Rp 715.873 | Rp 0 | Rp 804.055 |
-| MAY '27 (5/2027) | Rp 0 | Rp 399.373 | Rp 0 | Rp 399.373 |
-| JUN '27 (6/2027) | Rp 0 | Rp 399.373 | Rp 0 | Rp 399.373 |
-| JUL '27 (7/2027) | Rp 0 | Rp 399.373 | Rp 0 | Rp 399.373 |
+| DEC '26 (12/2026) | Rp 3.202.381 | Rp 704.196 | Rp 1.246.689 | Rp 5.153.266 |
+| JAN '27 (1/2027) | Rp 1.759.134 | Rp 822.732 | Rp 669.970 | Rp 3.251.836 |
+| FEB '27 (2/2027) | Rp 953.139 | Rp 822.732 | Rp 522.010 | Rp 2.297.881 |
+| MAR '27 (3/2027) | Rp 207.740 | Rp 822.732 | Rp 0 | Rp 1.030.472 |
+| APR '27 (4/2027) | Rp 88.182 | Rp 806.020 | Rp 0 | Rp 894.202 |
+| MAY '27 (5/2027) | Rp 0 | Rp 489.520 | Rp 0 | Rp 489.520 |
+| JUN '27 (6/2027) | Rp 0 | Rp 489.520 | Rp 0 | Rp 489.520 |
+| JUL '27 (7/2027) | Rp 0 | Rp 489.520 | Rp 0 | Rp 489.520 |
 
 ## Itemized Liability Sub-Ledger (`LiabilityLineItem`)
 
@@ -92,6 +92,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 733 | DEC '26 | PERSONAL_DEBT | Pinjaman Teman — Nov 26 Emergency Bridge | Personal / Peer | 1/1 | Rp 100.000 | YES |
 | 787 | DEC '26 | PAYLATER | Thrifting Hoodie (1/3) | SPayLater | 1/3 | Rp 50.000 | NO |
 | 1171 | DEC '26 | PAYLATER | Sendal Fipper (1/3) | SPayLater | 1/3 | Rp 35.573 | NO |
+| 1293 | DEC '26 | PAYLATER | Facial Wash & Deodorant (1/3) | SPayLater | 1/3 | Rp 50.672 | NO |
 | 12 | JAN '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 1.432.318 | NO |
 | 13 | JAN '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 2/3 | Rp 159.904 | NO |
 | 26 | JAN '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 2/3 | Rp 30.667 | NO |
@@ -101,6 +102,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 40 | JAN '27 | PERSONAL_DEBT | SPinjam Bridge Rp 500k — Nov 17 Loan (2/3) | SPinjam | 2/3 | Rp 186.432 | NO |
 | 788 | JAN '27 | PAYLATER | Thrifting Hoodie (2/3) | SPayLater | 2/3 | Rp 50.000 | NO |
 | 1172 | JAN '27 | PAYLATER | Sendal Fipper (2/3) | SPayLater | 2/3 | Rp 35.573 | NO |
+| 1294 | JAN '27 | PAYLATER | Facial Wash & Deodorant (2/3) | SPayLater | 2/3 | Rp 50.672 | NO |
 | 16 | FEB '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 626.323 | NO |
 | 17 | FEB '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 3/3 | Rp 159.904 | NO |
 | 27 | FEB '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 3/3 | Rp 30.666 | NO |
@@ -108,6 +110,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 41 | FEB '27 | PERSONAL_DEBT | SPinjam Bridge Rp 500k — Nov 17 Loan (3/3) | SPinjam | 3/3 | Rp 186.432 | NO |
 | 789 | FEB '27 | PAYLATER | Thrifting Hoodie (3/3) | SPayLater | 3/3 | Rp 50.000 | NO |
 | 1173 | FEB '27 | PAYLATER | Sendal Fipper (3/3) | SPayLater | 3/3 | Rp 35.574 | NO |
+| 1295 | FEB '27 | PAYLATER | Facial Wash & Deodorant (3/3) | SPayLater | 3/3 | Rp 50.672 | NO |
 | 18 | MAR '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 207.740 | NO |
 | 19 | APR '27 | PAYLATER | SPayLater Baseline Tail Installment | SPayLater | 1/1 | Rp 88.182 | NO |
 
@@ -144,6 +147,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 355 | Biaya Notifikasi Transaksi Permata | FULL | 12/2026 | Rp 10.000 | 1 | YES |
 | 526 | Mizuno Monarcida Neo III | INSTALLMENT | 1/2027 | Rp 77.130 | 12 | YES |
 | 527 | Jersey Player Issue Away Indonesia Erspo | INSTALLMENT | 1/2027 | Rp 29.199 | 12 | YES |
+| 578 | Reebok Club C 85 | INSTALLMENT | 1/2027 | Rp 90.147 | 12 | YES |
 
 ## Manual Savings Deposits (`SavingsManualTransaction`)
 

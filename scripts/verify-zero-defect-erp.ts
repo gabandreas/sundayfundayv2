@@ -88,10 +88,10 @@ async function main() {
 
     // Upcoming period (22 Nov 2026): 12/2026 (27 Nov – 27 Dec 2026, PRE_PAYDAY Day 0, starts in 5 days) with Natal THR H-7 Dec 18 & Nov 25 Benefit EWA (-Rp 360.500)
     assert.equal(Math.round(dec26?.finalTotalIncome ?? -1), 9376925, '12/2026 finalTotalIncome (Bank Salary 5,543,500 + Natal THR 3,833,425) must be 9,376,925');
-    assert.equal(Math.round(dec26?.totalDeductions ?? -1), 5102594, '12/2026 Total Debt (incl. Permata CC statement Rp 704,196 + Nov 26 SPinjam 200k full payoff Rp 226,719 + Friend Rp 100k + Hoodie P1 Refund Rp 250k + Thrifting Hoodie 1/3 Rp 50k + Sendal Fipper 1/3 Rp 35,573) must be 5,102,594');
+    assert.equal(Math.round(dec26?.totalDeductions ?? -1), 5153266, '12/2026 Total Debt (incl. Permata CC statement Rp 704,196 + Nov 26 SPinjam 200k full payoff Rp 226,719 + Friend Rp 100k + Hoodie P1 Refund Rp 250k + Thrifting Hoodie 1/3 Rp 50k + Sendal Fipper 1/3 Rp 35,573 + Facial Wash & Deodorant 1/3 Rp 50,672) must be 5,153,266');
     assert.equal(Math.round(dec26?.actualDailyOperational ?? -1), 1500000, '12/2026 actualDailyOperational must be 1,500,000');
     assert.equal(Math.round(dec26?.actualSavings ?? -1), 1000000, '12/2026 P1 must be 1,000,000 funded with Natal THR');
-    assert.equal(Math.round(dec26?.selfReward ?? -1), 1474331, '12/2026 P2 must be 1,474,331');
+    assert.equal(Math.round(dec26?.selfReward ?? -1), 1423659, '12/2026 P2 must be 1,423,659');
     assert.equal(Math.round(dec26?.deficitUncovered ?? -1), 0, '12/2026 deficitUncovered must be 0 with Natal THR');
 
     const decPacing = await financeSelectors.getPacing(
@@ -107,23 +107,23 @@ async function main() {
     assert.equal(Math.round(decPacing.totalOperationalBudget), 1500000, '12/2026 pacing totalOperationalBudget must be 1,500,000');
 
     assert.equal(Math.round(jan27?.finalTotalIncome ?? -1), 5941000, '01/2027 Total Income (THR moved to 12/2026) must be 5,941,000');
-    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 3111017, '01/2027 Total Debt (with Permata SimplePay Rp 16,712 + Mizuno/Jersey CC Rp 106,329 + Thrifting Hoodie 2/3 Rp 50k + Sendal Fipper 2/3 Rp 35,573) must be 3,111,017');
+    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 3251836, '01/2027 Total Debt (with Permata SimplePay Rp 16,712 + Mizuno/Jersey/Reebok CC Rp 196,476 + Thrifting Hoodie 2/3 Rp 50k + Sendal Fipper 2/3 Rp 35,573 + Facial Wash & Deodorant 2/3 Rp 50,672) must be 3,251,836');
     assert.equal(Math.round(jan27?.dailyOperational ?? -1), 1500000, '01/2027 dailyOperational must be 1,500,000');
-    assert.equal(Math.round(jan27?.actualSavings ?? -1), 794983, '01/2027 P1 must be 794,983');
+    assert.equal(Math.round(jan27?.actualSavings ?? -1), 654164, '01/2027 P1 must be 654,164');
     assert.equal(Math.round(jan27?.selfReward ?? -1), 0, '01/2027 P2 must be 0');
 
-    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2157062, '02/2027 Total Debt (incl. Thrifting Hoodie 3/3 Rp 50k + Sendal Fipper 3/3 Rp 35,574 + Mizuno/Jersey CC Rp 106,329) must be 2,157,062');
+    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2297881, '02/2027 Total Debt (incl. Thrifting Hoodie 3/3 Rp 50k + Sendal Fipper 3/3 Rp 35,574 + Facial Wash & Deodorant 3/3 Rp 50,672 + Mizuno/Jersey/Reebok CC Rp 196,476) must be 2,297,881');
     assert.equal(Math.round(feb27?.dailyOperational ?? -1), 1500000, '02/2027 dailyOperational must be 1,500,000');
     assert.equal(Math.round(feb27?.actualSavings ?? -1), 1000000, '02/2027 P1 must be 1,000,000');
-    assert.equal(Math.round(feb27?.selfReward ?? -1), 698938, '02/2027 P2 must be 698,938');
-    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 940325, '03/2027 Total Debt must be 940,325');
+    assert.equal(Math.round(feb27?.selfReward ?? -1), 558119, '02/2027 P2 must be 558,119');
+    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 1030472, '03/2027 Total Debt must be 1,030,472');
 
     const jul27: any = snapMap.get('7/2027');
     const aug27: any = snapMap.get('8/2027');
     const sep27: any = snapMap.get('9/2027');
-    assert.equal(Math.round(jul27?.totalDeductions ?? -1), 399373, '07/2027 Total Debt must be 399,373');
-    assert.equal(Math.round(aug27?.totalDeductions ?? -1), 399373, '08/2027 Total Debt must be 399,373');
-    assert.equal(Math.round(sep27?.totalDeductions ?? -1), 399373, '09/2027 Total Debt must be 399,373');
+    assert.equal(Math.round(jul27?.totalDeductions ?? -1), 489520, '07/2027 Total Debt must be 489,520');
+    assert.equal(Math.round(aug27?.totalDeductions ?? -1), 489520, '08/2027 Total Debt must be 489,520');
+    assert.equal(Math.round(sep27?.totalDeductions ?? -1), 489520, '09/2027 Total Debt must be 489,520');
     assert.equal(Math.round(sep27?.finalTotalIncome ?? -1), 5916000, '09/2027 Total Income (21 wd) must be 5,916,000');
     for (const s of [jul27, aug27]) {
       const ccTxs = await prisma.transaction.findMany({
@@ -429,8 +429,8 @@ async function main() {
     );
     assert.equal(
       intelDec.networth.currentCycleDebtRp,
-      4852594,
-      `12/2026 external currentCycleDebtRp must be 4,852,594 (excluding internal Hoodie P1 refund), got ${intelDec.networth.currentCycleDebtRp}`,
+      4903266,
+      `12/2026 external currentCycleDebtRp must be 4,903,266 (excluding internal Hoodie P1 refund), got ${intelDec.networth.currentCycleDebtRp}`,
     );
     const p1AccountsTotal = (intelNov.effectiveAssetAccounts ?? [])
       .filter((a: any) => a.accountType === 'SAVINGS_VAULT')
@@ -440,7 +440,7 @@ async function main() {
       `User #1 11/2026 P1 vault (${p1AccountsTotal}) must reflect confirmed deposits while excluding pre-epoch phantom backfill`,
     );
     console.log(
-      `  PASS: Zero Hoodie P1 leak, 03/2027 contracts = ${mar27ActiveContracts.length} (CC only), 11/2026 currentCycleDebtRp = Rp 4,522,976, 12/2026 external currentCycleDebtRp = Rp 4,852,594, P1 vault = Rp ${p1AccountsTotal}.`,
+      `  PASS: Zero Hoodie P1 leak, 03/2027 contracts = ${mar27ActiveContracts.length} (CC only), 11/2026 currentCycleDebtRp = Rp 4,522,976, 12/2026 external currentCycleDebtRp = Rp 4,903,266, P1 vault = Rp ${p1AccountsTotal}.`,
     );
 
     // 11. Verify Two-Stage 02/2027 Payday Date (Jan 27, 2027) & Non-Double-Counted Dec 2026 Natal THR Timeline
