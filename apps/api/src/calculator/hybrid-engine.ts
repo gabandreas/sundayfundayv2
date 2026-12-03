@@ -14,6 +14,36 @@ export type HybridInstrument =
 
 export type HybridAmountMode = 'PRINCIPAL_SPLIT' | 'FIXED_MONTHLY';
 
+export interface CutoffMonthSnapshot {
+  month: number;
+  year: number;
+  label: string;
+  netIncomeRp: number;
+  existingObligationsRp: number;
+  essentialLivingRp: number;
+  savingsTargetRp: number;
+  currentSelfRewardRp: number;
+  isLocked?: boolean;
+}
+
+export interface CutoffMonthImpact {
+  month: number;
+  year: number;
+  label: string;
+  sliceBadge: string;
+  sliceAmountRp: number;
+  existingObligationsRp: number;
+  totalObligationsAfterRp: number;
+  netIncomeRp: number;
+  savingsTargetRp: number;
+  savingsAfterRp: number;
+  selfRewardAfterRp: number;
+  deficitAfterRp: number;
+  dsrBeforePct: number;
+  dsrAfterPct: number;
+  status: 'SAFE' | 'TIGHT' | 'ERODES_SAVINGS' | 'DEFICIT' | 'LOCKED';
+}
+
 export interface CutoffSimulateRequest {
   title?: string;
   instrument: HybridInstrument;
@@ -21,6 +51,8 @@ export interface CutoffSimulateRequest {
   principalAmount: number;
   monthlyAmount?: number;
   tenorMonths: number;
+  interestRateMonthlyPct?: number;
+  handlingFeePct?: number;
   purchaseDate?: string; // YYYY-MM-DD
   dueDayOverride?: number;
   cutoffFormula?: string;
@@ -37,6 +69,7 @@ export interface CutoffSimulateRequest {
   nextPeriodObligations?: number;
   nextPeriodNetIncome?: number;
   safeHeadroom?: number;
+  monthlyContext?: CutoffMonthSnapshot[];
 }
 
 export interface CutoffScheduleSlice {
@@ -57,6 +90,12 @@ export interface CutoffSimulateResult {
   instrument: HybridInstrument;
   amountMode: HybridAmountMode;
   totalPrincipal: number;
+  interestRateMonthlyPct: number;
+  handlingFeePct: number;
+  handlingFeeRp: number;
+  totalInterestRp: number;
+  totalFinancingCostRp: number;
+  totalPayableRp: number;
   monthlySliceFirst: number;
   monthlySliceLast: number;
   tenorMonths: number;
@@ -75,12 +114,22 @@ export interface CutoffSimulateResult {
   dsrBeforePercent: number;
   dsrAfterPercent: number;
   nextDsrAfterPercent: number;
+  peakDsrAfterPct: number;
+  minSelfRewardAfterRp: number;
+  totalDeficitCreatedRp: number;
+  erodesSavingsMonths: number;
   safeHeadroomRemaining: number;
   daysUntilCutoff: number;
   verdict: 'SAFE' | 'CAUTION' | 'WAIT_PAST_CUTOFF' | 'OVER_LIMIT';
   advice: string;
   routingSummary: string;
+  recommendedSafeDateIso: string;
+  recommendedSafePeriodLabel: string;
+  recommendedStartMonth: number;
+  recommendedStartYear: number;
+  recommendedWaitDays: number;
   slices: CutoffScheduleSlice[];
+  monthImpacts: CutoffMonthImpact[];
 }
 
 export interface CashflowWaveInput {
@@ -436,18 +485,260 @@ export function resolvePreviousBusinessDayIsoTs(
   }
 }
 
+export function computeInstallmentPricingTs(
+  principalAmount: number,
+  monthlyAmount: number,
+  tenorMonths: number,
+  mode: HybridAmountMode,
+  inst: HybridInstrument,
+  interestRateMonthlyPct: number = 0,
+  handlingFeePct: number = 0,
+): {
+  slices: number[];
+  totalPrincipal: number;
+  interestRateMonthlyPct: number;
+  handlingFeePct: number;
+  handlingFeeRp: number;
+  totalInterestRp: number;
+  totalFinancingCostRp: number;
+  totalPayableRp: number;
+} {
+  const tenor = Math.max(1, Math.round(tenorMonths || 1));
+  let rate = Number.isFinite(interestRateMonthlyPct) ? interestRateMonthlyPct : 0;
+  rate = Math.round(Math.max(0, Math.min(20, rate)) * 100) / 100;
+  let fee = Number.isFinite(handlingFeePct) ? handlingFeePct : 0;
+  fee = Math.round(Math.max(0, Math.min(15, fee)) * 100) / 100;
+  if (inst === 'CASH') {
+    rate = 0;
+    fee = 0;
+  }
+
+  if (mode === 'FIXED_MONTHLY' && monthlyAmount > 0) {
+    const res = computeLosslessSlices(principalAmount, monthlyAmount, tenor, mode);
+    return {
+      slices: res.slices,
+      totalPrincipal: res.totalPrincipal,
+      interestRateMonthlyPct: 0,
+      handlingFeePct: 0,
+      handlingFeeRp: 0,
+      totalInterestRp: 0,
+      totalFinancingCostRp: 0,
+      totalPayableRp: res.totalPrincipal,
+    };
+  }
+
+  if (principalAmount <= 0 && monthlyAmount > 0) {
+    const res = computeLosslessSlices(0, monthlyAmount, tenor, mode);
+    return {
+      slices: res.slices,
+      totalPrincipal: res.totalPrincipal,
+      interestRateMonthlyPct: 0,
+      handlingFeePct: 0,
+      handlingFeeRp: 0,
+      totalInterestRp: 0,
+      totalFinancingCostRp: 0,
+      totalPayableRp: res.totalPrincipal,
+    };
+  }
+
+  const basePrincipal = Math.max(0, Math.round(principalAmount || 0));
+  const handlingFeeRp = Math.round(basePrincipal * (fee / 100));
+  const totalInterestRp = Math.round(basePrincipal * (rate / 100) * tenor);
+  const totalFinancingCostRp = handlingFeeRp + totalInterestRp;
+  const totalPayableRp = basePrincipal + totalFinancingCostRp;
+  const { slices } = computeLosslessSlices(
+    totalPayableRp,
+    monthlyAmount,
+    tenor,
+    'PRINCIPAL_SPLIT',
+  );
+  return {
+    slices,
+    totalPrincipal: basePrincipal,
+    interestRateMonthlyPct: rate,
+    handlingFeePct: fee,
+    handlingFeeRp,
+    totalInterestRp,
+    totalFinancingCostRp,
+    totalPayableRp,
+  };
+}
+
+function evaluateImpactsForStartTs(
+  startM: number,
+  startY: number,
+  inst: HybridInstrument,
+  rawAmounts: number[],
+  ctxMap: Map<string, CutoffMonthSnapshot>,
+  lastCtx: CutoffMonthSnapshot,
+): {
+  impacts: CutoffMonthImpact[];
+  peakDsr: number;
+  minSelfReward: number;
+  totalDeficit: number;
+  erodesSavingsCount: number;
+  hasCriticalIssue: boolean;
+  allStrictHealthy: boolean;
+} {
+  const tenor = rawAmounts.length;
+  const impacts: CutoffMonthImpact[] = [];
+  let peakDsr = 0;
+  let minSelfReward = 0;
+  let totalDeficit = 0;
+  let erodesSavingsCount = 0;
+  let hasCriticalIssue = false;
+
+  for (let i = 0; i < tenor; i++) {
+    const p = addHybridMonths(startM, startY, i);
+    const key = `${p.year}-${p.month}`;
+    const snap = ctxMap.get(key) ?? {
+      ...lastCtx,
+      month: p.month,
+      year: p.year,
+      label: formatHybridPeriodLabel(p.month, p.year),
+      isLocked: false,
+    };
+    const netInc = Math.max(0, Math.round(snap.netIncomeRp || 0));
+    const exObl = Math.max(0, Math.round(snap.existingObligationsRp || 0));
+    const ess = Math.max(0, Math.round(snap.essentialLivingRp || 0));
+    const savTarget = Math.max(0, Math.round(snap.savingsTargetRp || 0));
+    const sliceAmt = rawAmounts[i];
+    const totalOblAfter = inst === 'CASH' ? exObl : exObl + sliceAmt;
+    const dsrBefore = netInc > 0 ? round1((exObl / netInc) * 100) : 0;
+    const dsrAfter = netInc > 0 ? round1((totalOblAfter / netInc) * 100) : 0;
+
+    const freeAfter = netInc - ess - exObl - sliceAmt;
+    const savingsAfter =
+      freeAfter > 0 ? Math.min(savTarget, freeAfter) : 0;
+    const selfRewardAfter = freeAfter > savTarget ? freeAfter - savTarget : 0;
+    const deficitAfter = freeAfter < 0 ? -freeAfter : 0;
+
+    let status: CutoffMonthImpact['status'] = 'SAFE';
+    if (snap.isLocked) {
+      status = 'LOCKED';
+      hasCriticalIssue = true;
+    } else if (deficitAfter > 0) {
+      status = 'DEFICIT';
+      hasCriticalIssue = true;
+    } else if (savTarget > 0 && savingsAfter < savTarget) {
+      status = 'ERODES_SAVINGS';
+      hasCriticalIssue = true;
+      erodesSavingsCount++;
+    } else if ((inst !== 'CASH' && dsrAfter >= 35) || selfRewardAfter < 100000) {
+      status = 'TIGHT';
+    }
+
+    if (i === 0 || dsrAfter > peakDsr) peakDsr = dsrAfter;
+    if (i === 0 || selfRewardAfter < minSelfReward) minSelfReward = selfRewardAfter;
+    totalDeficit += deficitAfter;
+
+    impacts.push({
+      month: p.month,
+      year: p.year,
+      label: snap.label?.trim() || formatHybridPeriodLabel(p.month, p.year),
+      sliceBadge: `${i + 1}/${tenor}`,
+      sliceAmountRp: sliceAmt,
+      existingObligationsRp: exObl,
+      totalObligationsAfterRp: totalOblAfter,
+      netIncomeRp: netInc,
+      savingsTargetRp: savTarget,
+      savingsAfterRp: savingsAfter,
+      selfRewardAfterRp: selfRewardAfter,
+      deficitAfterRp: deficitAfter,
+      dsrBeforePct: dsrBefore,
+      dsrAfterPct: dsrAfter,
+      status,
+    });
+  }
+
+  const allStrictHealthy =
+    !hasCriticalIssue &&
+    minSelfReward >= 100000 &&
+    (inst === 'CASH' || peakDsr < 35);
+
+  return {
+    impacts,
+    peakDsr,
+    minSelfReward,
+    totalDeficit,
+    erodesSavingsCount,
+    hasCriticalIssue,
+    allStrictHealthy,
+  };
+}
+
+function resolveSafeBuyDateIsoTs(
+  inst: HybridInstrument,
+  candM: number,
+  candY: number,
+  cutoffFormula: string,
+  inclusive: boolean,
+  preOffset: number,
+  dueDay: number,
+  paydayAnchor: number,
+): string {
+  if (inst === 'CREDIT_CARD') {
+    const p2 = addHybridMonths(candM, candY, -2);
+    const safeDay = !inclusive
+      ? Math.min(26, daysInMonthCalendarUtc(p2.month, p2.year))
+      : 25;
+    return `${String(p2.year).padStart(4, '0')}-${String(p2.month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+  }
+  if (inst === 'SPAYLATER') {
+    const prev = addHybridMonths(candM, candY, -1);
+    const fallbackCut = daysInMonthCalendarUtc(prev.month, prev.year) - 15;
+    const cut = resolveCutoffDayForMonthTs(
+      cutoffFormula,
+      fallbackCut,
+      1,
+      prev.month,
+      prev.year,
+      dueDay,
+      paydayAnchor,
+    ).cutoffDay;
+    const safeDay = Math.min(
+      daysInMonthCalendarUtc(prev.month, prev.year),
+      !inclusive ? cut + 1 : cut,
+    );
+    return `${String(prev.year).padStart(4, '0')}-${String(prev.month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+  }
+  if (preOffset === 1) {
+    const prev = addHybridMonths(candM, candY, -1);
+    return `${String(prev.year).padStart(4, '0')}-${String(prev.month).padStart(2, '0')}-01`;
+  }
+  return `${String(candY).padStart(4, '0')}-${String(candM).padStart(2, '0')}-01`;
+}
+
+function calendarDaysBetweenTs(
+  fromY: number,
+  fromM: number,
+  fromD: number,
+  toIso: string,
+): number {
+  const parts = parseDateParts(toIso);
+  if (!parts.ok) return 0;
+  const t1 = Date.UTC(fromY, fromM - 1, fromD);
+  const t2 = Date.UTC(parts.year, parts.month - 1, parts.day);
+  return Math.max(0, Math.round((t2 - t1) / 86400000));
+}
+
 export function simulateCutoffTs(req: CutoffSimulateRequest): CutoffSimulateResult {
   const tenor = Math.max(1, Math.min(60, Math.round(req.tenorMonths || 1)));
   const inst: HybridInstrument = req.instrument || 'SPAYLATER';
   const mode: HybridAmountMode =
     req.amountMode || (req.principalAmount > 0 ? 'PRINCIPAL_SPLIT' : 'FIXED_MONTHLY');
 
-  const { slices: rawAmounts, totalPrincipal } = computeLosslessSlices(
+  const pricing = computeInstallmentPricingTs(
     req.principalAmount,
     req.monthlyAmount ?? 0,
     tenor,
     mode,
+    inst,
+    req.interestRateMonthlyPct ?? 0,
+    req.handlingFeePct ?? 0,
   );
+  const rawAmounts = pricing.slices;
+  const totalPrincipal = pricing.totalPrincipal;
   const firstSlice = rawAmounts[0];
   const lastSlice = rawAmounts[tenor - 1];
 
@@ -674,10 +965,185 @@ export function simulateCutoffTs(req: CutoffSimulateRequest): CutoffSimulateResu
       ? `${tenor}x slices (${firstSliceInfo.periodLabel} -> ${lastSliceInfo.periodLabel}), 1st due ${firstSliceInfo.dueDateIso}`
       : `${firstSliceInfo.periodLabel} (${firstSliceInfo.sliceBadge}) · ${formatHybridPeriodLabel(pM, pY)} -> ${firstSliceInfo.periodLabel} (due ${firstSliceInfo.dueDateIso})`;
 
+  let finalDsrBefore = dsrBeforePercent;
+  let finalDsrAfter = dsrAfterPercent;
+  let finalNextDsrAfter = nextDsrAfterPercent;
+  let finalSafeHeadroomRemaining = safeHeadroomRemaining;
+  let monthImpacts: CutoffMonthImpact[] = [];
+  let peakDsrAfterPct = dsrAfterPercent;
+  let minSelfRewardAfterRp = 0;
+  let totalDeficitCreatedRp = 0;
+  let erodesSavingsMonths = 0;
+  let recommendedSafeDateIso = '';
+  let recommendedSafePeriodLabel = '';
+  let recommendedStartMonth = 0;
+  let recommendedStartYear = 0;
+  let recommendedWaitDays = 0;
+
+  if (req.monthlyContext && req.monthlyContext.length > 0) {
+    const ctxMap = new Map<string, CutoffMonthSnapshot>();
+    for (const c of req.monthlyContext) {
+      ctxMap.set(`${c.year}-${c.month}`, c);
+    }
+    const lastCtx = req.monthlyContext[req.monthlyContext.length - 1];
+    const evalStart = evaluateImpactsForStartTs(
+      firstSliceInfo.periodMonth,
+      firstSliceInfo.periodYear,
+      inst,
+      rawAmounts,
+      ctxMap,
+      lastCtx,
+    );
+    monthImpacts = evalStart.impacts;
+    peakDsrAfterPct = evalStart.peakDsr;
+    minSelfRewardAfterRp = evalStart.minSelfReward;
+    totalDeficitCreatedRp = evalStart.totalDeficit;
+    erodesSavingsMonths = evalStart.erodesSavingsCount;
+
+    if (evalStart.impacts.length > 0) {
+      finalDsrBefore = evalStart.impacts[0].dsrBeforePct;
+      finalDsrAfter = evalStart.impacts[0].dsrAfterPct;
+      finalNextDsrAfter =
+        evalStart.impacts.length > 1
+          ? evalStart.impacts[1].dsrAfterPct
+          : evalStart.impacts[0].dsrAfterPct;
+    }
+    if (safeHeadroom <= 0) {
+      finalSafeHeadroomRemaining = evalStart.minSelfReward;
+    }
+
+    const formatRpDots = (n: number) => {
+      const sign = n < 0 ? '-' : '';
+      return `${sign}${String(Math.abs(Math.trunc(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+    };
+
+    if (!evalStart.hasCriticalIssue && evalStart.allStrictHealthy) {
+      verdict = 'SAFE';
+      advice = crossedCutoff
+        ? `Post-${cutoffDay}th cutoff purchase: bills in ${firstSliceInfo.periodLabel} (due ${firstSliceInfo.dueDateIso}), saving targets and all ${tenor} cycle(s) stay safe.`
+        : `Safe across all ${tenor} cycle(s): peak DSR ${evalStart.peakDsr.toFixed(1)}% and lowest remaining surplus Rp ${formatRpDots(evalStart.minSelfReward)}.`;
+    } else {
+      verdict = evalStart.hasCriticalIssue ? 'OVER_LIMIT' : 'CAUTION';
+      let firstProblem = evalStart.impacts[0];
+      if (evalStart.hasCriticalIssue) {
+        firstProblem =
+          evalStart.impacts.find(
+            (i) =>
+              i.status === 'LOCKED' ||
+              i.status === 'DEFICIT' ||
+              i.status === 'ERODES_SAVINGS',
+          ) ?? firstProblem;
+      } else {
+        firstProblem =
+          evalStart.impacts.find((i) => i.status === 'TIGHT') ?? firstProblem;
+      }
+
+      let bestOffset = 0;
+      for (let offset = 1; offset <= 6; offset++) {
+        const cand = addHybridMonths(
+          firstSliceInfo.periodMonth,
+          firstSliceInfo.periodYear,
+          offset,
+        );
+        const candEval = evaluateImpactsForStartTs(
+          cand.month,
+          cand.year,
+          inst,
+          rawAmounts,
+          ctxMap,
+          lastCtx,
+        );
+        if (candEval.allStrictHealthy && !candEval.hasCriticalIssue) {
+          bestOffset = offset;
+          break;
+        }
+      }
+      if (bestOffset === 0 && evalStart.hasCriticalIssue) {
+        for (let offset = 1; offset <= 6; offset++) {
+          const cand = addHybridMonths(
+            firstSliceInfo.periodMonth,
+            firstSliceInfo.periodYear,
+            offset,
+          );
+          const candEval = evaluateImpactsForStartTs(
+            cand.month,
+            cand.year,
+            inst,
+            rawAmounts,
+            ctxMap,
+            lastCtx,
+          );
+          if (!candEval.hasCriticalIssue) {
+            bestOffset = offset;
+            break;
+          }
+        }
+      }
+
+      if (bestOffset > 0) {
+        const cand = addHybridMonths(
+          firstSliceInfo.periodMonth,
+          firstSliceInfo.periodYear,
+          bestOffset,
+        );
+        const candLabel = formatHybridPeriodLabel(cand.month, cand.year);
+        const safeIso = resolveSafeBuyDateIsoTs(
+          inst,
+          cand.month,
+          cand.year,
+          cutoffFormula,
+          inclusive,
+          preOffset,
+          dueDay,
+          paydayAnchor,
+        );
+        const waitDays = calendarDaysBetweenTs(pY, pM, pD, safeIso);
+        recommendedStartMonth = cand.month;
+        recommendedStartYear = cand.year;
+        recommendedSafePeriodLabel = candLabel;
+        recommendedSafeDateIso = safeIso;
+        recommendedWaitDays = waitDays;
+
+        if (bestOffset === 1) {
+          verdict = 'WAIT_PAST_CUTOFF';
+          advice = `${firstProblem.label} is stretched (${firstProblem.status}). Buy on or after ${safeIso} (${waitDays}d wait) so billing starts in ${candLabel}.`;
+        } else if (evalStart.hasCriticalIssue) {
+          advice = `${firstProblem.label} exceeds safe capacity (${firstProblem.status}). Earliest safe buy date is ${safeIso} (${candLabel} billing start).`;
+        } else {
+          advice = `${firstProblem.label} is tight (peak DSR ${evalStart.peakDsr.toFixed(1)}%). Waiting until ${safeIso} (${candLabel} start) keeps extra headroom.`;
+        }
+      } else if (evalStart.hasCriticalIssue) {
+        advice = `${firstProblem.label} reaches ${firstProblem.status} across the next 6 cycles. Lower amount or extend tenor.`;
+      } else {
+        advice = `Peak DSR hits ${evalStart.peakDsr.toFixed(1)}% (${firstProblem.label}). Tight across upcoming cycles.`;
+      }
+    }
+
+    const shouldShiftWeekend =
+      req.dueShiftRule === 'SHIFT_PREVIOUS_FRIDAY' ||
+      (!req.dueShiftRule && inst === 'CREDIT_CARD');
+    if (shouldShiftWeekend) {
+      const early = resolvePreviousBusinessDayIsoTs(
+        firstSliceInfo.dueYear,
+        firstSliceInfo.dueMonth,
+        firstSliceInfo.dueDay,
+      );
+      if (early.shifted) {
+        advice = `${advice} Pay H-1 business day earlier by ${early.earlyIso} (due ${firstSliceInfo.dueDateIso} falls on a weekend/holiday) to keep 0% interest.`;
+      }
+    }
+  }
+
   return {
     instrument: inst,
     amountMode: mode,
     totalPrincipal,
+    interestRateMonthlyPct: pricing.interestRateMonthlyPct,
+    handlingFeePct: pricing.handlingFeePct,
+    handlingFeeRp: pricing.handlingFeeRp,
+    totalInterestRp: pricing.totalInterestRp,
+    totalFinancingCostRp: pricing.totalFinancingCostRp,
+    totalPayableRp: pricing.totalPayableRp,
     monthlySliceFirst: firstSlice,
     monthlySliceLast: lastSlice,
     tenorMonths: tenor,
@@ -693,15 +1159,25 @@ export function simulateCutoffTs(req: CutoffSimulateRequest): CutoffSimulateResu
     endPeriodMonth: lastSliceInfo.periodMonth,
     endPeriodYear: lastSliceInfo.periodYear,
     endPeriodLabel: lastSliceInfo.periodLabel,
-    dsrBeforePercent,
-    dsrAfterPercent,
-    nextDsrAfterPercent,
-    safeHeadroomRemaining,
+    dsrBeforePercent: finalDsrBefore,
+    dsrAfterPercent: finalDsrAfter,
+    nextDsrAfterPercent: finalNextDsrAfter,
+    peakDsrAfterPct,
+    minSelfRewardAfterRp,
+    totalDeficitCreatedRp,
+    erodesSavingsMonths,
+    safeHeadroomRemaining: finalSafeHeadroomRemaining,
     daysUntilCutoff,
     verdict,
     advice,
     routingSummary,
+    recommendedSafeDateIso,
+    recommendedSafePeriodLabel,
+    recommendedStartMonth,
+    recommendedStartYear,
+    recommendedWaitDays,
     slices,
+    monthImpacts,
   };
 }
 

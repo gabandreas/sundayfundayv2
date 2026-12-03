@@ -1377,6 +1377,8 @@ export async function createExpenseTransaction(data: {
   isOperationalRefund?: boolean;
   paymentMethod?: "CASH" | "PAYLATER" | "CC";
   paylaterTenor?: number;
+  interestRateMonthlyPct?: number;
+  handlingFeePct?: number;
   holdPastCutoff?: boolean;
   billingStartMonth?: number;
   billingStartYear?: number;
@@ -2003,6 +2005,8 @@ export async function createLineItem(data: {
   totalAmount?: number;
   monthlyAmount?: number;
   tenorMonths?: number;
+  interestRateMonthlyPct?: number;
+  handlingFeePct?: number;
   startMonth?: number;
   startYear?: number;
   purchaseDate?: string;
@@ -4224,6 +4228,16 @@ export interface ReconciliationStateMetrics {
   isDeficit: boolean;
 }
 
+export interface CashReconciliationBankContext {
+  latestDailyTxDateIso: string | null;
+  dailyTxCount: number;
+  unsettledBillsCount: number;
+  unsettledBillsTotalRp: number;
+  unpaidCommitmentsCount: number;
+  unpaidCommitmentsTotalRp: number;
+  selfRewardAvailableRp: number;
+}
+
 export interface CashReconciliationPreview {
   periodMonth: number;
   periodYear: number;
@@ -4231,6 +4245,7 @@ export interface CashReconciliationPreview {
   systemRemainingBudget: number;
   actualRealBalance: number;
   includesUnspentRoutinePool?: boolean;
+  reservedNonOperationalCashRp?: number;
   remainingRoutineBillsPool?: number;
   effectiveOperationalCashBalance?: number;
   varianceAmount: number;
@@ -4240,6 +4255,7 @@ export interface CashReconciliationPreview {
   resolvedActionType: ReconciliationActionType;
   daysRemaining: number;
   cycleDateLabel: string;
+  bankContext?: CashReconciliationBankContext;
   current: ReconciliationStateMetrics;
   projected: ReconciliationStateMetrics;
   impact: {
@@ -4259,6 +4275,7 @@ export async function previewCashReconciliation(data: {
   actualRealBalance: number;
   surplusResolutionMode?: SurplusResolutionMode;
   includesUnspentRoutinePool?: boolean;
+  reservedNonOperationalCashRp?: number;
 }): Promise<{ success: boolean; data?: CashReconciliationPreview; error?: string }> {
   try {
     const res = await fetch(`${API_URL}/api/finance/reconcile-balance/preview`, {
@@ -4288,6 +4305,7 @@ export async function executeCashReconciliation(data: {
   actualRealBalance: number;
   surplusResolutionMode?: SurplusResolutionMode;
   includesUnspentRoutinePool?: boolean;
+  reservedNonOperationalCashRp?: number;
   note?: string;
 }): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
@@ -5932,11 +5950,35 @@ export interface CutoffScheduleSliceDto {
   amount: number;
 }
 
+export interface CutoffMonthImpactDto {
+  month: number;
+  year: number;
+  label: string;
+  sliceBadge: string;
+  sliceAmountRp: number;
+  existingObligationsRp: number;
+  totalObligationsAfterRp: number;
+  netIncomeRp: number;
+  savingsTargetRp: number;
+  savingsAfterRp: number;
+  selfRewardAfterRp: number;
+  deficitAfterRp: number;
+  dsrBeforePct: number;
+  dsrAfterPct: number;
+  status: "SAFE" | "TIGHT" | "ERODES_SAVINGS" | "DEFICIT" | "LOCKED";
+}
+
 export interface CutoffSimulateResponse {
   engineSource?: "GO_BINARY" | "TS_MIRROR";
   instrument: HybridInstrument;
   amountMode: "PRINCIPAL_SPLIT" | "FIXED_MONTHLY";
   totalPrincipal: number;
+  interestRateMonthlyPct?: number;
+  handlingFeePct?: number;
+  handlingFeeRp?: number;
+  totalInterestRp?: number;
+  totalFinancingCostRp?: number;
+  totalPayableRp?: number;
   monthlySliceFirst: number;
   monthlySliceLast: number;
   tenorMonths: number;
@@ -5955,12 +5997,22 @@ export interface CutoffSimulateResponse {
   dsrBeforePercent: number;
   dsrAfterPercent: number;
   nextDsrAfterPercent: number;
+  peakDsrAfterPct?: number;
+  minSelfRewardAfterRp?: number;
+  totalDeficitCreatedRp?: number;
+  erodesSavingsMonths?: number;
   safeHeadroomRemaining: number;
   daysUntilCutoff: number;
   verdict: "SAFE" | "CAUTION" | "WAIT_PAST_CUTOFF" | "OVER_LIMIT";
   advice: string;
   routingSummary: string;
+  recommendedSafeDateIso?: string;
+  recommendedSafePeriodLabel?: string;
+  recommendedStartMonth?: number;
+  recommendedStartYear?: number;
+  recommendedWaitDays?: number;
   slices: CutoffScheduleSliceDto[];
+  monthImpacts?: CutoffMonthImpactDto[];
 }
 
 export interface TimelineEventDto {
@@ -6079,6 +6131,8 @@ export async function simulateCutoffApi(payload: {
   principalAmount: number;
   monthlyAmount?: number;
   tenorMonths?: number;
+  interestRateMonthlyPct?: number;
+  handlingFeePct?: number;
   purchaseDate?: string;
   dueDayOverride?: number;
   holdPastCutoff?: boolean;

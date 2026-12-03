@@ -77,6 +77,7 @@ import {
   stripReservedMarker,
 } from './credit.utils';
 import {
+  computeInstallmentPricingTs,
   computeLosslessSlices,
   resolveCutoffDayForMonthTs,
   simulateCutoffTs,
@@ -2150,13 +2151,29 @@ export class CreditService {
         ? 'FIXED_MONTHLY'
         : 'PRINCIPAL_SPLIT');
 
-    const { slices: sliceAmounts, totalPrincipal: principalAmount } =
-      computeLosslessSlices(
-        dto.totalAmount ?? 0,
-        dto.monthlyAmount ?? 0,
-        tenorMonths,
-        amountMode,
-      );
+    const instForPricing =
+      dto.category === LiabilityCategory.PAYLATER
+        ? 'SPAYLATER'
+        : dto.category === LiabilityCategory.PERSONAL_DEBT
+          ? 'PERSONAL_DEBT'
+          : 'CREDIT_CARD';
+    const pricing = computeInstallmentPricingTs(
+      dto.totalAmount ?? 0,
+      dto.monthlyAmount ?? 0,
+      tenorMonths,
+      amountMode,
+      instForPricing,
+      dto.interestRateMonthlyPct ?? 0,
+      dto.handlingFeePct ?? 0,
+    );
+    const sliceAmounts = pricing.slices;
+    const principalAmount = pricing.totalPrincipal;
+    const financingNote =
+      pricing.totalFinancingCostRp > 0
+        ? `${dto.category === LiabilityCategory.PAYLATER ? 'SPayLater' : 'Installment'} ${pricing.interestRateMonthlyPct}%/mo${pricing.handlingFeePct > 0 ? ` + ${pricing.handlingFeePct}% fee` : ''} (Principal Rp ${principalAmount.toLocaleString('id-ID')}, Cost Rp ${pricing.totalFinancingCostRp.toLocaleString('id-ID')}, Total Rp ${pricing.totalPayableRp.toLocaleString('id-ID')})`
+        : '';
+    const effectiveNotes =
+      [dto.notes?.trim(), financingNote].filter(Boolean).join(' · ') || null;
 
     if ((sliceAmounts[0] ?? 0) <= 0) {
       throw new BadRequestException('Monthly amount or total amount must be greater than Rp 0');
@@ -2296,7 +2313,7 @@ export class CreditService {
               dueDay,
               isSettled: false,
               parentContractId,
-              notes: dto.notes ?? null,
+              notes: effectiveNotes,
             },
           });
           list.push(row);

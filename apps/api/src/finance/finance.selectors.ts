@@ -19,9 +19,12 @@ import {
 import { extractPeriodTagFromLabel } from '../savings/savings.utils';
 import {
   calculateCardDueAmountForMonth,
+  evaluateObligationSettlement,
+  getDefaultDueDayForCategory,
 } from '../credit/credit.utils';
 import {
   CashRadarResult,
+  CutoffMonthSnapshot,
   CutoffSimulateResult,
   ErpExistingBillItem,
   ExecutiveHorizonResult,
@@ -531,6 +534,7 @@ export class FinanceSelectors {
     surplusResolutionMode?: SurplusResolutionMode;
     referenceDate?: Date;
     includesUnspentRoutinePool?: boolean;
+    reservedNonOperationalCashRp?: number;
     userId?: number;
   }): Promise<CashReconciliationPreview & { snapshotStatus: 'DRAFT' | 'LOCKED' | 'UNINITIALIZED' }> {
     const {
@@ -540,6 +544,7 @@ export class FinanceSelectors {
       surplusResolutionMode,
       referenceDate,
       includesUnspentRoutinePool,
+      reservedNonOperationalCashRp,
       userId = 1,
     } = params;
 
@@ -605,6 +610,7 @@ export class FinanceSelectors {
       actualRealBalance,
       surplusResolutionMode,
       includesUnspentRoutinePool,
+      reservedNonOperationalCashRp,
       baseSalary: config.baseSalary,
       salaryAdjustment: snapshot?.salaryAdjustment ?? 0,
       totalWorkingDays: snapshot?.totalWorkingDays ?? 21,
@@ -636,8 +642,93 @@ export class FinanceSelectors {
       referenceDate,
     });
 
+    const [periodLineItems, activeCardTxs, unpaidCommitments] = await Promise.all([
+      this.prisma.liabilityLineItem.findMany({
+        where: { userId, month, year },
+      }),
+      this.prisma.creditCardTransaction.findMany({
+        where: { userId, status: 'ACTIVE' },
+      }),
+      this.prisma.periodCommitment.findMany({
+        where: { userId, month, year, status: 'UNPAID' },
+        select: { amount: true },
+      }),
+    ]);
+
+    const periodScope = `${year}-${month}`;
+    const ccDueDay = config.creditDueDay ?? 11;
+    let unsettledBillsCount = 0;
+    let unsettledBillsTotalRp = 0;
+    for (const li of periodLineItems) {
+      if (Math.round(li.monthlyAmount) <= 0) continue;
+      const dueDay =
+        li.dueDay ?? getDefaultDueDayForCategory(li.category, ccDueDay);
+      const evalRes = evaluateObligationSettlement({
+        periodMonth: month,
+        periodYear: year,
+        dueDay,
+        dbIsSettled: Boolean(li.isSettled),
+        notes: li.notes,
+        now: referenceDate,
+        periodScope,
+      });
+      if (!evalRes.isSettled) {
+        unsettledBillsCount += 1;
+        unsettledBillsTotalRp += Math.round(li.monthlyAmount);
+      }
+    }
+    for (const card of activeCardTxs) {
+      const amt = Math.round(calculateCardDueAmountForMonth(card, month, year));
+      if (amt <= 0) continue;
+      const evalRes = evaluateObligationSettlement({
+        periodMonth: month,
+        periodYear: year,
+        dueDay: ccDueDay,
+        dbIsSettled: card.status === 'SETTLED',
+        notes: card.notes,
+        now: referenceDate,
+        periodScope,
+      });
+      if (!evalRes.isSettled) {
+        unsettledBillsCount += 1;
+        unsettledBillsTotalRp += amt;
+      }
+    }
+
+    const unpaidCommitmentsCount = unpaidCommitments.length;
+    const unpaidCommitmentsTotalRp = unpaidCommitments.reduce(
+      (sum, c) => sum + Math.round(c.amount || 0),
+      0,
+    );
+
+    let latestDailyTxDateIso: string | null = null;
+    let dailyTxCount = 0;
+    for (const tx of transactions) {
+      if (
+        tx.type === TransactionType.DEDUCTION &&
+        !tx.fixedEssentialCategory &&
+        tx.sourceType === TransactionSourceType.MANUAL
+      ) {
+        dailyTxCount += 1;
+        const iso = normalizeDate(tx.date);
+        const dateStr = `${iso.year}-${String(iso.month).padStart(2, '0')}-${String(iso.day).padStart(2, '0')}`;
+        if (!latestDailyTxDateIso || dateStr > latestDailyTxDateIso) {
+          latestDailyTxDateIso = dateStr;
+        }
+      }
+    }
+
     return {
       ...preview,
+      bankContext: {
+        latestDailyTxDateIso,
+        dailyTxCount,
+        unsettledBillsCount,
+        unsettledBillsTotalRp,
+        unpaidCommitmentsCount,
+        unpaidCommitmentsTotalRp,
+        selfRewardAvailableRp: Math.max(0, Math.round(preview.current.selfReward)),
+      },
       snapshotStatus: snapshot
         ? (snapshot.status as 'DRAFT' | 'LOCKED')
         : 'UNINITIALIZED',
@@ -760,6 +851,8 @@ export class FinanceSelectors {
       principalAmount: number;
       monthlyAmount?: number;
       tenorMonths?: number;
+      interestRateMonthlyPct?: number;
+      handlingFeePct?: number;
       purchaseDate?: string;
       dueDayOverride?: number;
       holdPastCutoff?: boolean;
@@ -812,6 +905,8 @@ export class FinanceSelectors {
       principalAmount: dto.principalAmount,
       monthlyAmount: dto.monthlyAmount,
       tenorMonths: dto.tenorMonths ?? 1,
+      interestRateMonthlyPct: dto.interestRateMonthlyPct,
+      handlingFeePct: dto.handlingFeePct,
       purchaseDate: dto.purchaseDate,
       holdPastCutoff: dto.holdPastCutoff,
       startMonthOverride: dto.startMonthOverride,
@@ -822,31 +917,103 @@ export class FinanceSelectors {
     const startM = initial.startPeriodMonth;
     const startY = initial.startPeriodYear;
     const nextP = addHybridMonths(startM, startY, 1);
+    const horizonCount = Math.max((dto.tenorMonths ?? 1) + 7, 13);
+    const horizonPeriods = Array.from({ length: horizonCount }, (_, i) =>
+      addHybridMonths(startM, startY, i),
+    );
 
-    const [startSnap, nextSnap, matrix] = await Promise.all([
-      this.snapshotsSelectors.getOrCreateDraftSnapshot(startM, startY, userId),
-      this.snapshotsSelectors.getOrCreateDraftSnapshot(nextP.month, nextP.year, userId),
+    const [matrix, horizonSnaps] = await Promise.all([
       this.creditSelectors
-        ? this.creditSelectors.getLiabilityMatrix(startM, startY, 4, userId)
+        ? this.creditSelectors.getLiabilityMatrix(startM, startY, horizonCount, userId)
         : Promise.resolve(null),
+      this.prisma.monthlySnapshot.findMany({
+        where: {
+          userId,
+          OR: horizonPeriods.map((p) => ({ month: p.month, year: p.year })),
+        },
+      }),
     ]);
 
+    const snapMap = new Map(
+      horizonSnaps.map((s) => [`${s.year}-${s.month}`, s]),
+    );
+    const defaultIncome = cfgRow
+      ? calculatePayroll({
+          baseSalary: cfgRow.baseSalary,
+          totalWorkingDays: 20,
+          dailyAllowance: cfgRow.dailyAllowance,
+          laptopAllowance: cfgRow.laptopAllowance,
+        }).netSalaryIncome
+      : 0;
+    const defaultEssentialLiving = cfgRow
+      ? Math.round(
+          (cfgRow.dailyOperational ?? 0) +
+            (cfgRow.transport ?? 0) +
+            (cfgRow.internet ?? 0) +
+            (cfgRow.vape ?? 0) +
+            (cfgRow.haircut ?? 0),
+        )
+      : 0;
+    const defaultSavingsTarget = Math.round(cfgRow?.baseSavings ?? 0);
+
+    const startSnap = snapMap.get(`${startY}-${startM}`);
+    const nextSnap = snapMap.get(`${nextP.year}-${nextP.month}`);
     const startKey = `${startY}-${startM}`;
     const nextKey = `${nextP.year}-${nextP.month}`;
     const curObl =
-      matrix?.totalsPerMonth[startKey] ?? Math.round(startSnap.totalDeductions ?? 0);
+      matrix?.totalsPerMonth[startKey] ?? Math.round(startSnap?.totalDeductions ?? 0);
     const nextObl =
-      matrix?.totalsPerMonth[nextKey] ?? Math.round(nextSnap.totalDeductions ?? 0);
-    const netInc = Math.round(startSnap.finalTotalIncome ?? 0);
-    const nextNetInc = Math.round(nextSnap.finalTotalIncome ?? netInc);
+      matrix?.totalsPerMonth[nextKey] ?? Math.round(nextSnap?.totalDeductions ?? 0);
+    const netInc = Math.round(startSnap?.finalTotalIncome || defaultIncome);
+    const nextNetInc = Math.round(nextSnap?.finalTotalIncome || netInc);
     const safeHeadroom = Math.max(
       0,
       Math.round(
-        (startSnap.actualSavings ?? 0) +
-          (startSnap.selfReward ?? 0) -
-          (startSnap.deficitUncovered ?? 0),
+        (startSnap?.actualSavings ?? defaultSavingsTarget) +
+          (startSnap?.selfReward ?? 0) -
+          (startSnap?.deficitUncovered ?? 0),
       ),
     );
+
+    const monthlyContext: CutoffMonthSnapshot[] = horizonPeriods.map((p) => {
+      const k = `${p.year}-${p.month}`;
+      const snap = snapMap.get(k);
+      const col = matrix?.columns.find(
+        (c) => c.month === p.month && c.year === p.year,
+      );
+      const periodIncome = Math.round(snap?.finalTotalIncome || defaultIncome);
+      const periodObl = Math.round(
+        matrix?.totalsPerMonth[k] ?? snap?.totalDeductions ?? 0,
+      );
+      const essentialLivingRp = snap
+        ? Math.round(
+            (snap.dailyOperational ?? cfgRow?.dailyOperational ?? 0) +
+              (snap.transport ?? cfgRow?.transport ?? 0) +
+              (snap.internet ?? cfgRow?.internet ?? 0) +
+              (snap.vape ?? cfgRow?.vape ?? 0) +
+              (snap.haircut ?? cfgRow?.haircut ?? 0),
+          )
+        : defaultEssentialLiving;
+      const savingsTargetRp = Math.round(snap?.savings ?? defaultSavingsTarget);
+      const freeAfter = Math.max(
+        0,
+        periodIncome - essentialLivingRp - periodObl - savingsTargetRp,
+      );
+      return {
+        month: p.month,
+        year: p.year,
+        label: col?.label || formatHybridPeriodLabel(p.month, p.year),
+        netIncomeRp: periodIncome,
+        existingObligationsRp: periodObl,
+        essentialLivingRp,
+        savingsTargetRp,
+        currentSelfRewardRp:
+          snap?.selfReward !== undefined && snap?.selfReward !== null
+            ? Math.max(0, Math.round(snap.selfReward))
+            : freeAfter,
+        isLocked: snap?.status === 'LOCKED',
+      };
+    });
 
     return this.goBridge.simulateCutoff({
       title: dto.title,
@@ -855,6 +1022,8 @@ export class FinanceSelectors {
       principalAmount: dto.principalAmount,
       monthlyAmount: dto.monthlyAmount,
       tenorMonths: dto.tenorMonths ?? 1,
+      interestRateMonthlyPct: dto.interestRateMonthlyPct,
+      handlingFeePct: dto.handlingFeePct,
       purchaseDate: dto.purchaseDate,
       holdPastCutoff: dto.holdPastCutoff,
       startMonthOverride: dto.startMonthOverride,
@@ -865,6 +1034,7 @@ export class FinanceSelectors {
       nextPeriodObligations: nextObl,
       nextPeriodNetIncome: nextNetInc,
       safeHeadroom,
+      monthlyContext,
     });
   }
 

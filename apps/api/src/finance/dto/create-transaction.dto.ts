@@ -60,6 +60,18 @@ export class CreateTransactionDto {
   paylaterTenor?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(20)
+  interestRateMonthlyPct?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(15)
+  handlingFeePct?: number;
+
+  @IsOptional()
   @IsBoolean()
   holdPastCutoff?: boolean;
 

@@ -169,6 +169,56 @@ describe('Hybrid Engine (Go <-> TypeScript Parity & Financial Precision)', () =>
     const { engineSource: _src, ...bridgeClean } = await bridge.simulateCutoff(cutoffReq);
     expect(bridgeClean).toEqual(simulateCutoffTs(cutoffReq));
 
+    const monthlyContext = [
+      { month: 12, year: 2026, label: "DEC '26", netIncomeRp: 9376925, existingObligationsRp: 5102594, essentialLivingRp: 1800000, savingsTargetRp: 1000000, currentSelfRewardRp: 1474331 },
+      { month: 1, year: 2027, label: "JAN '27", netIncomeRp: 5941000, existingObligationsRp: 3111017, essentialLivingRp: 2035000, savingsTargetRp: 1000000, currentSelfRewardRp: 0 },
+      { month: 2, year: 2027, label: "FEB '27", netIncomeRp: 5891000, existingObligationsRp: 1500000, essentialLivingRp: 1800000, savingsTargetRp: 1000000, currentSelfRewardRp: 1591000 },
+      { month: 3, year: 2027, label: "MAR '27", netIncomeRp: 5891000, existingObligationsRp: 940325, essentialLivingRp: 1800000, savingsTargetRp: 1000000, currentSelfRewardRp: 2150675 },
+      { month: 4, year: 2027, label: "APR '27", netIncomeRp: 5891000, existingObligationsRp: 804055, essentialLivingRp: 1800000, savingsTargetRp: 1000000, currentSelfRewardRp: 2286945 },
+      { month: 5, year: 2027, label: "MAY '27", netIncomeRp: 5891000, existingObligationsRp: 400000, essentialLivingRp: 1800000, savingsTargetRp: 1000000, currentSelfRewardRp: 2691000 },
+      { month: 6, year: 2027, label: "JUN '27", netIncomeRp: 5891000, existingObligationsRp: 400000, essentialLivingRp: 1800000, savingsTargetRp: 1000000, currentSelfRewardRp: 2691000 },
+      { month: 7, year: 2027, label: "JUL '27", netIncomeRp: 5891000, existingObligationsRp: 400000, essentialLivingRp: 1800000, savingsTargetRp: 1000000, currentSelfRewardRp: 2691000 },
+    ];
+
+    const financedReq = {
+      instrument: 'SPAYLATER' as const,
+      amountMode: 'PRINCIPAL_SPLIT' as const,
+      principalAmount: 150000,
+      tenorMonths: 3,
+      purchaseDate: '2026-12-03',
+      interestRateMonthlyPct: 2.45,
+      handlingFeePct: 1,
+      monthlyContext,
+    };
+    const financedTs = simulateCutoffTs(financedReq as any);
+    expect((financedTs as any).handlingFeeRp).toBe(1500);
+    expect((financedTs as any).totalInterestRp).toBe(11025);
+    expect((financedTs as any).totalPayableRp).toBe(162525);
+    expect(financedTs.monthlySliceFirst).toBe(54175);
+
+    const { engineSource: _src1, ...financedGo } = await bridge.simulateCutoff(financedReq as any);
+    expect(financedGo).toEqual(financedTs);
+
+    const reebokReq = {
+      instrument: 'SPAYLATER' as const,
+      amountMode: 'PRINCIPAL_SPLIT' as const,
+      principalAmount: 1200000,
+      tenorMonths: 6,
+      purchaseDate: '2026-12-03',
+      interestRateMonthlyPct: 0,
+      handlingFeePct: 0,
+      monthlyContext,
+    };
+    const reebokTs = simulateCutoffTs(reebokReq as any);
+    expect(reebokTs.verdict).toBe('OVER_LIMIT');
+    expect((reebokTs as any).recommendedSafeDateIso).toBe('2027-01-16');
+    expect((reebokTs as any).recommendedSafePeriodLabel).toBe("FEB '27");
+    expect((reebokTs as any).monthImpacts).toHaveLength(6);
+    expect((reebokTs as any).monthImpacts[1].status).toBe('ERODES_SAVINGS');
+
+    const { engineSource: _src2, ...reebokGo } = await bridge.simulateCutoff(reebokReq as any);
+    expect(reebokGo).toEqual(reebokTs);
+
     const timelineReq = {
       periodMonth: 11,
       periodYear: 2026,

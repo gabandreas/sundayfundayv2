@@ -34,7 +34,10 @@ import { FinanceSelectors } from './finance.selectors';
 import { ReceivablesService } from '../receivables/receivables.service';
 import { RulesSelectors } from '../rules/rules.selectors';
 import { RulesService } from '../rules/rules.service';
-import { addHybridMonths } from '../calculator/hybrid-engine';
+import {
+  addHybridMonths,
+  computeInstallmentPricingTs,
+} from '../calculator/hybrid-engine';
 import { getPayrollPeriodForDate } from '../calculator/pacing';
 import { parseQuickAddLine } from '../calculator/quick-add-parser';
 import {
@@ -119,6 +122,8 @@ export class FinanceService {
           purchaseDate: dto.date,
           holdPastCutoff: Boolean(dto.holdPastCutoff),
           autoRouteByCutoff: !hasExplicitCycle,
+          interestRateMonthlyPct: dto.interestRateMonthlyPct,
+          handlingFeePct: dto.handlingFeePct,
           notes: dto.fixedEssentialCategory
             ? `Routine category (${dto.fixedEssentialCategory}) paid via PayLater`
             : `Cross-bucket expense rolled from ${dto.month}/${dto.year} cash log`,
@@ -154,12 +159,25 @@ export class FinanceService {
         throw new BadRequestException('CreditService is unavailable');
       }
       const tenor = dto.paylaterTenor ?? 1;
+      const ccPricing = computeInstallmentPricingTs(
+        Math.round(dto.amount),
+        0,
+        tenor,
+        'PRINCIPAL_SPLIT',
+        'CREDIT_CARD',
+        dto.interestRateMonthlyPct ?? 0,
+        dto.handlingFeePct ?? 0,
+      );
+      const effectiveTotal =
+        ccPricing.totalFinancingCostRp > 0
+          ? ccPricing.totalPayableRp
+          : Math.round(dto.amount);
       const cardTx = await this.creditService.createCardTransaction(
         {
           label: dto.label,
-          amount: Math.round(dto.amount),
-          totalAmount: Math.round(dto.amount),
-          monthlyAmount: tenor > 1 ? Math.round(dto.amount / tenor) : undefined,
+          amount: effectiveTotal,
+          totalAmount: effectiveTotal,
+          monthlyAmount: tenor > 1 ? ccPricing.slices[0] : undefined,
           chargeType:
             tenor > 1
               ? CreditCardChargeType.INSTALLMENT
@@ -457,6 +475,7 @@ export class FinanceService {
       actualRealBalance: dto.actualRealBalance,
       surplusResolutionMode: dto.surplusResolutionMode,
       includesUnspentRoutinePool: dto.includesUnspentRoutinePool,
+      reservedNonOperationalCashRp: dto.reservedNonOperationalCashRp,
       userId,
     });
 
@@ -486,6 +505,7 @@ export class FinanceService {
       unspentRoutineOffset: preview.includesUnspentRoutinePool
         ? preview.remainingRoutineBillsPool
         : 0,
+      reservedNonOperationalCashRp: preview.reservedNonOperationalCashRp ?? 0,
       effectiveOperationalCash: preview.effectiveOperationalCashBalance,
       delta: preview.varianceAmount,
       severityRatio,

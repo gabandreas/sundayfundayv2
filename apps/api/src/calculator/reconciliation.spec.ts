@@ -263,5 +263,29 @@ describe('calculateCashReconciliation', () => {
       expect(octResult.projected.actualSavings).toBe(6341);
       expect(octResult.projected.selfReward).toBe(250000);
     });
+
+    it('subtracts reservedNonOperationalCashRp (e.g. Self-Reward held in bank) before calculating variance', () => {
+      // Bank total: myBCA 853,593 + Permata 534,843 = 1,388,436
+      // System Remaining Daily Ops = 1,000,000 - 200,000 = 800,000 (use dailyOperational 1,500,000 - 382,645 = 1,117,355)
+      // Held Self-Reward / non-operational cash in bank = 324,575
+      // Effective operational bank cash = 1,388,436 - 324,575 = 1,063,861 -> shortfall 53,494
+      const res = calculateCashReconciliation({
+        ...baseInput,
+        dailyOperationalTarget: 1500000,
+        actualDailyOperational: 1500000,
+        transactions: [
+          ...baseInput.transactions.filter((t) => t.sourceType !== 'MANUAL'),
+          { type: 'DEDUCTION', sourceType: 'MANUAL', amount: 382645 },
+        ],
+        actualRealBalance: 1388436,
+        reservedNonOperationalCashRp: 324575,
+      } as any);
+
+      expect((res as any).reservedNonOperationalCashRp).toBe(324575);
+      expect(res.systemRemainingBudget).toBe(1117355);
+      expect(res.effectiveOperationalCashBalance).toBe(1063861);
+      expect(res.discrepancyDirection).toBe('SHORTFALL');
+      expect(res.adjustmentAmount).toBe(53494);
+    });
   });
 });

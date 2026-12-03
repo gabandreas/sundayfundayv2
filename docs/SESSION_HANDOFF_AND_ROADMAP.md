@@ -35,6 +35,13 @@
 
 ## 4. Long-Sprint Roadmap Status
 
+### Completed & Verified (`2026-12-03` — Sprint 11)
+11. **SPayLater Installment Pricing, Full-Tenor Purchase Feasibility & Bank Cash Reality Sync:**
+    - **Go `internal/cutoff` + TS Parity (`ComputeInstallmentPricing` / `computeInstallmentPricingTs`):** Exact Shopee SPayLater pricing supporting `0% Promo`, flat monthly interest (`2.45%/mo`), and `1%` handling fee (`handlingFeeRp + totalInterestRp + principal`, losslessly distributed across slices), plus read-only `MonthlyContext` evaluation across full tenor (`ERODES_SAVINGS` / `DEFICIT` / `TIGHT` / `SAFE`) and earliest safe checkout date recommendation (`recommendedSafeDateIso`).
+    - **Quick Expense Cutoff Fix & Rate Selector (`RecordExpenseCard.tsx`):** Fixed PayLater auto-cutoff calculation (`DAYS_IN_MONTH - 15`, `day >= cutoff ? +1 : +0`), stopped overwriting backend cutoff routing on `AUTO`, and added `0% Promo` vs `2.45%/mo` + `+1% fee` controls.
+    - **Purchase & Cutoff Simulator Upgrade (`SafeSpendSimulatorPanel.tsx` + `CreditPageClient.tsx`):** Full `EN` / `ID` / `ZH` trilingual check with GPU-composited verdict SVG animation, 1-click safe-date snap, full-tenor monthly breakdown cards, and direct `Save to Wishlist` / `Record to Installments` actions.
+    - **Bank Balance Sync (`CashReconciliationModal.tsx` + `reconciliation.ts`):** Added read-only `bankContext` (latest daily expense date, unpaid bills, pending commitments) and `reservedNonOperationalCashRp` offset for bank-held Self-Reward cash across `EN` / `ID` / `ZH`.
+
 ### Completed & Verified (`2026-11-29`)
 1. **Real-Time Actionable Notification Center (`/api/notifications`, SSE Stream + 1-Click Sync Actions):**
    - Go `internal/notifier` + TS parity (`evaluateNotifications`), `ErpNotification` with `(userId, dedupeKey)` spam prevention, SSE `GET /api/notifications/stream` + `BroadcastChannel` cross-tab sync, refactored `AppHeader` + `NotificationBellPopover` (`EN`/`ID`/`ZH`, Privacy Mask aware) with direct `Mark as Paid` & `Defer +1 Cycle` actions.

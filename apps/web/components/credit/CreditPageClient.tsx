@@ -91,8 +91,22 @@ export function CreditPageClient({
     },
   );
   const [simulatorMode, setSimulatorMode] = useState<"strategy" | "safespend">(
-    initialTool === "cutoff" || initialTool === "safespend" ? "safespend" : "strategy",
+    initialTool === "cutoff" ||
+      initialTool === "safespend" ||
+      initialTool === "afford"
+      ? "safespend"
+      : "strategy",
   );
+  useEffect(() => {
+    if (
+      initialTool === "cutoff" ||
+      initialTool === "safespend" ||
+      initialTool === "afford"
+    ) {
+      setSimulatorMode("safespend");
+    }
+  }, [initialTool]);
+
   const { refreshPeriod } = usePeriod();
   const { month, year, revisionTick, data, setData, isPreBoundary } =
     usePeriodSlice<CreditPeriodData>({
@@ -242,13 +256,34 @@ export function CreditPageClient({
         status={snapshot?.status ?? "DRAFT"}
         statusLabel={isLocked ? "Closed" : "Active Draft"}
         rightActions={
-          <Link
-            href={`/calendar?sub=import&instrument=CREDIT_CARD&month=${month}&year=${year}`}
-            className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium"
-          >
-            <span>Reconcile Statement</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/credit?sub=simulator&tool=safespend&month=${month}&year=${year}`}
+              className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium"
+            >
+              <span>
+                {locale === "id"
+                  ? "Cek Kuat Beli"
+                  : locale === "zh"
+                    ? "购买可行性测算"
+                    : "Can I Afford This?"}
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href={`/calendar?sub=import&instrument=CREDIT_CARD&month=${month}&year=${year}`}
+              className="erp-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-sans font-medium"
+            >
+              <span>
+                {locale === "id"
+                  ? "Rekonsiliasi Mutasi"
+                  : locale === "zh"
+                    ? "账单对账"
+                    : "Reconcile Statement"}
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         }
       />
 
@@ -344,7 +379,11 @@ export function CreditPageClient({
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                Payoff Strategy &amp; Contracts
+                {locale === "id"
+                  ? "Strategi Lunas & Kontrak"
+                  : locale === "zh"
+                    ? "还款策略与合约"
+                    : "Payoff Strategy & Contracts"}
               </button>
               <button
                 type="button"
@@ -357,7 +396,11 @@ export function CreditPageClient({
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                Safe-Spend &amp; Cutoff Check
+                {locale === "id"
+                  ? "Cek Kuat Beli & Cutoff"
+                  : locale === "zh"
+                    ? "购买可行性与截止日测算"
+                    : "Can I Afford This? · Cutoff"}
               </button>
             </div>
 

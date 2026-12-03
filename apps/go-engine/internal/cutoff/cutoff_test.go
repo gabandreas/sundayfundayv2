@@ -196,3 +196,121 @@ func TestWaitPastCutoffAdvice(t *testing.T) {
 		t.Fatalf("expected WAIT_PAST_CUTOFF on Nov 22 (3d before 25th Permata CC cutoff), got %s (%s)", res.Verdict, res.Advice)
 	}
 }
+
+func TestSPayLaterFlatInterestAndHandlingFeePricing(t *testing.T) {
+	// 1. 0% Promo + 0% fee: Rp 150,000 / 3x = Rp 50,000/mo exact
+	promo := SimulateCutoff(CutoffRequest{
+		Instrument:             InstrumentSPayLater,
+		AmountMode:             AmountModePrincipalSplit,
+		PrincipalAmount:        150000,
+		TenorMonths:            3,
+		PurchaseDate:           "2026-12-03",
+		InterestRateMonthlyPct: 0,
+		HandlingFeePct:         0,
+	})
+	if promo.TotalPrincipal != 150000 || promo.HandlingFeeRp != 0 || promo.TotalInterestRp != 0 || promo.TotalPayableRp != 150000 {
+		t.Fatalf("unexpected 0%% promo pricing: %+v", promo)
+	}
+	if promo.MonthlySliceFirst != 50000 || promo.MonthlySliceLast != 50000 {
+		t.Fatalf("expected 50000/mo slices, got first=%d last=%d", promo.MonthlySliceFirst, promo.MonthlySliceLast)
+	}
+
+	// 2. 2.45% flat/mo + 0% fee: 150,000 * 2.45% * 3 = 11,025 -> total 161,025 -> 53,675/mo
+	flatOnly := SimulateCutoff(CutoffRequest{
+		Instrument:             InstrumentSPayLater,
+		AmountMode:             AmountModePrincipalSplit,
+		PrincipalAmount:        150000,
+		TenorMonths:            3,
+		PurchaseDate:           "2026-12-03",
+		InterestRateMonthlyPct: 2.45,
+		HandlingFeePct:         0,
+	})
+	if flatOnly.TotalInterestRp != 11025 || flatOnly.HandlingFeeRp != 0 || flatOnly.TotalPayableRp != 161025 || flatOnly.MonthlySliceFirst != 53675 {
+		t.Fatalf("unexpected 2.45%% flat pricing: %+v", flatOnly)
+	}
+
+	// 3. 2.45% flat/mo + 1% handling fee: 1,500 + 11,025 = 12,525 -> total 162,525 -> 54,175/mo
+	withFee := SimulateCutoff(CutoffRequest{
+		Instrument:             InstrumentSPayLater,
+		AmountMode:             AmountModePrincipalSplit,
+		PrincipalAmount:        150000,
+		TenorMonths:            3,
+		PurchaseDate:           "2026-12-03",
+		InterestRateMonthlyPct: 2.45,
+		HandlingFeePct:         1,
+	})
+	if withFee.HandlingFeeRp != 1500 || withFee.TotalInterestRp != 11025 || withFee.TotalFinancingCostRp != 12525 || withFee.TotalPayableRp != 162525 {
+		t.Fatalf("unexpected 2.45%% + 1%% fee pricing: %+v", withFee)
+	}
+	if withFee.MonthlySliceFirst != 54175 || withFee.MonthlySliceLast != 54175 {
+		t.Fatalf("expected 54175/mo, got first=%d last=%d", withFee.MonthlySliceFirst, withFee.MonthlySliceLast)
+	}
+}
+
+func TestMultiMonthAffordabilityAndSafeDateFinder(t *testing.T) {
+	// Case A: 6x Rp 1,200,000 (0% promo = Rp 200k/mo) bought 2026-12-03 (before Dec 16 cutoff).
+	// Dec '26 has THR surplus, Jan '27 has underfunded savings (794,983 / 1,000,000), Feb..Jul '27 are healthy (<35% DSR, SelfReward > 100k).
+	ctxJanTight := []CutoffMonthSnapshot{
+		{Month: 12, Year: 2026, Label: "DEC '26", NetIncomeRp: 9376925, ExistingObligationsRp: 5102594, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 1474331},
+		{Month: 1, Year: 2027, Label: "JAN '27", NetIncomeRp: 5941000, ExistingObligationsRp: 3111017, EssentialLivingRp: 2035000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 0},
+		{Month: 2, Year: 2027, Label: "FEB '27", NetIncomeRp: 5891000, ExistingObligationsRp: 1500000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 1591000},
+		{Month: 3, Year: 2027, Label: "MAR '27", NetIncomeRp: 5891000, ExistingObligationsRp: 940325, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2150675},
+		{Month: 4, Year: 2027, Label: "APR '27", NetIncomeRp: 5891000, ExistingObligationsRp: 804055, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2286945},
+		{Month: 5, Year: 2027, Label: "MAY '27", NetIncomeRp: 5891000, ExistingObligationsRp: 400000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2691000},
+		{Month: 6, Year: 2027, Label: "JUN '27", NetIncomeRp: 5891000, ExistingObligationsRp: 400000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2691000},
+		{Month: 7, Year: 2027, Label: "JUL '27", NetIncomeRp: 5891000, ExistingObligationsRp: 400000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2691000},
+	}
+
+	resJanTight := SimulateCutoff(CutoffRequest{
+		Instrument:     InstrumentSPayLater,
+		AmountMode:     AmountModePrincipalSplit,
+		PrincipalAmount: 1200000,
+		TenorMonths:    6,
+		PurchaseDate:   "2026-12-03",
+		MonthlyContext: ctxJanTight,
+	})
+	if len(resJanTight.MonthImpacts) != 6 {
+		t.Fatalf("expected 6 monthImpacts, got %d", len(resJanTight.MonthImpacts))
+	}
+	if resJanTight.MonthImpacts[1].Month != 1 || resJanTight.MonthImpacts[1].Status != "ERODES_SAVINGS" {
+		t.Fatalf("expected JAN '27 to have Status=ERODES_SAVINGS, got %+v", resJanTight.MonthImpacts[1])
+	}
+	if resJanTight.Verdict != "OVER_LIMIT" {
+		t.Fatalf("expected OVER_LIMIT when Jan erodes savings and requires jumping 2 cycles to Feb, got %s", resJanTight.Verdict)
+	}
+	if resJanTight.RecommendedSafeDateIso != "2027-01-16" || resJanTight.RecommendedSafePeriodLabel != "FEB '27" {
+		t.Fatalf("expected safe buy date 2027-01-16 (FEB '27), got date=%s period=%s", resJanTight.RecommendedSafeDateIso, resJanTight.RecommendedSafePeriodLabel)
+	}
+
+	// Case B: Current Dec '26 alone erodes savings / tight, while starting Jan '27 (1 cycle shift) is all SAFE -> WAIT_PAST_CUTOFF on 2026-12-16
+	ctxWaitOneCycle := []CutoffMonthSnapshot{
+		{Month: 12, Year: 2026, Label: "DEC '26", NetIncomeRp: 5900000, ExistingObligationsRp: 3300000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 0},
+		{Month: 1, Year: 2027, Label: "JAN '27", NetIncomeRp: 6500000, ExistingObligationsRp: 1000000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2700000},
+		{Month: 2, Year: 2027, Label: "FEB '27", NetIncomeRp: 6500000, ExistingObligationsRp: 1000000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2700000},
+		{Month: 3, Year: 2027, Label: "MAR '27", NetIncomeRp: 6500000, ExistingObligationsRp: 1000000, EssentialLivingRp: 1800000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2700000},
+	}
+	resWait := SimulateCutoff(CutoffRequest{
+		Instrument:      InstrumentSPayLater,
+		AmountMode:      AmountModePrincipalSplit,
+		PrincipalAmount: 600000,
+		TenorMonths:     3,
+		PurchaseDate:    "2026-12-12",
+		MonthlyContext:  ctxWaitOneCycle,
+	})
+	if resWait.Verdict != "WAIT_PAST_CUTOFF" || resWait.RecommendedSafeDateIso != "2026-12-16" || resWait.RecommendedSafePeriodLabel != "JAN '27" {
+		t.Fatalf("expected WAIT_PAST_CUTOFF -> 2026-12-16 (JAN '27), got verdict=%s date=%s period=%s", resWait.Verdict, resWait.RecommendedSafeDateIso, resWait.RecommendedSafePeriodLabel)
+	}
+
+	// Case C: Safe across all 6 months -> Verdict=SAFE and RecommendedSafeDateIso == ""
+	resSafe := SimulateCutoff(CutoffRequest{
+		Instrument:      InstrumentSPayLater,
+		AmountMode:      AmountModePrincipalSplit,
+		PrincipalAmount: 600000,
+		TenorMonths:     3,
+		PurchaseDate:    "2027-01-16",
+		MonthlyContext:  ctxJanTight,
+	})
+	if resSafe.Verdict != "SAFE" || resSafe.RecommendedSafeDateIso != "" || resSafe.StartPeriodLabel != "FEB '27" {
+		t.Fatalf("expected SAFE on 2027-01-16 (FEB '27) with empty safe date, got %+v", resSafe)
+	}
+}

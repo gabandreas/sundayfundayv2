@@ -42,6 +42,12 @@ export class PreviewReconcileBalanceDto {
   includesUnspentRoutinePool?: boolean;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  reservedNonOperationalCashRp?: number;
+
+  @IsOptional()
   @IsString()
   @MaxLength(160)
   note?: string;

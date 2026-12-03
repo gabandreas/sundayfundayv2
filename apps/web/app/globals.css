@@ -1463,13 +1463,82 @@ h1, h2 {
   animation: marquee-msg-in 210ms var(--ease-out-quint) both;
 }
 
+@keyframes erp-verdict-safe-in {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes erp-verdict-ring-stroke {
+  0% {
+    stroke-dashoffset: 63;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes erp-verdict-check-stroke {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes erp-stagger-card-in {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.erp-verdict-safe-enter {
+  animation: erp-verdict-safe-in 240ms var(--ease-out-quint) both;
+}
+
+.erp-verdict-ring-draw {
+  stroke-dasharray: 63;
+  stroke-dashoffset: 0;
+  animation: erp-verdict-ring-stroke 340ms var(--ease-out-quint) both;
+}
+
+.erp-verdict-check-draw {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: erp-verdict-check-stroke 220ms var(--ease-out-quint) 110ms both;
+}
+
+.erp-stagger-card {
+  animation: erp-stagger-card-in 200ms var(--ease-out-quint) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .erp-thumb-scan,
   .marquee-orbit-spin,
   .marquee-core-pulse,
   .marquee-ring-breathe,
-  .marquee-msg-enter {
+  .marquee-msg-enter,
+  .erp-verdict-safe-enter,
+  .erp-verdict-ring-draw,
+  .erp-verdict-check-draw,
+  .erp-stagger-card {
     animation: none;
+  }
+  .erp-verdict-safe-enter,
+  .erp-stagger-card {
+    opacity: 1;
+    transform: none;
   }
   .erp-thumb-scan {
     display: none;

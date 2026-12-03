@@ -38,9 +38,11 @@ Period `M/YYYY` in Sunday Funday ERP is named after the **consumption and bill-m
 
 | Instrument | Type | Cutoff Rule | Due Rule | Routing Behavior |
 | --- | --- | --- | --- | --- |
-| **Shopee SPayLater** | `PAYLATER` | `DAYS_IN_MONTH - 15` (`15th` in 30-day months, `16th` in 31-day months, `13th`/`14th` in Feb) | `FIXED_DAY` (`25th`) | Day `< cutoff` stays in period `M` (due `25th` of `M`); Day `>= cutoff` or `holdPastCutoff` rolls to `M + 1` (due `25th` of `M + 1`) |
+| **Shopee SPayLater** | `PAYLATER` | `DAYS_IN_MONTH - 15` (`15th` in 30-day months, `16th` in 31-day months, `13th`/`14th` in Feb) | `FIXED_DAY` (`25th`) | Day `< cutoff` stays in period `M` (due `25th` of `M`); Day `>= cutoff` or `holdPastCutoff` rolls to `M + 1` (due `25th` of `M + 1`). Pricing supports `0% Promo` or flat monthly rate (e.g. `2.45%/mo`) + optional `1%` handling fee (`TotalPayable = Principal + round(Principal * fee%) + round(Principal * rate% * tenor)`). |
 | **Permata Credit Card** | `CREDIT_CARD` | `25th` of purchase month (statement closing day) | `FIXED_DAY` (`11th`, shifted `H-1` business day earlier if Sat/Sun) | Day `<= 25` lands in period `M + 1` (due `11th` H-1 of `M + 1`); Day `> 25` (`26th`–month end) lands in `M + 2` (due `11th` H-1 of `M + 2`) |
 | **Shopee SPinjam / KSM** | `CASH_LOAN` | Schedule maturity anchor (`11th` / `17th` / `23rd` / `24th` / `25th`) | `DISBURSEMENT_DAY` | Scheduled per explicit installment maturity period (`M`) without cutoff deferral; KSM completes `48/48` in `09/2027` (`Rp 293.044`, final cycle before debt-free `10/2027`) |
+
+Multi-month purchase affordability checks (`SimulateCutoff` with `monthlyContext`) evaluate every installment slice across the full tenor against period income, essential living, obligations, and Core Savings targets, surfacing `recommendedSafeDateIso` when waiting past an upcoming cutoff avoids savings erosion or DSR spikes.
 
 ---
 

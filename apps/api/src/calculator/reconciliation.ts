@@ -33,6 +33,7 @@ export interface ReconciliationSimulationInput {
   actualRealBalance: number;
   surplusResolutionMode?: SurplusResolutionMode;
   includesUnspentRoutinePool?: boolean;
+  reservedNonOperationalCashRp?: number;
   baseSalary: number;
   salaryAdjustment: number;
   totalWorkingDays: number;
@@ -84,12 +85,23 @@ export interface ReconciliationStateMetrics {
   isDeficit: boolean;
 }
 
+export interface CashReconciliationBankContext {
+  latestDailyTxDateIso: string | null;
+  dailyTxCount: number;
+  unsettledBillsCount: number;
+  unsettledBillsTotalRp: number;
+  unpaidCommitmentsCount: number;
+  unpaidCommitmentsTotalRp: number;
+  selfRewardAvailableRp: number;
+}
+
 export interface CashReconciliationPreview {
   periodMonth: number;
   periodYear: number;
   systemRemainingBudget: number;
   actualRealBalance: number;
   includesUnspentRoutinePool: boolean;
+  reservedNonOperationalCashRp: number;
   remainingRoutineBillsPool: number;
   effectiveOperationalCashBalance: number;
   varianceAmount: number;
@@ -99,6 +111,7 @@ export interface CashReconciliationPreview {
   resolvedActionType: ReconciliationActionType;
   daysRemaining: number;
   cycleDateLabel: string;
+  bankContext?: CashReconciliationBankContext;
   current: ReconciliationStateMetrics;
   projected: ReconciliationStateMetrics;
   impact: {
@@ -229,12 +242,20 @@ export function calculateCashReconciliation(
   const remainingRoutineBillsPool = fixedRealization.totalRemainingPool;
 
   const includesUnspentRoutinePool = input.includesUnspentRoutinePool === true;
+  const reservedNonOperationalCashRp = Math.max(
+    0,
+    Math.round(input.reservedNonOperationalCashRp ?? 0),
+  );
   const systemRemainingBudget = Math.max(0, currentPacing.remainingBudget);
   const actualRealBalance = Math.max(0, Math.round(input.actualRealBalance));
 
-  const effectiveOperationalCashBalance = includesUnspentRoutinePool
-    ? Math.max(0, actualRealBalance - remainingRoutineBillsPool)
-    : actualRealBalance;
+  const routineOffset = includesUnspentRoutinePool
+    ? remainingRoutineBillsPool
+    : 0;
+  const effectiveOperationalCashBalance = Math.max(
+    0,
+    actualRealBalance - routineOffset - reservedNonOperationalCashRp,
+  );
 
   const varianceAmount = effectiveOperationalCashBalance - systemRemainingBudget;
   const adjustmentAmount = Math.abs(varianceAmount);
@@ -431,6 +452,7 @@ export function calculateCashReconciliation(
     systemRemainingBudget,
     actualRealBalance,
     includesUnspentRoutinePool,
+    reservedNonOperationalCashRp,
     remainingRoutineBillsPool,
     effectiveOperationalCashBalance,
     varianceAmount,

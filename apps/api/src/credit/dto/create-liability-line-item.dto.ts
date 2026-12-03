@@ -41,6 +41,18 @@ export class CreateLiabilityLineItemDto {
   tenorMonths?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(20)
+  interestRateMonthlyPct?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(15)
+  handlingFeePct?: number;
+
+  @IsOptional()
   @IsInt()
   @Min(1)
   @Max(12)

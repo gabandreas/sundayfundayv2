@@ -43,6 +43,18 @@ export class SimulateCutoffDto {
   tenorMonths?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(20)
+  interestRateMonthlyPct?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(15)
+  handlingFeePct?: number;
+
+  @IsOptional()
   @IsString()
   purchaseDate?: string;
 

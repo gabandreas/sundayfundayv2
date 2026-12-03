@@ -65,15 +65,38 @@ function computeSuggestedBillingCycle(
   const day = d.getDate();
   let m = d.getMonth() + 1;
   let y = d.getFullYear();
-  const cutoff =
-    paymentMethod === "PAYLATER" ? 15 : paymentMethod === "CC" ? 25 : 31;
-  const offset = day > cutoff ? 2 : 1;
+  if (paymentMethod === "CASH") {
+    return { month: m, year: y };
+  }
+  const offset =
+    paymentMethod === "PAYLATER"
+      ? (() => {
+          const daysInPurchaseMonth = new Date(y, m, 0).getDate();
+          const cutoff = daysInPurchaseMonth - 15;
+          return day >= cutoff ? 1 : 0;
+        })()
+      : day > 25
+        ? 2
+        : 1;
   m += offset;
   while (m > 12) {
     m -= 12;
     y += 1;
   }
   return { month: m, year: y };
+}
+
+function formatShortCycleLabel(m: number, y: number, locale: string): string {
+  const d = new Date(y, m - 1, 1);
+  return d.toLocaleDateString(
+    locale === "id" ? "id-ID" : locale === "zh" ? "zh-CN" : "en-US",
+    { month: "short", year: "numeric" },
+  );
+}
+
+function computeLosslessFirstSlice(total: number, tenor: number): number {
+  const t = Math.max(1, tenor);
+  return Math.floor(total / t) + (total % t > 0 ? 1 : 0);
 }
 
 function formatAmountDisplay(num: number): string {
@@ -102,6 +125,8 @@ export function RecordExpenseCard({
   const [mode, setMode] = useState<EntryMode>("OPERATIONAL");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [paylaterTenor, setPaylaterTenor] = useState<number>(3);
+  const [paylaterRatePct, setPaylaterRatePct] = useState<0 | 2.45>(0);
+  const [paylaterIncludeFee, setPaylaterIncludeFee] = useState<boolean>(false);
   const [fixedCategory, setFixedCategory] =
     useState<FixedEssentialCategory>("TRANSPORT");
   const [label, setLabel] = useState("");
@@ -195,11 +220,27 @@ export function RecordExpenseCard({
       outlay > 0
         ? Math.round((remainingBudget - outlay) / daysRemaining)
         : null;
+    const ratePct = paymentMethod === "PAYLATER" ? paylaterRatePct : 0;
+    const feePct = paymentMethod === "PAYLATER" && paylaterIncludeFee ? 1 : 0;
+    const feeRp = Math.round(numericAmount * (feePct / 100));
+    const interestRp = Math.round(
+      numericAmount * (ratePct / 100) * paylaterTenor,
+    );
+    const totalPayableRp = numericAmount + feeRp + interestRp;
     const installmentRp =
       paymentMethod !== "CASH" && paylaterTenor > 0 && numericAmount > 0
-        ? Math.round(numericAmount / paylaterTenor)
+        ? computeLosslessFirstSlice(totalPayableRp, paylaterTenor)
         : 0;
-    return { outlay, hours, perDayAfter, installmentRp };
+    return {
+      outlay,
+      hours,
+      perDayAfter,
+      installmentRp,
+      totalPayableRp,
+      financingCostRp: feeRp + interestRp,
+      ratePct,
+      feePct,
+    };
   }, [
     mode,
     splitBreakdown.myShare,
@@ -209,6 +250,8 @@ export function RecordExpenseCard({
     daysRemaining,
     paymentMethod,
     paylaterTenor,
+    paylaterRatePct,
+    paylaterIncludeFee,
   ]);
 
   const copy = useMemo(() => {
@@ -232,6 +275,10 @@ export function RecordExpenseCard({
         categoryLabel: "Kategori",
         routineLabel: "Pos Rutin",
         tenorLabel: "Tenor",
+        rateLabel: "Bunga",
+        promoZero: "0% Promo",
+        stdRate: "2,45%/bln",
+        feeToggle: "+1% biaya",
         cycleLabel: "Tagihan Masuk",
         cycleAuto: "Otomatis (Cutoff)",
         friendPlaceholder: "Nama teman (mis. Budi)",
@@ -274,6 +321,10 @@ export function RecordExpenseCard({
         categoryLabel: "分类标签",
         routineLabel: "固定项目",
         tenorLabel: "分期",
+        rateLabel: "费率",
+        promoZero: "0% 免息",
+        stdRate: "2.45%/月",
+        feeToggle: "+1% 手续费",
         cycleLabel: "入账周期",
         cycleAuto: "自动 (账单截止)",
         friendPlaceholder: "分摊对象（如：小李）",
@@ -315,6 +366,10 @@ export function RecordExpenseCard({
       categoryLabel: "Category",
       routineLabel: "Routine Slot",
       tenorLabel: "Tenor",
+      rateLabel: "Rate",
+      promoZero: "0% Promo",
+      stdRate: "2.45%/mo",
+      feeToggle: "+1% fee",
       cycleLabel: "Billing Cycle",
       cycleAuto: "Auto (Cutoff)",
       friendPlaceholder: "Friend name (e.g. Budi)",
@@ -379,10 +434,6 @@ export function RecordExpenseCard({
         toast({ title: copy.okSplit, variant: "success" });
       } else {
         const effectiveMethod = mode === "OPERATIONAL" ? paymentMethod : "CASH";
-        const cycleTarget =
-          effectiveMethod !== "CASH"
-            ? selectedCycleOverride ?? suggestedCycle
-            : null;
         const res = await createExpenseTransaction({
           month,
           year,
@@ -402,8 +453,18 @@ export function RecordExpenseCard({
           ...(effectiveMethod !== "CASH"
             ? {
                 paylaterTenor,
-                billingStartMonth: cycleTarget?.month,
-                billingStartYear: cycleTarget?.year,
+                ...(effectiveMethod === "PAYLATER"
+                  ? {
+                      interestRateMonthlyPct: txImpact.ratePct,
+                      handlingFeePct: txImpact.feePct,
+                    }
+                  : {}),
+                ...(selectedCycleOverride
+                  ? {
+                      billingStartMonth: selectedCycleOverride.month,
+                      billingStartYear: selectedCycleOverride.year,
+                    }
+                  : {}),
               }
             : {}),
         });
@@ -688,10 +749,10 @@ export function RecordExpenseCard({
                   value={billingOverride}
                   onChange={(e) => setBillingOverride(e.target.value)}
                   disabled={isLocked || submitting}
-                  className="bg-surface border border-border rounded px-2 py-0.5 text-[11px] text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
+                  className="bg-surface border border-border rounded px-2 py-0.5 text-[11px] font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
                 >
                   <option value="AUTO">
-                    {copy.cycleAuto} ({suggestedCycle.month}/{suggestedCycle.year})
+                    {copy.cycleAuto} ({formatShortCycleLabel(suggestedCycle.month, suggestedCycle.year, locale)})
                   </option>
                   {billingOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -701,6 +762,57 @@ export function RecordExpenseCard({
                 </select>
               </div>
             </div>
+            {paymentMethod === "PAYLATER" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-border-subtle">
+                <div className="flex items-center flex-wrap gap-1">
+                  <span className="text-[11px] text-text-tertiary mr-1">
+                    {copy.rateLabel}:
+                  </span>
+                  <button
+                    type="button"
+                    data-compact="true"
+                    disabled={isLocked || submitting}
+                    onClick={() => setPaylaterRatePct(0)}
+                    className={cn(
+                      "px-2 py-0.5 text-[11px] rounded border transition-colors cursor-pointer",
+                      paylaterRatePct === 0
+                        ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                        : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                    )}
+                  >
+                    {copy.promoZero}
+                  </button>
+                  <button
+                    type="button"
+                    data-compact="true"
+                    disabled={isLocked || submitting}
+                    onClick={() => setPaylaterRatePct(2.45)}
+                    className={cn(
+                      "px-2 py-0.5 text-[11px] tabular-nums rounded border transition-colors cursor-pointer",
+                      paylaterRatePct === 2.45
+                        ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                        : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                    )}
+                  >
+                    {copy.stdRate}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  data-compact="true"
+                  disabled={isLocked || submitting}
+                  onClick={() => setPaylaterIncludeFee((prev) => !prev)}
+                  className={cn(
+                    "px-2 py-0.5 text-[11px] rounded border transition-colors cursor-pointer",
+                    paylaterIncludeFee
+                      ? "erp-callout-caution text-caution font-medium"
+                      : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                  )}
+                >
+                  {copy.feeToggle}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -798,9 +910,16 @@ export function RecordExpenseCard({
                   {formatRupiah(txImpact.installmentRp)}
                   {copy.installmentUnit}
                 </span>{" "}
-                × {paylaterTenor} →{" "}
-                {(selectedCycleOverride ?? suggestedCycle).month}/
-                {(selectedCycleOverride ?? suggestedCycle).year}
+                × {paylaterTenor}
+                {txImpact.financingCostRp > 0
+                  ? ` (${formatRupiah(txImpact.totalPayableRp)})`
+                  : ""}{" "}
+                →{" "}
+                {formatShortCycleLabel(
+                  (selectedCycleOverride ?? suggestedCycle).month,
+                  (selectedCycleOverride ?? suggestedCycle).year,
+                  locale,
+                )}
               </span>
             ) : txImpact.perDayAfter !== null ? (
               <span>
