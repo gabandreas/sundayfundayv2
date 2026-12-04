@@ -107,23 +107,23 @@ async function main() {
     assert.equal(Math.round(decPacing.totalOperationalBudget), 1500000, '12/2026 pacing totalOperationalBudget must be 1,500,000');
 
     assert.equal(Math.round(jan27?.finalTotalIncome ?? -1), 5941000, '01/2027 Total Income (THR moved to 12/2026) must be 5,941,000');
-    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 3251836, '01/2027 Total Debt (with Permata SimplePay Rp 16,712 + Mizuno/Jersey/Reebok CC Rp 196,476 + Thrifting Hoodie 2/3 Rp 50k + Sendal Fipper 2/3 Rp 35,573 + Facial Wash & Deodorant 2/3 Rp 50,672) must be 3,251,836');
+    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 3251950, '01/2027 Total Debt (with Permata SimplePay Rp 16,712 + Mizuno/Jersey/Reebok/Japota CC Rp 196,590 + Thrifting Hoodie 2/3 Rp 50k + Sendal Fipper 2/3 Rp 35,573 + Facial Wash & Deodorant 2/3 Rp 50,672) must be 3,251,950');
     assert.equal(Math.round(jan27?.dailyOperational ?? -1), 1500000, '01/2027 dailyOperational must be 1,500,000');
-    assert.equal(Math.round(jan27?.actualSavings ?? -1), 654164, '01/2027 P1 must be 654,164');
+    assert.equal(Math.round(jan27?.actualSavings ?? -1), 654050, '01/2027 P1 must be 654,050');
     assert.equal(Math.round(jan27?.selfReward ?? -1), 0, '01/2027 P2 must be 0');
 
-    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2297881, '02/2027 Total Debt (incl. Thrifting Hoodie 3/3 Rp 50k + Sendal Fipper 3/3 Rp 35,574 + Facial Wash & Deodorant 3/3 Rp 50,672 + Mizuno/Jersey/Reebok CC Rp 196,476) must be 2,297,881');
+    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2297995, '02/2027 Total Debt (incl. Thrifting Hoodie 3/3 Rp 50k + Sendal Fipper 3/3 Rp 35,574 + Facial Wash & Deodorant 3/3 Rp 50,672 + Mizuno/Jersey/Reebok/Japota CC Rp 196,590) must be 2,297,995');
     assert.equal(Math.round(feb27?.dailyOperational ?? -1), 1500000, '02/2027 dailyOperational must be 1,500,000');
     assert.equal(Math.round(feb27?.actualSavings ?? -1), 1000000, '02/2027 P1 must be 1,000,000');
-    assert.equal(Math.round(feb27?.selfReward ?? -1), 558119, '02/2027 P2 must be 558,119');
-    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 1030472, '03/2027 Total Debt must be 1,030,472');
+    assert.equal(Math.round(feb27?.selfReward ?? -1), 558005, '02/2027 P2 must be 558,005');
+    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 1030586, '03/2027 Total Debt must be 1,030,586');
 
     const jul27: any = snapMap.get('7/2027');
     const aug27: any = snapMap.get('8/2027');
     const sep27: any = snapMap.get('9/2027');
-    assert.equal(Math.round(jul27?.totalDeductions ?? -1), 489520, '07/2027 Total Debt must be 489,520');
-    assert.equal(Math.round(aug27?.totalDeductions ?? -1), 489520, '08/2027 Total Debt must be 489,520');
-    assert.equal(Math.round(sep27?.totalDeductions ?? -1), 489520, '09/2027 Total Debt must be 489,520');
+    assert.equal(Math.round(jul27?.totalDeductions ?? -1), 489634, '07/2027 Total Debt must be 489,634');
+    assert.equal(Math.round(aug27?.totalDeductions ?? -1), 489634, '08/2027 Total Debt must be 489,634');
+    assert.equal(Math.round(sep27?.totalDeductions ?? -1), 489634, '09/2027 Total Debt must be 489,634');
     assert.equal(Math.round(sep27?.finalTotalIncome ?? -1), 5916000, '09/2027 Total Income (21 wd) must be 5,916,000');
     for (const s of [jul27, aug27]) {
       const ccTxs = await prisma.transaction.findMany({
