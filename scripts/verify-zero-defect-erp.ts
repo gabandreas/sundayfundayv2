@@ -107,9 +107,9 @@ async function main() {
     assert.equal(Math.round(decPacing.totalOperationalBudget), 1500000, '12/2026 pacing totalOperationalBudget must be 1,500,000');
 
     assert.equal(Math.round(jan27?.finalTotalIncome ?? -1), 5941000, '01/2027 Total Income (THR moved to 12/2026) must be 5,941,000');
-    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 3710094, '01/2027 Total Debt must be 3,710,094');
+    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 3819094, '01/2027 Total Debt must be 3,819,094');
     assert.equal(Math.round(jan27?.dailyOperational ?? -1), 1500000, '01/2027 dailyOperational must be 1,500,000');
-    assert.equal(Math.round(jan27?.actualSavings ?? -1), 195906, '01/2027 P1 must be 195,906');
+    assert.equal(Math.round(jan27?.actualSavings ?? -1), 86906, '01/2027 P1 must be 86,906');
     assert.equal(Math.round(jan27?.selfReward ?? -1), 0, '01/2027 P2 must be 0');
 
     assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2524137, '02/2027 Total Debt must be 2,524,137');

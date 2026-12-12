@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-12T01:28:00.641Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-12T03:33:33.259Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -21,7 +21,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
 | 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.534.412 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.642.513 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 3.710.094 | Rp 1.500.000 | Rp 195.906 | Rp 0 | Rp 0 | 2026-12-28 |
+| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 3.819.094 | Rp 1.500.000 | Rp 86.906 | Rp 0 | Rp 0 | 2026-12-28 |
 | 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.524.137 | Rp 1.500.000 | Rp 1.000.000 | Rp 331.863 | Rp 0 | 2027-01-27 |
 | 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.056.555 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.799.445 | Rp 0 | 2027-02-26 |
 | 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 920.285 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.810.715 | Rp 0 | 2027-03-29 |
@@ -48,7 +48,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
 | DEC '26 (12/2026) | Rp 3.428.527 | Rp 704.196 | Rp 1.246.689 | Rp 5.379.412 |
-| JAN '27 (1/2027) | Rp 1.985.278 | Rp 1.054.846 | Rp 669.970 | Rp 3.710.094 |
+| JAN '27 (1/2027) | Rp 1.985.278 | Rp 1.163.846 | Rp 669.970 | Rp 3.819.094 |
 | FEB '27 (2/2027) | Rp 1.179.281 | Rp 822.846 | Rp 522.010 | Rp 2.524.137 |
 | MAR '27 (3/2027) | Rp 233.709 | Rp 822.846 | Rp 0 | Rp 1.056.555 |
 | APR '27 (4/2027) | Rp 114.151 | Rp 806.134 | Rp 0 | Rp 920.285 |
@@ -179,6 +179,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 592 | APPLE.COM/BILL ITUNES.COM IRL (Dec 07) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
 | 593 | APPLE.COM/BILL ITUNES.COM IRL (Dec 08) | FULL | 1/2027 | Rp 15.000 | 1 | YES |
 | 594 | Biaya Pemrosesan Cicilan Permata (Dec 10) | FULL | 1/2027 | Rp 25.000 | 1 | YES |
+| 595 | BYON Grand Prix (Vidio) | FULL | 1/2027 | Rp 109.000 | 1 | YES |
 
 ## Manual Savings Deposits (`SavingsManualTransaction`)
 
