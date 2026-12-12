@@ -98,7 +98,8 @@ describe('EventsService & Go/TS Trip Optimizer (TDD RED->GREEN)', () => {
     const todayUtcMs = Date.parse(`${todayIso}T00:00:00.000Z`);
     const yesterday = new Date(todayUtcMs - 86400000).toISOString().slice(0, 10);
     const tomorrow = new Date(todayUtcMs + 86400000).toISOString().slice(0, 10);
-    const nextDecIso = '2026-12-05';
+    const nextDecIso = tomorrow;
+    const nextDecEndIso = new Date(todayUtcMs + 2 * 86400000).toISOString().slice(0, 10);
 
     const createdRows: any[] = [];
     const prismaMock: any = {
@@ -242,10 +243,10 @@ describe('EventsService & Go/TS Trip Optimizer (TDD RED->GREEN)', () => {
       {
         month: 11,
         year: 2026,
-        title: 'Dec 5 Outing',
+        title: 'Upcoming Dec Outing',
         eventType: 'TEAM_RETREAT',
         startDate: nextDecIso,
-        endDate: '2026-12-06',
+        endDate: nextDecEndIso,
         plannedCapRp: 500000,
       },
       2,

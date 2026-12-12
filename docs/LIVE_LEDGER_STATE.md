@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-04T08:30:29.118Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-12T01:28:00.641Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -20,12 +20,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 09/2026 | LOCKED | NO | Rp 5.881.400 | Rp 2.985.684 | Rp 2.045.000 | Rp 500.000 | Rp 716 | Rp 0 | 2026-08-25 |
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
-| 12/2026 | DRAFT | NO | Rp 9.376.925 | Rp 5.153.266 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.423.659 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 3.251.950 | Rp 1.500.000 | Rp 654.050 | Rp 0 | Rp 0 | 2026-12-28 |
-| 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.297.995 | Rp 1.500.000 | Rp 1.000.000 | Rp 558.005 | Rp 0 | 2027-01-27 |
-| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.030.586 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.825.414 | Rp 0 | 2027-02-26 |
-| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 894.316 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.836.684 | Rp 0 | 2027-03-29 |
-| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.391.366 | Rp 0 | 2027-04-27 |
+| 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.534.412 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.642.513 | Rp 0 | 2026-11-27 |
+| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 3.710.094 | Rp 1.500.000 | Rp 195.906 | Rp 0 | Rp 0 | 2026-12-28 |
+| 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.524.137 | Rp 1.500.000 | Rp 1.000.000 | Rp 331.863 | Rp 0 | 2027-01-27 |
+| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.056.555 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.799.445 | Rp 0 | 2027-02-26 |
+| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 920.285 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.810.715 | Rp 0 | 2027-03-29 |
+| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 515.603 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.365.397 | Rp 0 | 2027-04-27 |
 | 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.366.366 | Rp 0 | 2027-05-27 |
 | 07/2027 | DRAFT | NO | Rp 5.841.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.316.366 | Rp 0 | 2027-06-29 |
 | 08/2027 | DRAFT | NO | Rp 5.941.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.416.366 | Rp 0 | 2027-07-27 |
@@ -47,12 +47,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | SEP '26 (9/2026) | Rp 2.728.684 | Rp 0 | Rp 257.000 | Rp 2.985.684 |
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
-| DEC '26 (12/2026) | Rp 3.202.381 | Rp 704.196 | Rp 1.246.689 | Rp 5.153.266 |
-| JAN '27 (1/2027) | Rp 1.759.134 | Rp 822.846 | Rp 669.970 | Rp 3.251.950 |
-| FEB '27 (2/2027) | Rp 953.139 | Rp 822.846 | Rp 522.010 | Rp 2.297.995 |
-| MAR '27 (3/2027) | Rp 207.740 | Rp 822.846 | Rp 0 | Rp 1.030.586 |
-| APR '27 (4/2027) | Rp 88.182 | Rp 806.134 | Rp 0 | Rp 894.316 |
-| MAY '27 (5/2027) | Rp 0 | Rp 489.634 | Rp 0 | Rp 489.634 |
+| DEC '26 (12/2026) | Rp 3.428.527 | Rp 704.196 | Rp 1.246.689 | Rp 5.379.412 |
+| JAN '27 (1/2027) | Rp 1.985.278 | Rp 1.054.846 | Rp 669.970 | Rp 3.710.094 |
+| FEB '27 (2/2027) | Rp 1.179.281 | Rp 822.846 | Rp 522.010 | Rp 2.524.137 |
+| MAR '27 (3/2027) | Rp 233.709 | Rp 822.846 | Rp 0 | Rp 1.056.555 |
+| APR '27 (4/2027) | Rp 114.151 | Rp 806.134 | Rp 0 | Rp 920.285 |
+| MAY '27 (5/2027) | Rp 25.969 | Rp 489.634 | Rp 0 | Rp 515.603 |
 | JUN '27 (6/2027) | Rp 0 | Rp 489.634 | Rp 0 | Rp 489.634 |
 | JUL '27 (7/2027) | Rp 0 | Rp 489.634 | Rp 0 | Rp 489.634 |
 
@@ -93,6 +93,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 787 | DEC '26 | PAYLATER | Thrifting Hoodie (1/3) | SPayLater | 1/3 | Rp 50.000 | NO |
 | 1171 | DEC '26 | PAYLATER | Sendal Fipper (1/3) | SPayLater | 1/3 | Rp 35.573 | NO |
 | 1293 | DEC '26 | PAYLATER | Facial Wash & Deodorant (1/3) | SPayLater | 1/3 | Rp 50.672 | NO |
+| 1309 | DEC '26 | PAYLATER | MyBasic Double Sleeve (1/3) | SPayLater | 1/3 | Rp 36.699 | NO |
+| 1312 | DEC '26 | PAYLATER | Gelang TUTU & CO (1/3) | SPayLater | 1/3 | Rp 13.990 | NO |
+| 1315 | DEC '26 | PAYLATER | AURAVIBE Anting (1/3) | SPayLater | 1/3 | Rp 11.833 | NO |
+| 1318 | DEC '26 | PAYLATER | Ryusei Boxer (1/3) | SPayLater | 1/3 | Rp 34.000 | NO |
+| 1321 | DEC '26 | PAYLATER | Celana Chinos Levis (1/3) | SPayLater | 1/3 | Rp 103.654 | NO |
+| 1324 | DEC '26 | PAYLATER | Hush Puppies Polo (1/6) | SPayLater | 1/6 | Rp 25.970 | NO |
 | 12 | JAN '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 1.432.318 | NO |
 | 13 | JAN '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 2/3 | Rp 159.904 | NO |
 | 26 | JAN '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 2/3 | Rp 30.667 | NO |
@@ -103,6 +109,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 788 | JAN '27 | PAYLATER | Thrifting Hoodie (2/3) | SPayLater | 2/3 | Rp 50.000 | NO |
 | 1172 | JAN '27 | PAYLATER | Sendal Fipper (2/3) | SPayLater | 2/3 | Rp 35.573 | NO |
 | 1294 | JAN '27 | PAYLATER | Facial Wash & Deodorant (2/3) | SPayLater | 2/3 | Rp 50.672 | NO |
+| 1310 | JAN '27 | PAYLATER | MyBasic Double Sleeve (2/3) | SPayLater | 2/3 | Rp 36.699 | NO |
+| 1313 | JAN '27 | PAYLATER | Gelang TUTU & CO (2/3) | SPayLater | 2/3 | Rp 13.989 | NO |
+| 1316 | JAN '27 | PAYLATER | AURAVIBE Anting (2/3) | SPayLater | 2/3 | Rp 11.833 | NO |
+| 1319 | JAN '27 | PAYLATER | Ryusei Boxer (2/3) | SPayLater | 2/3 | Rp 34.000 | NO |
+| 1322 | JAN '27 | PAYLATER | Celana Chinos Levis (2/3) | SPayLater | 2/3 | Rp 103.654 | NO |
+| 1325 | JAN '27 | PAYLATER | Hush Puppies Polo (2/6) | SPayLater | 2/6 | Rp 25.969 | NO |
 | 16 | FEB '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 626.323 | NO |
 | 17 | FEB '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 3/3 | Rp 159.904 | NO |
 | 27 | FEB '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 3/3 | Rp 30.666 | NO |
@@ -111,8 +123,17 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 789 | FEB '27 | PAYLATER | Thrifting Hoodie (3/3) | SPayLater | 3/3 | Rp 50.000 | NO |
 | 1173 | FEB '27 | PAYLATER | Sendal Fipper (3/3) | SPayLater | 3/3 | Rp 35.574 | NO |
 | 1295 | FEB '27 | PAYLATER | Facial Wash & Deodorant (3/3) | SPayLater | 3/3 | Rp 50.672 | NO |
+| 1311 | FEB '27 | PAYLATER | MyBasic Double Sleeve (3/3) | SPayLater | 3/3 | Rp 36.698 | NO |
+| 1314 | FEB '27 | PAYLATER | Gelang TUTU & CO (3/3) | SPayLater | 3/3 | Rp 13.989 | NO |
+| 1317 | FEB '27 | PAYLATER | AURAVIBE Anting (3/3) | SPayLater | 3/3 | Rp 11.833 | NO |
+| 1320 | FEB '27 | PAYLATER | Ryusei Boxer (3/3) | SPayLater | 3/3 | Rp 33.999 | NO |
+| 1323 | FEB '27 | PAYLATER | Celana Chinos Levis (3/3) | SPayLater | 3/3 | Rp 103.654 | NO |
+| 1326 | FEB '27 | PAYLATER | Hush Puppies Polo (3/6) | SPayLater | 3/6 | Rp 25.969 | NO |
 | 18 | MAR '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 207.740 | NO |
+| 1327 | MAR '27 | PAYLATER | Hush Puppies Polo (4/6) | SPayLater | 4/6 | Rp 25.969 | NO |
 | 19 | APR '27 | PAYLATER | SPayLater Baseline Tail Installment | SPayLater | 1/1 | Rp 88.182 | NO |
+| 1328 | APR '27 | PAYLATER | Hush Puppies Polo (5/6) | SPayLater | 5/6 | Rp 25.969 | NO |
+| 1329 | MAY '27 | PAYLATER | Hush Puppies Polo (6/6) | SPayLater | 6/6 | Rp 25.969 | NO |
 
 ## Credit Card Charges & Installments (`CreditCardTransaction`)
 
@@ -149,6 +170,15 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 527 | Jersey Player Issue Away Indonesia Erspo | INSTALLMENT | 1/2027 | Rp 29.199 | 12 | YES |
 | 578 | Reebok Club C 85 | INSTALLMENT | 1/2027 | Rp 75.736 | 12 | YES |
 | 585 | Keripik Japota Honey (10 bungkus) | INSTALLMENT | 1/2027 | Rp 14.525 | 12 | YES |
+| 586 | APPLE.COM/BILL ITUNES.COM IRL (Nov 29 #1) | FULL | 1/2027 | Rp 66.000 | 1 | YES |
+| 587 | APPLE.COM/BILL ITUNES.COM IRL (Nov 29 #2) | FULL | 1/2027 | Rp 77.000 | 1 | YES |
+| 588 | APPLE.COM/BILL ITUNES.COM IRL (Nov 29 #3) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
+| 589 | APPLE.COM/BILL ITUNES.COM IRL (Nov 29 #4) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
+| 590 | APPLE.COM/BILL ITUNES.COM IRL (Dec 05) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
+| 591 | Biaya Pemrosesan Cicilan Permata (Dec 05) | FULL | 1/2027 | Rp 25.000 | 1 | YES |
+| 592 | APPLE.COM/BILL ITUNES.COM IRL (Dec 07) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
+| 593 | APPLE.COM/BILL ITUNES.COM IRL (Dec 08) | FULL | 1/2027 | Rp 15.000 | 1 | YES |
+| 594 | Biaya Pemrosesan Cicilan Permata (Dec 10) | FULL | 1/2027 | Rp 25.000 | 1 | YES |
 
 ## Manual Savings Deposits (`SavingsManualTransaction`)
 
