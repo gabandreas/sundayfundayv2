@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-12T05:32:43.141Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-12T06:47:59.080Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -21,12 +21,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
 | 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.308.266 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.868.659 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 4.019.096 | Rp 1.386.904 | Rp 0 | Rp 0 | Rp 113.096 | 2026-12-28 |
-| 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.724.139 | Rp 1.500.000 | Rp 1.000.000 | Rp 131.861 | Rp 0 | 2027-01-27 |
-| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.456.728 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.399.272 | Rp 0 | 2027-02-26 |
-| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 920.285 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.810.715 | Rp 0 | 2027-03-29 |
-| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 515.603 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.365.397 | Rp 0 | 2027-04-27 |
-| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 515.603 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.340.397 | Rp 0 | 2027-05-27 |
+| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 4.070.443 | Rp 1.335.557 | Rp 0 | Rp 0 | Rp 164.443 | 2026-12-28 |
+| 02/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.775.486 | Rp 1.500.000 | Rp 1.000.000 | Rp 80.514 | Rp 0 | 2027-01-27 |
+| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.508.074 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.347.926 | Rp 0 | 2027-02-26 |
+| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 971.631 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.759.369 | Rp 0 | 2027-03-29 |
+| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 566.949 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.314.051 | Rp 0 | 2027-04-27 |
+| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 566.949 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.289.051 | Rp 0 | 2027-05-27 |
 | 07/2027 | DRAFT | NO | Rp 5.841.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.316.366 | Rp 0 | 2027-06-29 |
 | 08/2027 | DRAFT | NO | Rp 5.941.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.416.366 | Rp 0 | 2027-07-27 |
 | 09/2027 | DRAFT | NO | Rp 5.916.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.391.366 | Rp 0 | 2027-08-27 |
@@ -48,12 +48,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
 | DEC '26 (12/2026) | Rp 3.202.381 | Rp 704.196 | Rp 1.246.689 | Rp 5.153.266 |
-| JAN '27 (1/2027) | Rp 2.185.280 | Rp 1.163.846 | Rp 669.970 | Rp 4.019.096 |
-| FEB '27 (2/2027) | Rp 1.379.283 | Rp 822.846 | Rp 522.010 | Rp 2.724.139 |
-| MAR '27 (3/2027) | Rp 633.882 | Rp 822.846 | Rp 0 | Rp 1.456.728 |
-| APR '27 (4/2027) | Rp 114.151 | Rp 806.134 | Rp 0 | Rp 920.285 |
-| MAY '27 (5/2027) | Rp 25.969 | Rp 489.634 | Rp 0 | Rp 515.603 |
-| JUN '27 (6/2027) | Rp 25.969 | Rp 489.634 | Rp 0 | Rp 515.603 |
+| JAN '27 (1/2027) | Rp 2.236.627 | Rp 1.163.846 | Rp 669.970 | Rp 4.070.443 |
+| FEB '27 (2/2027) | Rp 1.430.630 | Rp 822.846 | Rp 522.010 | Rp 2.775.486 |
+| MAR '27 (3/2027) | Rp 685.228 | Rp 822.846 | Rp 0 | Rp 1.508.074 |
+| APR '27 (4/2027) | Rp 165.497 | Rp 806.134 | Rp 0 | Rp 971.631 |
+| MAY '27 (5/2027) | Rp 77.315 | Rp 489.634 | Rp 0 | Rp 566.949 |
+| JUN '27 (6/2027) | Rp 77.315 | Rp 489.634 | Rp 0 | Rp 566.949 |
 | JUL '27 (7/2027) | Rp 0 | Rp 489.634 | Rp 0 | Rp 489.634 |
 
 ## Itemized Liability Sub-Ledger (`LiabilityLineItem`)
@@ -110,6 +110,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1321 | JAN '27 | PAYLATER | Celana Chinos Levis (1/3) | SPayLater | 1/3 | Rp 103.654 | NO |
 | 1324 | JAN '27 | PAYLATER | Hush Puppies Polo (1/6) | SPayLater | 1/6 | Rp 25.970 | NO |
 | 1330 | JAN '27 | PAYLATER | Jersey Adidas Hamburg SV 26/27 (1/3) | SPayLater | 1/3 | Rp 200.000 | NO |
+| 1333 | JAN '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (1/6) | SPayLater | 1/6 | Rp 51.347 | NO |
 | 16 | FEB '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 626.323 | NO |
 | 17 | FEB '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 3/3 | Rp 159.904 | NO |
 | 27 | FEB '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 3/3 | Rp 30.666 | NO |
@@ -125,6 +126,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1322 | FEB '27 | PAYLATER | Celana Chinos Levis (2/3) | SPayLater | 2/3 | Rp 103.654 | NO |
 | 1325 | FEB '27 | PAYLATER | Hush Puppies Polo (2/6) | SPayLater | 2/6 | Rp 25.969 | NO |
 | 1331 | FEB '27 | PAYLATER | Jersey Adidas Hamburg SV 26/27 (2/3) | SPayLater | 2/3 | Rp 200.000 | NO |
+| 1334 | FEB '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (2/6) | SPayLater | 2/6 | Rp 51.347 | NO |
 | 18 | MAR '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 207.740 | NO |
 | 1311 | MAR '27 | PAYLATER | MyBasic Double Sleeve (3/3) | SPayLater | 3/3 | Rp 36.698 | NO |
 | 1314 | MAR '27 | PAYLATER | Gelang TUTU & CO (3/3) | SPayLater | 3/3 | Rp 13.989 | NO |
@@ -133,10 +135,14 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1323 | MAR '27 | PAYLATER | Celana Chinos Levis (3/3) | SPayLater | 3/3 | Rp 103.654 | NO |
 | 1326 | MAR '27 | PAYLATER | Hush Puppies Polo (3/6) | SPayLater | 3/6 | Rp 25.969 | NO |
 | 1332 | MAR '27 | PAYLATER | Jersey Adidas Hamburg SV 26/27 (3/3) | SPayLater | 3/3 | Rp 200.000 | NO |
+| 1335 | MAR '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (3/6) | SPayLater | 3/6 | Rp 51.346 | NO |
 | 19 | APR '27 | PAYLATER | SPayLater Baseline Tail Installment | SPayLater | 1/1 | Rp 88.182 | NO |
 | 1327 | APR '27 | PAYLATER | Hush Puppies Polo (4/6) | SPayLater | 4/6 | Rp 25.969 | NO |
+| 1336 | APR '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (4/6) | SPayLater | 4/6 | Rp 51.346 | NO |
 | 1328 | MAY '27 | PAYLATER | Hush Puppies Polo (5/6) | SPayLater | 5/6 | Rp 25.969 | NO |
+| 1337 | MAY '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (5/6) | SPayLater | 5/6 | Rp 51.346 | NO |
 | 1329 | JUN '27 | PAYLATER | Hush Puppies Polo (6/6) | SPayLater | 6/6 | Rp 25.969 | NO |
+| 1338 | JUN '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (6/6) | SPayLater | 6/6 | Rp 51.346 | NO |
 
 ## Credit Card Charges & Installments (`CreditCardTransaction`)
 

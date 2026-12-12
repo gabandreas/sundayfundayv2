@@ -107,18 +107,18 @@ async function main() {
     assert.equal(Math.round(decPacing.totalOperationalBudget), 1500000, '12/2026 pacing totalOperationalBudget must be 1,500,000');
 
     assert.equal(Math.round(jan27?.finalTotalIncome ?? -1), 5941000, '01/2027 Total Income (THR moved to 12/2026) must be 5,941,000');
-    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 4019096, '01/2027 Total Debt must be 4,019,096');
+    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 4070443, '01/2027 Total Debt must be 4,070,443');
     assert.equal(Math.round(jan27?.dailyOperational ?? -1), 1500000, '01/2027 dailyOperational target must be 1,500,000');
-    assert.equal(Math.round(jan27?.actualDailyOperational ?? -1), 1386904, '01/2027 actualDailyOperational must be 1,386,904');
+    assert.equal(Math.round(jan27?.actualDailyOperational ?? -1), 1335557, '01/2027 actualDailyOperational must be 1,335,557');
     assert.equal(Math.round(jan27?.actualSavings ?? -1), 0, '01/2027 P1 must be 0');
     assert.equal(Math.round(jan27?.selfReward ?? -1), 0, '01/2027 P2 must be 0');
-    assert.equal(Math.round(jan27?.deficitUncovered ?? -1), 113096, '01/2027 deficitUncovered must be 113,096');
+    assert.equal(Math.round(jan27?.deficitUncovered ?? -1), 164443, '01/2027 deficitUncovered must be 164,443');
 
-    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2724139, '02/2027 Total Debt must be 2,724,139');
+    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2775486, '02/2027 Total Debt must be 2,775,486');
     assert.equal(Math.round(feb27?.dailyOperational ?? -1), 1500000, '02/2027 dailyOperational must be 1,500,000');
     assert.equal(Math.round(feb27?.actualSavings ?? -1), 1000000, '02/2027 P1 must be 1,000,000');
-    assert.equal(Math.round(feb27?.selfReward ?? -1), 131861, '02/2027 P2 must be 131,861');
-    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 1456728, '03/2027 Total Debt must be 1,456,728');
+    assert.equal(Math.round(feb27?.selfReward ?? -1), 80514, '02/2027 P2 must be 80,514');
+    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 1508074, '03/2027 Total Debt must be 1,508,074');
 
     const jul27: any = snapMap.get('7/2027');
     const aug27: any = snapMap.get('8/2027');
