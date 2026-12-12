@@ -88,10 +88,10 @@ async function main() {
 
     // Upcoming period (22 Nov 2026): 12/2026 (27 Nov – 27 Dec 2026, PRE_PAYDAY Day 0, starts in 5 days) with Natal THR H-7 Dec 18 & BSU Rp 600k
     assert.equal(Math.round(dec26?.finalTotalIncome ?? -1), 9976925, '12/2026 finalTotalIncome (Bank Salary 5,543,500 + Natal THR 3,833,425 + BSU 600,000) must be 9,976,925');
-    assert.equal(Math.round(dec26?.totalDeductions ?? -1), 5308266, '12/2026 Total Deductions must be 5,308,266');
+    assert.equal(Math.round(dec26?.totalDeductions ?? -1), 5408266, '12/2026 Total Deductions must be 5,408,266');
     assert.equal(Math.round(dec26?.actualDailyOperational ?? -1), 1500000, '12/2026 actualDailyOperational must be 1,500,000');
     assert.equal(Math.round(dec26?.actualSavings ?? -1), 1000000, '12/2026 P1 must be 1,000,000 funded with Natal THR');
-    assert.equal(Math.round(dec26?.selfReward ?? -1), 1868659, '12/2026 P2 must be 1,868,659');
+    assert.equal(Math.round(dec26?.selfReward ?? -1), 1768659, '12/2026 P2 must be 1,768,659');
     assert.equal(Math.round(dec26?.deficitUncovered ?? -1), 0, '12/2026 deficitUncovered must be 0 with Natal THR');
 
     const decPacing = await financeSelectors.getPacing(
@@ -107,18 +107,18 @@ async function main() {
     assert.equal(Math.round(decPacing.totalOperationalBudget), 1500000, '12/2026 pacing totalOperationalBudget must be 1,500,000');
 
     assert.equal(Math.round(jan27?.finalTotalIncome ?? -1), 5941000, '01/2027 Total Income (THR moved to 12/2026) must be 5,941,000');
-    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 4070443, '01/2027 Total Debt must be 4,070,443');
+    assert.equal(Math.round(jan27?.totalDeductions ?? -1), 4103331, '01/2027 Total Debt must be 4,103,331');
     assert.equal(Math.round(jan27?.dailyOperational ?? -1), 1500000, '01/2027 dailyOperational target must be 1,500,000');
-    assert.equal(Math.round(jan27?.actualDailyOperational ?? -1), 1335557, '01/2027 actualDailyOperational must be 1,335,557');
+    assert.equal(Math.round(jan27?.actualDailyOperational ?? -1), 1302669, '01/2027 actualDailyOperational must be 1,302,669');
     assert.equal(Math.round(jan27?.actualSavings ?? -1), 0, '01/2027 P1 must be 0');
     assert.equal(Math.round(jan27?.selfReward ?? -1), 0, '01/2027 P2 must be 0');
-    assert.equal(Math.round(jan27?.deficitUncovered ?? -1), 164443, '01/2027 deficitUncovered must be 164,443');
+    assert.equal(Math.round(jan27?.deficitUncovered ?? -1), 197331, '01/2027 deficitUncovered must be 197,331');
 
-    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2775486, '02/2027 Total Debt must be 2,775,486');
+    assert.equal(Math.round(feb27?.totalDeductions ?? -1), 2808374, '02/2027 Total Debt must be 2,808,374');
     assert.equal(Math.round(feb27?.dailyOperational ?? -1), 1500000, '02/2027 dailyOperational must be 1,500,000');
     assert.equal(Math.round(feb27?.actualSavings ?? -1), 1000000, '02/2027 P1 must be 1,000,000');
-    assert.equal(Math.round(feb27?.selfReward ?? -1), 80514, '02/2027 P2 must be 80,514');
-    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 1508074, '03/2027 Total Debt must be 1,508,074');
+    assert.equal(Math.round(feb27?.selfReward ?? -1), 47626, '02/2027 P2 must be 47,626');
+    assert.equal(Math.round(mar27?.totalDeductions ?? -1), 1540961, '03/2027 Total Debt must be 1,540,961');
 
     const jul27: any = snapMap.get('7/2027');
     const aug27: any = snapMap.get('8/2027');
@@ -286,13 +286,13 @@ async function main() {
     assert.equal(creditDec.isSafeCeilingExceeded, false, '12/2026 isSafeCeilingExceeded must be false with Natal THR & CC #31 deleted');
     assert.equal(
       creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling,
-      6092591,
-      `12/2026 Safe Ceiling must be Rp 6,092,591 (incl. BSU +Rp 600k & Vape Rp 155k), got ${creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling}`,
+      5992591,
+      `12/2026 Safe Ceiling must be Rp 5,992,591 (incl. BSU +Rp 600k, Vape Rp 155k & Mobile Data Quota Rp 100k), got ${creditDec.ceilingBreakdown.recommendedSafeCombinedCeiling}`,
     );
     assert.equal(creditDec.maturityMonth, 12, '12/2026 credit usage card must map directly to 12/2026 maturity');
     assert.equal(creditDec.maturityYear, 2026, '12/2026 credit usage maturity year must be 2026');
     console.log(
-      `  PASS: 12/2026 Safe Ceiling = Rp 6,092,591, isSafeCeilingExceeded = ${creditDec.isSafeCeilingExceeded}, Maturity = 12/2026.`,
+      `  PASS: 12/2026 Safe Ceiling = Rp 5,992,591, isSafeCeilingExceeded = ${creditDec.isSafeCeilingExceeded}, Maturity = 12/2026.`,
     );
 
     // 6. Verify Debt Optimizer excludes P1_VAULT_REFUND & matches exact SPinjam unlocks
