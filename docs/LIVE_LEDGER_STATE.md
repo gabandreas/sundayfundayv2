@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-24T02:37:38.826Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-24T11:40:46.798Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -21,7 +21,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
 | 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.505.304 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.671.621 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.941.000 | Rp 4.331.303 | Rp 1.074.697 | Rp 0 | Rp 0 | Rp 425.303 | 2026-12-28 |
+| 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.331.303 | Rp 974.697 | Rp 0 | Rp 0 | Rp 525.303 | 2026-12-28 |
 | 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 2.960.122 | Rp 1.500.000 | Rp 870.878 | Rp 0 | Rp 0 | 2027-01-27 |
 | 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.678.285 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.177.715 | Rp 0 | 2027-02-26 |
 | 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 1.157.994 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.573.006 | Rp 0 | 2027-03-29 |
