@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-24T11:40:46.798Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-26T04:23:06.734Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -21,9 +21,9 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
 | 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.505.304 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.671.621 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.331.303 | Rp 974.697 | Rp 0 | Rp 0 | Rp 525.303 | 2026-12-28 |
-| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 2.960.122 | Rp 1.500.000 | Rp 870.878 | Rp 0 | Rp 0 | 2027-01-27 |
-| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.678.285 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.177.715 | Rp 0 | 2027-02-26 |
+| 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.384.978 | Rp 921.022 | Rp 0 | Rp 0 | Rp 578.978 | 2026-12-28 |
+| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 3.013.797 | Rp 1.500.000 | Rp 817.203 | Rp 0 | Rp 0 | 2027-01-27 |
+| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.731.960 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.124.040 | Rp 0 | 2027-02-26 |
 | 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 1.157.994 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.573.006 | Rp 0 | 2027-03-29 |
 | 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 666.171 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.214.829 | Rp 0 | 2027-04-27 |
 | 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 615.265 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.240.735 | Rp 0 | 2027-05-27 |
@@ -48,9 +48,9 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
 | DEC '26 (12/2026) | Rp 3.299.419 | Rp 704.196 | Rp 1.246.689 | Rp 5.250.304 |
-| JAN '27 (1/2027) | Rp 2.451.487 | Rp 1.209.846 | Rp 669.970 | Rp 4.331.303 |
-| FEB '27 (2/2027) | Rp 1.615.266 | Rp 822.846 | Rp 522.010 | Rp 2.960.122 |
-| MAR '27 (3/2027) | Rp 855.439 | Rp 822.846 | Rp 0 | Rp 1.678.285 |
+| JAN '27 (1/2027) | Rp 2.505.162 | Rp 1.209.846 | Rp 669.970 | Rp 4.384.978 |
+| FEB '27 (2/2027) | Rp 1.668.941 | Rp 822.846 | Rp 522.010 | Rp 3.013.797 |
+| MAR '27 (3/2027) | Rp 909.114 | Rp 822.846 | Rp 0 | Rp 1.731.960 |
 | APR '27 (4/2027) | Rp 351.860 | Rp 806.134 | Rp 0 | Rp 1.157.994 |
 | MAY '27 (5/2027) | Rp 176.537 | Rp 489.634 | Rp 0 | Rp 666.171 |
 | JUN '27 (6/2027) | Rp 125.631 | Rp 489.634 | Rp 0 | Rp 615.265 |
@@ -118,6 +118,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1342 | JAN '27 | PAYLATER | Gembus Meals | SPayLater | 1/1 | Rp 32.000 | NO |
 | 1343 | JAN '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (1/6) | SPayLater | 1/6 | Rp 32.364 | NO |
 | 1349 | JAN '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (1/6) | SPayLater | 1/6 | Rp 67.297 | NO |
+| 1355 | JAN '27 | PAYLATER | Vape Cartridge & Liquid (Dec 25) (1/3) | SPayLater | 1/3 | Rp 53.675 | NO |
 | 16 | FEB '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 681.764 | NO |
 | 17 | FEB '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 3/3 | Rp 159.904 | NO |
 | 27 | FEB '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 3/3 | Rp 30.666 | NO |
@@ -137,6 +138,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1340 | FEB '27 | PAYLATER | Gesper Lombardi Giovanni (2/3) | SPayLater | 2/3 | Rp 32.821 | NO |
 | 1344 | FEB '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (2/6) | SPayLater | 2/6 | Rp 32.364 | NO |
 | 1350 | FEB '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (2/6) | SPayLater | 2/6 | Rp 67.297 | NO |
+| 1356 | FEB '27 | PAYLATER | Vape Cartridge & Liquid (Dec 25) (2/3) | SPayLater | 2/3 | Rp 53.675 | NO |
 | 18 | MAR '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 294.881 | NO |
 | 1314 | MAR '27 | PAYLATER | Gelang TUTU & CO (3/3) | SPayLater | 3/3 | Rp 13.860 | NO |
 | 1320 | MAR '27 | PAYLATER | Ryusei Boxer (3/3) | SPayLater | 3/3 | Rp 33.999 | NO |
@@ -147,6 +149,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1341 | MAR '27 | PAYLATER | Gesper Lombardi Giovanni (3/3) | SPayLater | 3/3 | Rp 32.821 | NO |
 | 1345 | MAR '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (3/6) | SPayLater | 3/6 | Rp 32.364 | NO |
 | 1351 | MAR '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (3/6) | SPayLater | 3/6 | Rp 67.297 | NO |
+| 1357 | MAR '27 | PAYLATER | Vape Cartridge & Liquid (Dec 25) (3/3) | SPayLater | 3/3 | Rp 53.675 | NO |
 | 19 | APR '27 | PAYLATER | SPayLater Baseline Tail Installment | SPayLater | 1/1 | Rp 175.319 | NO |
 | 1327 | APR '27 | PAYLATER | Hush Puppies Polo (4/6) | SPayLater | 4/6 | Rp 25.969 | NO |
 | 1337 | APR '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (5/6) | SPayLater | 5/6 | Rp 50.911 | NO |
