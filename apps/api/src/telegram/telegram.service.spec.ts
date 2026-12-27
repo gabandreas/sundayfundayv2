@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { getPayrollPeriodForDate } from '../calculator/pacing';
 import { encryptSecret } from '../common/crypto.util';
 import { TelegramService } from './telegram.service';
 
@@ -77,15 +78,19 @@ describe('TelegramService (TDD)', () => {
       })),
     };
 
+    const active = getPayrollPeriodForDate();
+    const activeKey = `${active.year}-${active.month}`;
+    const activeDue = `${active.year}-${String(active.month).padStart(2, '0')}-25`;
+
     const creditSelectors: any = {
       getLiabilityMatrix: jest.fn(async () => ({
         lineItemsPerMonth: {
-          '2026-12': [
+          [activeKey]: [
             {
               id: 501,
               title: 'SPayLater Test',
               monthlyAmount: 300000,
-              dueDateIso: '2026-12-25',
+              dueDateIso: activeDue,
               isSettled: false,
             },
           ],

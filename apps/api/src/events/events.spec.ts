@@ -94,7 +94,10 @@ describe('EventsService & Go/TS Trip Optimizer (TDD RED->GREEN)', () => {
   });
 
   it('rejects backdated startDate & inverted endDate, differentiates TODAY vs UPCOMING, and resolves target paycycle + modular weights', async () => {
-    const todayIso = getJakartaTodayIso();
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    jest.setSystemTime(new Date('2026-12-10T05:00:00.000Z'));
+    try {
+      const todayIso = getJakartaTodayIso();
     const todayUtcMs = Date.parse(`${todayIso}T00:00:00.000Z`);
     const yesterday = new Date(todayUtcMs - 86400000).toISOString().slice(0, 10);
     const tomorrow = new Date(todayUtcMs + 86400000).toISOString().slice(0, 10);
@@ -269,14 +272,17 @@ describe('EventsService & Go/TS Trip Optimizer (TDD RED->GREEN)', () => {
     expect(optRes.targetMonth).toBe(12);
     expect(optRes.targetYear).toBe(2026);
     expect(optRes.timingMode).toBe('UPCOMING');
-    expect(optimizeSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        cycleDiscretionaryRp: 2316084,
-        weekendWeightPct: 140,
-        customCategoryWeights: expect.arrayContaining([
-          expect.objectContaining({ code: 'FOOD_DRINK', pct: 50 }),
-        ]),
-      }),
-    );
+      expect(optimizeSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cycleDiscretionaryRp: 2316084,
+          weekendWeightPct: 140,
+          customCategoryWeights: expect.arrayContaining([
+            expect.objectContaining({ code: 'FOOD_DRINK', pct: 50 }),
+          ]),
+        }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
