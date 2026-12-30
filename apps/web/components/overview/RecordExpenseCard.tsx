@@ -127,6 +127,8 @@ export function RecordExpenseCard({
   const [paylaterTenor, setPaylaterTenor] = useState<number>(3);
   const [paylaterRatePct, setPaylaterRatePct] = useState<0 | 2.45>(0);
   const [paylaterIncludeFee, setPaylaterIncludeFee] = useState<boolean>(false);
+  const [ccRateMode, setCcRateMode] = useState<"ZERO" | "SIMPLEPAY">("ZERO");
+  const [ccIncludeAdminFee, setCcIncludeAdminFee] = useState<boolean>(false);
   const [fixedCategory, setFixedCategory] =
     useState<FixedEssentialCategory>("TRANSPORT");
   const [label, setLabel] = useState("");
@@ -220,16 +222,28 @@ export function RecordExpenseCard({
       outlay > 0
         ? Math.round((remainingBudget - outlay) / daysRemaining)
         : null;
-    const ratePct = paymentMethod === "PAYLATER" ? paylaterRatePct : 0;
+    const ccSimplePayRate =
+      paylaterTenor >= 24 ? 0.65 : paylaterTenor >= 12 ? 0.55 : 0;
+    const ratePct =
+      paymentMethod === "PAYLATER"
+        ? paylaterRatePct
+        : paymentMethod === "CC" && paylaterTenor > 1 && ccRateMode === "SIMPLEPAY"
+          ? ccSimplePayRate
+          : 0;
     const feePct = paymentMethod === "PAYLATER" && paylaterIncludeFee ? 1 : 0;
+    const fixedAdminRp =
+      paymentMethod === "CC" && paylaterTenor > 1 && ccIncludeAdminFee
+        ? 25000
+        : 0;
     const feeRp = Math.round(numericAmount * (feePct / 100));
     const interestRp = Math.round(
       numericAmount * (ratePct / 100) * paylaterTenor,
     );
-    const totalPayableRp = numericAmount + feeRp + interestRp;
+    const totalBasePayableRp = numericAmount + feeRp + interestRp;
+    const totalPayableRp = totalBasePayableRp + fixedAdminRp;
     const installmentRp =
       paymentMethod !== "CASH" && paylaterTenor > 0 && numericAmount > 0
-        ? computeLosslessFirstSlice(totalPayableRp, paylaterTenor)
+        ? computeLosslessFirstSlice(totalBasePayableRp, paylaterTenor)
         : 0;
     return {
       outlay,
@@ -237,7 +251,8 @@ export function RecordExpenseCard({
       perDayAfter,
       installmentRp,
       totalPayableRp,
-      financingCostRp: feeRp + interestRp,
+      financingCostRp: feeRp + interestRp + fixedAdminRp,
+      fixedAdminRp,
       ratePct,
       feePct,
     };
@@ -252,6 +267,8 @@ export function RecordExpenseCard({
     paylaterTenor,
     paylaterRatePct,
     paylaterIncludeFee,
+    ccRateMode,
+    ccIncludeAdminFee,
   ]);
 
   const copy = useMemo(() => {
@@ -279,6 +296,8 @@ export function RecordExpenseCard({
         promoZero: "0% Promo",
         stdRate: "2,45%/bln",
         feeToggle: "+1% biaya",
+        ccAdminToggle: "+Rp 25rb admin",
+        ccAdminNote: "+Rp 25rb bln 1",
         cycleLabel: "Tagihan Masuk",
         cycleAuto: "Otomatis (Cutoff)",
         friendPlaceholder: "Nama teman (mis. Budi)",
@@ -325,6 +344,8 @@ export function RecordExpenseCard({
         promoZero: "0% 免息",
         stdRate: "2.45%/月",
         feeToggle: "+1% 手续费",
+        ccAdminToggle: "+Rp 25rb 首期费",
+        ccAdminNote: "+Rp 25rb 首期",
         cycleLabel: "入账周期",
         cycleAuto: "自动 (账单截止)",
         friendPlaceholder: "分摊对象（如：小李）",
@@ -370,6 +391,8 @@ export function RecordExpenseCard({
       promoZero: "0% Promo",
       stdRate: "2.45%/mo",
       feeToggle: "+1% fee",
+      ccAdminToggle: "+Rp 25k admin",
+      ccAdminNote: "+Rp 25k mo 1",
       cycleLabel: "Billing Cycle",
       cycleAuto: "Auto (Cutoff)",
       friendPlaceholder: "Friend name (e.g. Budi)",
@@ -458,7 +481,13 @@ export function RecordExpenseCard({
                       interestRateMonthlyPct: txImpact.ratePct,
                       handlingFeePct: txImpact.feePct,
                     }
-                  : {}),
+                  : {
+                      interestRateMonthlyPct: txImpact.ratePct,
+                      conversionAdminFeeRp:
+                        txImpact.fixedAdminRp > 0
+                          ? txImpact.fixedAdminRp
+                          : undefined,
+                    }),
                 ...(selectedCycleOverride
                   ? {
                       billingStartMonth: selectedCycleOverride.month,
@@ -813,6 +842,63 @@ export function RecordExpenseCard({
                 </button>
               </div>
             )}
+            {paymentMethod === "CC" && paylaterTenor > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-border-subtle">
+                <div className="flex items-center flex-wrap gap-1">
+                  <span className="text-[11px] text-text-tertiary mr-1">
+                    {copy.rateLabel}:
+                  </span>
+                  <button
+                    type="button"
+                    data-compact="true"
+                    disabled={isLocked || submitting}
+                    onClick={() => {
+                      setCcRateMode("ZERO");
+                      setCcIncludeAdminFee(false);
+                    }}
+                    className={cn(
+                      "px-2 py-0.5 text-[11px] rounded border transition-colors cursor-pointer",
+                      ccRateMode === "ZERO"
+                        ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                        : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                    )}
+                  >
+                    {copy.promoZero}
+                  </button>
+                  <button
+                    type="button"
+                    data-compact="true"
+                    disabled={isLocked || submitting}
+                    onClick={() => {
+                      setCcRateMode("SIMPLEPAY");
+                      setCcIncludeAdminFee(paylaterTenor >= 12);
+                    }}
+                    className={cn(
+                      "px-2 py-0.5 text-[11px] tabular-nums rounded border transition-colors cursor-pointer",
+                      ccRateMode === "SIMPLEPAY"
+                        ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                        : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                    )}
+                  >
+                    SimplePay ({paylaterTenor >= 24 ? "0.65%" : paylaterTenor >= 12 ? "0.55%" : "0%"})
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  data-compact="true"
+                  disabled={isLocked || submitting}
+                  onClick={() => setCcIncludeAdminFee((prev) => !prev)}
+                  className={cn(
+                    "px-2 py-0.5 text-[11px] rounded border transition-colors cursor-pointer",
+                    ccIncludeAdminFee
+                      ? "erp-callout-caution text-caution font-medium"
+                      : "bg-surface text-text-tertiary border-border hover:text-text-primary",
+                  )}
+                >
+                  {copy.ccAdminToggle}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -912,7 +998,7 @@ export function RecordExpenseCard({
                 </span>{" "}
                 × {paylaterTenor}
                 {txImpact.financingCostRp > 0
-                  ? ` (${formatRupiah(txImpact.totalPayableRp)})`
+                  ? ` (${formatRupiah(txImpact.totalPayableRp)}${txImpact.fixedAdminRp > 0 ? `, ${copy.ccAdminNote}` : ""})`
                   : ""}{" "}
                 →{" "}
                 {formatShortCycleLabel(

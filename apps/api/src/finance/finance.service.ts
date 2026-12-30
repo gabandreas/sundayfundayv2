@@ -183,6 +183,7 @@ export class FinanceService {
               ? CreditCardChargeType.INSTALLMENT
               : CreditCardChargeType.FULL,
           tenor,
+          conversionAdminFeeRp: tenor > 1 ? dto.conversionAdminFeeRp : undefined,
           category: dto.fixedEssentialCategory || 'General',
           transactionDate: dto.date,
           billingMonth: dto.billingStartMonth,

@@ -1210,6 +1210,74 @@ export function InstrumentsTableCard({ initialConfig }: { initialConfig?: Modula
                   )}
                 </div>
               </div>
+
+              {row.type === "CREDIT_CARD" && (
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2.5 border-t border-border-subtle/70">
+                  <label className="md:col-span-3 space-y-1">
+                    <span className="block text-[10px] font-sans text-text-tertiary">
+                      Min Principal (Rp)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={50000}
+                      value={row.minInstallmentPrincipalRp ?? 500000}
+                      onChange={(e) => {
+                        const next = [...rows];
+                        next[idx] = {
+                          ...row,
+                          minInstallmentPrincipalRp: Math.max(0, Number(e.target.value) || 0),
+                        };
+                        setRows(next);
+                      }}
+                      className="w-full bg-surface border border-border rounded px-2.5 py-1.5 font-mono text-xs text-text-primary"
+                    />
+                  </label>
+                  <label className="md:col-span-3 space-y-1">
+                    <span className="block text-[10px] font-sans text-text-tertiary">
+                      Month-1 Conversion Fee (Rp)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000}
+                      value={row.conversionAdminFeeRp ?? 25000}
+                      onChange={(e) => {
+                        const next = [...rows];
+                        next[idx] = {
+                          ...row,
+                          conversionAdminFeeRp: Math.max(0, Number(e.target.value) || 0),
+                        };
+                        setRows(next);
+                      }}
+                      className="w-full bg-surface border border-border rounded px-2.5 py-1.5 font-mono text-xs text-text-primary"
+                    />
+                  </label>
+                  <label className="md:col-span-2 space-y-1">
+                    <span className="block text-[10px] font-sans text-text-tertiary">
+                      Early Cancel Penalty (Rp)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={25000}
+                      value={row.earlyTerminationFeeRp ?? 350000}
+                      onChange={(e) => {
+                        const next = [...rows];
+                        next[idx] = {
+                          ...row,
+                          earlyTerminationFeeRp: Math.max(0, Number(e.target.value) || 0),
+                        };
+                        setRows(next);
+                      }}
+                      className="w-full bg-surface border border-border rounded px-2.5 py-1.5 font-mono text-xs text-text-primary"
+                    />
+                  </label>
+                  <div className="md:col-span-4 pb-1.5 text-[11px] font-sans text-text-tertiary">
+                    SimplePay tiers: 3-6x 0% · 12-18x 0.55%/mo + Rp 25k · 24-36x 0.65%/mo + Rp 25k · No cashback on converted plans.
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}

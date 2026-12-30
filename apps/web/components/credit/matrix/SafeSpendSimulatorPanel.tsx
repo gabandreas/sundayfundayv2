@@ -48,7 +48,7 @@ interface SafeSpendSimulatorPanelProps {
 }
 
 type SimulatorInstrument = "PAYLATER" | "CREDIT_CARD" | "SPINJAM" | "CASH";
-type RateMode = "ZERO" | "SPAYLATER_245" | "CUSTOM";
+type RateMode = "ZERO" | "SPAYLATER_245" | "PERMATA_SIMPLEPAY" | "CUSTOM";
 
 function formatMonthYear(month: number, year: number, locale: string): string {
   const dt = new Date(year, month - 1, 1);
@@ -100,6 +100,7 @@ export function SafeSpendSimulatorPanel({
   const [rateMode, setRateMode] = useState<RateMode>("ZERO");
   const [customRateInput, setCustomRateInput] = useState("2.45");
   const [includeHandlingFee, setIncludeHandlingFee] = useState(false);
+  const [includeFixedAdminFee, setIncludeFixedAdminFee] = useState(false);
   const [purchaseDate, setPurchaseDate] = useState(() => getJakartaDateParts().isoDate);
   const [holdPastCutoff, setHoldPastCutoff] = useState(false);
   const [windfallRaw, setWindfallRaw] = useState("0");
@@ -117,16 +118,56 @@ export function SafeSpendSimulatorPanel({
   const principal = parseCurrencyInput(principalRaw);
   const windfall = parseCurrencyInput(windfallRaw);
 
+  const creditCardInst = useMemo(
+    () =>
+      (studioConfig?.instrumentsTable ?? []).find(
+        (i) => i.active && i.type === "CREDIT_CARD",
+      ),
+    [studioConfig],
+  );
+  const ccTiers = useMemo(
+    () =>
+      creditCardInst?.installmentTiers ?? [
+        { tenorMonths: 3, monthlyInterestPct: 0, fixedAdminFeeRp: 0 },
+        { tenorMonths: 6, monthlyInterestPct: 0, fixedAdminFeeRp: 0 },
+        { tenorMonths: 12, monthlyInterestPct: 0.55, fixedAdminFeeRp: 25000 },
+        { tenorMonths: 18, monthlyInterestPct: 0.55, fixedAdminFeeRp: 25000 },
+        { tenorMonths: 24, monthlyInterestPct: 0.65, fixedAdminFeeRp: 25000 },
+        { tenorMonths: 36, monthlyInterestPct: 0.65, fixedAdminFeeRp: 25000 },
+      ],
+    [creditCardInst],
+  );
+  const ccMinPrincipalRp = creditCardInst?.minInstallmentPrincipalRp ?? 500000;
+  const ccAdminFeeDefaultRp = creditCardInst?.conversionAdminFeeRp ?? 25000;
+  const ccEarlyCancelFeeRp = creditCardInst?.earlyTerminationFeeRp ?? 350000;
+  const matchedCcTier = useMemo(
+    () => ccTiers.find((t) => t.tenorMonths === tenor),
+    [ccTiers, tenor],
+  );
+
   const activeRatePct = useMemo(() => {
     if (instrument === "CASH") return 0;
     if (rateMode === "ZERO") return 0;
     if (rateMode === "SPAYLATER_245") return 2.45;
+    if (rateMode === "PERMATA_SIMPLEPAY") {
+      return (
+        matchedCcTier?.monthlyInterestPct ??
+        (tenor >= 24 ? 0.65 : tenor >= 12 ? 0.55 : 0)
+      );
+    }
     const parsed = parseFloat(customRateInput.replace(",", "."));
     return Number.isFinite(parsed) && parsed > 0 ? Math.min(20, parsed) : 0;
-  }, [instrument, rateMode, customRateInput]);
+  }, [instrument, rateMode, matchedCcTier, tenor, customRateInput]);
 
   const activeFeePct =
-    instrument === "CASH" || !includeHandlingFee ? 0 : 1;
+    instrument === "CASH" || instrument === "CREDIT_CARD" || !includeHandlingFee
+      ? 0
+      : 1;
+
+  const activeFixedAdminFeeRp =
+    instrument === "CREDIT_CARD" && tenor > 1 && includeFixedAdminFee
+      ? ccAdminFeeDefaultRp
+      : 0;
 
   const copy = useMemo(() => {
     if (locale === "id") {
@@ -153,6 +194,11 @@ export function SafeSpendSimulatorPanel({
         schemeLabel: "Skema Cicilan",
         promoZero: "0% Promo",
         std245: "2,45%/bln",
+        simplePayChip: "SimplePay (0,55% / 0,65%)",
+        fixedAdminChip: "+Rp 25.000 Admin Bln 1",
+        month1AdminNote: "bln 1",
+        ccRuleNote: "Cutoff tgl 25 -> jatuh tempo tgl 11 · Admin Rp 25rb di bulan 1 · Tanpa cashback · Penalti batal dini",
+        ccMinWarn: "Nominal minimal konversi SimplePay Permata adalah",
         customRate: "Custom %",
         handlingFeeChip: "+1% Biaya Penanganan",
         costPrice: "Harga Pokok",
@@ -218,6 +264,11 @@ export function SafeSpendSimulatorPanel({
         schemeLabel: "分期费率方案",
         promoZero: "0% 免息",
         std245: "2.45%/月",
+        simplePayChip: "SimplePay (0.55% / 0.65%)",
+        fixedAdminChip: "+Rp 25.000 首期手续费",
+        month1AdminNote: "首期另计",
+        ccRuleNote: "25日出账 -> 次月11日到期 · 首期一次性手续费 Rp 25rb · 分期无返现 · 提前取消违约金",
+        ccMinWarn: "Permata SimplePay 分期最低金额为",
         customRate: "自定义 %",
         handlingFeeChip: "+1% 手续费",
         costPrice: "商品本金",
@@ -283,6 +334,11 @@ export function SafeSpendSimulatorPanel({
       schemeLabel: "Financing Scheme",
       promoZero: "0% Promo",
       std245: "2.45%/mo",
+      simplePayChip: "SimplePay (0.55% / 0.65%)",
+      fixedAdminChip: "+Rp 25,000 Mo-1 Admin",
+      month1AdminNote: "mo 1",
+      ccRuleNote: "Cutoff 25th -> due 11th · Rp 25k admin in month 1 · No cashback on converted plans · Early cancel fee",
+      ccMinWarn: "Minimum principal for Permata SimplePay conversion is",
       customRate: "Custom %",
       handlingFeeChip: "+1% Handling Fee",
       costPrice: "Item Principal",
@@ -350,6 +406,7 @@ export function SafeSpendSimulatorPanel({
         tenorMonths: instrument === "CASH" ? 1 : tenor,
         interestRateMonthlyPct: activeRatePct,
         handlingFeePct: activeFeePct,
+        fixedAdminFeeRp: activeFixedAdminFeeRp,
         purchaseDate,
         holdPastCutoff,
       });
@@ -372,6 +429,7 @@ export function SafeSpendSimulatorPanel({
     tenor,
     activeRatePct,
     activeFeePct,
+    activeFixedAdminFeeRp,
     purchaseDate,
     holdPastCutoff,
   ]);
@@ -386,19 +444,28 @@ export function SafeSpendSimulatorPanel({
   const fallbackInterestRp = Math.round(
     principal * (activeRatePct / 100) * effectiveTenor,
   );
-  const fallbackTotalPayable = principal + fallbackHandlingRp + fallbackInterestRp;
-  const fallbackMonthly =
-    Math.floor(fallbackTotalPayable / effectiveTenor) +
-    (fallbackTotalPayable % effectiveTenor > 0 ? 1 : 0);
+  const fallbackBaseTotal = principal + fallbackHandlingRp + fallbackInterestRp;
+  const fallbackBaseMonthly =
+    Math.floor(fallbackBaseTotal / effectiveTenor) +
+    (fallbackBaseTotal % effectiveTenor > 0 ? 1 : 0);
+  const fallbackFixedAdminRp = activeFixedAdminFeeRp;
+  const fallbackTotalPayable = fallbackBaseTotal + fallbackFixedAdminRp;
 
   const displayHandlingRp = cutoffAdvice?.handlingFeeRp ?? fallbackHandlingRp;
   const displayInterestRp = cutoffAdvice?.totalInterestRp ?? fallbackInterestRp;
+  const displayFixedAdminFeeRp =
+    cutoffAdvice?.fixedAdminFeeRp ?? fallbackFixedAdminRp;
   const displayFinancingCostRp =
-    cutoffAdvice?.totalFinancingCostRp ?? displayHandlingRp + displayInterestRp;
+    cutoffAdvice?.totalFinancingCostRp ??
+    displayHandlingRp + displayInterestRp + displayFixedAdminFeeRp;
   const displayTotalPayableRp =
     cutoffAdvice?.totalPayableRp ?? fallbackTotalPayable;
+  const displayBaseMonthlySlice =
+    cutoffAdvice?.monthlySliceLast ?? fallbackBaseMonthly;
   const displayMonthlySlice =
-    cutoffAdvice?.monthlySliceFirst ?? fallbackMonthly;
+    cutoffAdvice?.monthlySliceFirst ?? fallbackBaseMonthly + fallbackFixedAdminRp;
+  const displayMonthlyHeadline =
+    displayFixedAdminFeeRp > 0 ? displayBaseMonthlySlice : displayMonthlySlice;
 
   const impacts: CutoffMonthImpactDto[] = cutoffAdvice?.monthImpacts ?? [];
   const visibleImpacts = showAllMonths ? impacts : impacts.slice(0, 6);
@@ -588,11 +655,15 @@ export function SafeSpendSimulatorPanel({
       } else {
         const res = await createCardCharge({
           label: itemTitle,
-          amount: displayTotalPayableRp,
+          amount: Math.max(0, displayTotalPayableRp - displayFixedAdminFeeRp),
           chargeType: tenor > 1 ? "INSTALLMENT" : "FULL",
           category: "Planned Spend",
           tenor,
-          monthlyAmount: displayMonthlySlice,
+          monthlyAmount: tenor > 1 ? displayBaseMonthlySlice : undefined,
+          conversionAdminFeeRp:
+            displayFixedAdminFeeRp > 0 ? displayFixedAdminFeeRp : undefined,
+          billingMonth: targetM,
+          billingYear: targetY,
           transactionDate: new Date(`${purchaseDate}T12:00:00`).toISOString(),
         });
         if (!res.success) {
@@ -601,7 +672,7 @@ export function SafeSpendSimulatorPanel({
         }
         toast({
           title: copy.savedInstallmentOk,
-          description: `${itemTitle} · ${formatRupiah(displayMonthlySlice)} × ${tenor}`,
+          description: `${itemTitle} · ${formatRupiah(displayMonthlyHeadline)} × ${tenor}`,
           variant: "success",
         });
       }
@@ -726,7 +797,21 @@ export function SafeSpendSimulatorPanel({
                   <button
                     key={inst}
                     type="button"
-                    onClick={() => setInstrument(inst)}
+                    onClick={() => {
+                      setInstrument(inst);
+                      if (inst === "CREDIT_CARD") {
+                        if (rateMode === "SPAYLATER_245") {
+                          setRateMode("ZERO");
+                        }
+                        setIncludeHandlingFee(false);
+                      } else {
+                        if (rateMode === "PERMATA_SIMPLEPAY") {
+                          setRateMode("ZERO");
+                        }
+                        setIncludeFixedAdminFee(false);
+                        if (tenor > 12) setTenor(12);
+                      }
+                    }}
                     className={`py-1.5 px-2.5 rounded border text-xs font-sans transition-colors whitespace-nowrap cursor-pointer active:scale-[0.98] ${
                       instrument === inst
                         ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
@@ -744,22 +829,34 @@ export function SafeSpendSimulatorPanel({
             <label className="text-[11px] font-sans text-text-secondary block">
               {copy.tenorLabel}
             </label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {[1, 3, 6, 12].map((tVal) => (
-                <button
-                  key={tVal}
-                  type="button"
-                  disabled={instrument === "CASH"}
-                  onClick={() => setTenor(tVal)}
-                  className={`py-1.5 rounded border text-xs font-mono transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 active:scale-[0.98] ${
-                    effectiveTenor === tVal
-                      ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
-                      : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
-                  }`}
-                >
-                  {tVal}x
-                </button>
-              ))}
+            <div
+              className={`grid gap-1.5 ${
+                instrument === "CREDIT_CARD" ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-4"
+              }`}
+            >
+              {(instrument === "CREDIT_CARD" ? [1, 3, 6, 12, 18, 24] : [1, 3, 6, 12]).map(
+                (tVal) => (
+                  <button
+                    key={tVal}
+                    type="button"
+                    disabled={instrument === "CASH"}
+                    onClick={() => {
+                      setTenor(tVal);
+                      if (instrument === "CREDIT_CARD" && rateMode === "PERMATA_SIMPLEPAY") {
+                        const tier = ccTiers.find((t) => t.tenorMonths === tVal);
+                        setIncludeFixedAdminFee((tier?.fixedAdminFeeRp ?? 0) > 0);
+                      }
+                    }}
+                    className={`py-1.5 rounded border text-xs font-mono transition-colors whitespace-nowrap cursor-pointer disabled:opacity-40 active:scale-[0.98] ${
+                      effectiveTenor === tVal
+                        ? "bg-surface-active border-text-secondary text-text-primary font-semibold"
+                        : "bg-canvas border-border text-text-secondary hover:bg-surface-hover"
+                    }`}
+                  >
+                    {tVal}x
+                  </button>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -767,82 +864,138 @@ export function SafeSpendSimulatorPanel({
 
       {/* Financing Pricing Controls (Non-Cash) */}
       {instrument !== "CASH" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 rounded-md border border-border-subtle bg-surface-subtle">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-sans text-text-secondary mr-1">
-              {copy.schemeLabel}:
-            </span>
-            <button
-              type="button"
-              data-compact="true"
-              onClick={() => {
-                setRateMode("ZERO");
-                setIncludeHandlingFee(false);
-              }}
-              className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
-                rateMode === "ZERO"
-                  ? "bg-accent/15 text-accent border-accent/40 font-medium"
-                  : "bg-surface text-text-secondary border-border hover:text-text-primary"
-              }`}
-            >
-              {copy.promoZero}
-            </button>
-            <button
-              type="button"
-              data-compact="true"
-              onClick={() => {
-                setRateMode("SPAYLATER_245");
-                setIncludeHandlingFee(true);
-              }}
-              className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
-                rateMode === "SPAYLATER_245"
-                  ? "bg-accent/15 text-accent border-accent/40 font-medium"
-                  : "bg-surface text-text-secondary border-border hover:text-text-primary"
-              }`}
-            >
-              {copy.std245}
-            </button>
-            <button
-              type="button"
-              data-compact="true"
-              onClick={() => setRateMode("CUSTOM")}
-              className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
-                rateMode === "CUSTOM"
-                  ? "bg-accent/15 text-accent border-accent/40 font-medium"
-                  : "bg-surface text-text-secondary border-border hover:text-text-primary"
-              }`}
-            >
-              {copy.customRate}
-            </button>
-            {rateMode === "CUSTOM" && (
-              <div className="inline-flex items-center gap-1 ml-1">
-                <input
-                  type="number"
-                  min={0}
-                  max={20}
-                  step="0.05"
-                  value={customRateInput}
-                  onChange={(e) => setCustomRateInput(e.target.value)}
-                  className="w-16 bg-canvas border border-border rounded px-2 py-1 text-xs font-mono tabular-nums text-text-primary"
-                  aria-label={copy.customRate}
-                />
-                <span className="text-[11px] font-sans text-text-tertiary">%</span>
-              </div>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 rounded-md border border-border-subtle bg-surface-subtle">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-sans text-text-secondary mr-1">
+                {copy.schemeLabel}:
+              </span>
+              <button
+                type="button"
+                data-compact="true"
+                onClick={() => {
+                  setRateMode("ZERO");
+                  setIncludeHandlingFee(false);
+                  setIncludeFixedAdminFee(false);
+                }}
+                className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
+                  rateMode === "ZERO"
+                    ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                    : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                }`}
+              >
+                {copy.promoZero}
+              </button>
+              {instrument === "CREDIT_CARD" ? (
+                <button
+                  type="button"
+                  data-compact="true"
+                  onClick={() => {
+                    setRateMode("PERMATA_SIMPLEPAY");
+                    setIncludeHandlingFee(false);
+                    const tier = ccTiers.find((t) => t.tenorMonths === tenor);
+                    setIncludeFixedAdminFee(
+                      tenor > 1 && ((tier?.fixedAdminFeeRp ?? 0) > 0 || tenor >= 12),
+                    );
+                  }}
+                  className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
+                    rateMode === "PERMATA_SIMPLEPAY"
+                      ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                      : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                  }`}
+                >
+                  {copy.simplePayChip}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-compact="true"
+                  onClick={() => {
+                    setRateMode("SPAYLATER_245");
+                    setIncludeHandlingFee(true);
+                  }}
+                  className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
+                    rateMode === "SPAYLATER_245"
+                      ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                      : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                  }`}
+                >
+                  {copy.std245}
+                </button>
+              )}
+              <button
+                type="button"
+                data-compact="true"
+                onClick={() => setRateMode("CUSTOM")}
+                className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
+                  rateMode === "CUSTOM"
+                    ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                    : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                }`}
+              >
+                {copy.customRate}
+              </button>
+              {rateMode === "CUSTOM" && (
+                <div className="inline-flex items-center gap-1 ml-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={20}
+                    step="0.05"
+                    value={customRateInput}
+                    onChange={(e) => setCustomRateInput(e.target.value)}
+                    className="w-16 bg-canvas border border-border rounded px-2 py-1 text-xs font-mono tabular-nums text-text-primary"
+                    aria-label={copy.customRate}
+                  />
+                  <span className="text-[11px] font-sans text-text-tertiary">%</span>
+                </div>
+              )}
+            </div>
+
+            {instrument === "CREDIT_CARD" ? (
+              tenor > 1 && (
+                <button
+                  type="button"
+                  data-compact="true"
+                  onClick={() => setIncludeFixedAdminFee((prev) => !prev)}
+                  className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
+                    includeFixedAdminFee
+                      ? "erp-callout-caution text-caution font-medium"
+                      : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                  }`}
+                >
+                  {copy.fixedAdminChip}
+                </button>
+              )
+            ) : (
+              <button
+                type="button"
+                data-compact="true"
+                onClick={() => setIncludeHandlingFee((prev) => !prev)}
+                className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
+                  includeHandlingFee
+                    ? "erp-callout-caution text-caution font-medium"
+                    : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                }`}
+              >
+                {copy.handlingFeeChip}
+              </button>
             )}
           </div>
 
-          <button
-            type="button"
-            data-compact="true"
-            onClick={() => setIncludeHandlingFee((prev) => !prev)}
-            className={`px-2.5 py-1 rounded border text-[11px] font-sans transition-colors cursor-pointer ${
-              includeHandlingFee
-                ? "erp-callout-caution text-caution font-medium"
-                : "bg-surface text-text-secondary border-border hover:text-text-primary"
-            }`}
-          >
-            {copy.handlingFeeChip}
-          </button>
+          {instrument === "CREDIT_CARD" && tenor > 1 && (
+            <div
+              className={`px-3 py-1.5 rounded border text-[11px] font-sans ${
+                principal > 0 && principal < ccMinPrincipalRp
+                  ? "erp-callout-caution text-caution"
+                  : "border-border-subtle bg-canvas text-text-tertiary"
+              }`}
+            >
+              {principal > 0 && principal < ccMinPrincipalRp
+                ? `${copy.ccMinWarn} ${formatRp(ccMinPrincipalRp)}.`
+                : `${copy.ccRuleNote} ${formatRp(ccEarlyCancelFeeRp)}.`}
+            </div>
+          )}
         </div>
       )}
 
@@ -883,11 +1036,16 @@ export function SafeSpendSimulatorPanel({
             {copy.costMonthly}
           </span>
           <span className="text-base font-mono font-bold tabular-nums text-accent">
-            {formatRp(displayMonthlySlice)}{" "}
+            {formatRp(displayMonthlyHeadline)}{" "}
             <span className="text-[11px] font-sans font-normal text-text-tertiary">
               × {effectiveTenor}
             </span>
           </span>
+          {displayFixedAdminFeeRp > 0 && (
+            <span className="block text-[10px] font-mono tabular-nums text-caution">
+              +{formatRp(displayFixedAdminFeeRp)} {copy.month1AdminNote}
+            </span>
+          )}
         </div>
       </div>
 

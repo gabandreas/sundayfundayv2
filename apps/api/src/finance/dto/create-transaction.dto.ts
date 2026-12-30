@@ -72,6 +72,12 @@ export class CreateTransactionDto {
   handlingFeePct?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(10000000)
+  conversionAdminFeeRp?: number;
+
+  @IsOptional()
   @IsBoolean()
   holdPastCutoff?: boolean;
 

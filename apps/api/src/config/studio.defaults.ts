@@ -61,6 +61,23 @@ export interface PaycycleFormulaConfig {
   sinkingFunds: SinkingFundConfigRow[];
 }
 
+export interface InstallmentTierRule {
+  tenorMonths: number;
+  monthlyInterestPct: number;
+  fixedAdminFeeRp: number;
+  handlingFeePct?: number;
+  label?: string;
+}
+
+export const DEFAULT_PERMATA_SIMPLEPAY_TIERS: InstallmentTierRule[] = [
+  { tenorMonths: 3, monthlyInterestPct: 0, fixedAdminFeeRp: 0, label: '0% Promo' },
+  { tenorMonths: 6, monthlyInterestPct: 0, fixedAdminFeeRp: 0, label: '0% Promo' },
+  { tenorMonths: 12, monthlyInterestPct: 0.55, fixedAdminFeeRp: 25_000, label: 'SimplePay 12m' },
+  { tenorMonths: 18, monthlyInterestPct: 0.55, fixedAdminFeeRp: 25_000, label: 'SimplePay 18m' },
+  { tenorMonths: 24, monthlyInterestPct: 0.65, fixedAdminFeeRp: 25_000, label: 'SimplePay 24m' },
+  { tenorMonths: 36, monthlyInterestPct: 0.65, fixedAdminFeeRp: 25_000, label: 'SimplePay 36m' },
+];
+
 export interface InstrumentConfigRow {
   id: string;
   name: string;
@@ -75,6 +92,11 @@ export interface InstrumentConfigRow {
   dueShiftRule?: 'EXACT_DAY' | 'SHIFT_PREVIOUS_FRIDAY' | string;
   monthlyInterestPct: number;
   adminFeePct: number;
+  minInstallmentPrincipalRp?: number;
+  conversionAdminFeeRp?: number;
+  earlyTerminationFeeRp?: number;
+  forfeitsRewardsOnInstallment?: boolean;
+  installmentTiers?: InstallmentTierRule[];
   creditLimitRp: number;
   utilizationWarnPct: number;
   lateFeeRule: string;
@@ -582,7 +604,7 @@ export function buildDefaultStudioConfig(
           },
           {
             id: 'inst_permata_cc',
-            name: 'Bank Permata Credit Card',
+            name: 'Bank Permata Cashback Card',
             type: 'CREDIT_CARD',
             cutoffDay: legacyConfig?.creditStatementDay ?? 25,
             cutoffFormula: String(legacyConfig?.creditStatementDay ?? 25),
@@ -594,6 +616,11 @@ export function buildDefaultStudioConfig(
             dueShiftRule: 'SHIFT_PREVIOUS_FRIDAY',
             monthlyInterestPct: 1.75,
             adminFeePct: 0,
+            minInstallmentPrincipalRp: 500_000,
+            conversionAdminFeeRp: 25_000,
+            earlyTerminationFeeRp: 350_000,
+            forfeitsRewardsOnInstallment: true,
+            installmentTiers: DEFAULT_PERMATA_SIMPLEPAY_TIERS,
             creditLimitRp: legacyConfig?.creditLimit ?? 7_000_000,
             utilizationWarnPct: 40,
             lateFeeRule:
@@ -1015,6 +1042,26 @@ export function resolveStudioConfig(
                   ? row.postCutoffOffsetMonths
                   : 2,
               dueShiftRule: row.dueShiftRule ?? 'SHIFT_PREVIOUS_FRIDAY',
+              minInstallmentPrincipalRp:
+                typeof row.minInstallmentPrincipalRp === 'number'
+                  ? row.minInstallmentPrincipalRp
+                  : 500_000,
+              conversionAdminFeeRp:
+                typeof row.conversionAdminFeeRp === 'number'
+                  ? row.conversionAdminFeeRp
+                  : 25_000,
+              earlyTerminationFeeRp:
+                typeof row.earlyTerminationFeeRp === 'number'
+                  ? row.earlyTerminationFeeRp
+                  : 350_000,
+              forfeitsRewardsOnInstallment:
+                typeof row.forfeitsRewardsOnInstallment === 'boolean'
+                  ? row.forfeitsRewardsOnInstallment
+                  : true,
+              installmentTiers:
+                Array.isArray(row.installmentTiers) && row.installmentTiers.length > 0
+                  ? row.installmentTiers
+                  : DEFAULT_PERMATA_SIMPLEPAY_TIERS,
             };
           }
           return {

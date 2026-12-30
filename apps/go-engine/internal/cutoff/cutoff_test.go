@@ -314,3 +314,66 @@ func TestMultiMonthAffordabilityAndSafeDateFinder(t *testing.T) {
 		t.Fatalf("expected SAFE on 2027-01-16 (FEB '27) with empty safe date, got %+v", resSafe)
 	}
 }
+
+func TestPermataSimplePayInstallmentRulesAndMonth1AdminFee(t *testing.T) {
+	ctx := []CutoffMonthSnapshot{
+		{Month: 2, Year: 2027, Label: "FEB '27", NetIncomeRp: 5866000, ExistingObligationsRp: 3119045, EssentialLivingRp: 1500000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 0},
+		{Month: 3, Year: 2027, Label: "MAR '27", NetIncomeRp: 5891000, ExistingObligationsRp: 1837207, EssentialLivingRp: 1500000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 1018793},
+		{Month: 4, Year: 2027, Label: "APR '27", NetIncomeRp: 5766000, ExistingObligationsRp: 1246563, EssentialLivingRp: 1500000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 1484437},
+		{Month: 5, Year: 2027, Label: "MAY '27", NetIncomeRp: 5916000, ExistingObligationsRp: 754740, EssentialLivingRp: 1500000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2126260},
+		{Month: 6, Year: 2027, Label: "JUN '27", NetIncomeRp: 5891000, ExistingObligationsRp: 703833, EssentialLivingRp: 1500000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2152167},
+		{Month: 7, Year: 2027, Label: "JUL '27", NetIncomeRp: 5841000, ExistingObligationsRp: 489634, EssentialLivingRp: 1500000, SavingsTargetRp: 1000000, CurrentSelfRewardRp: 2316366},
+	}
+
+	res := SimulateCutoff(CutoffRequest{
+		Instrument:             InstrumentCreditCard,
+		AmountMode:             AmountModePrincipalSplit,
+		PrincipalAmount:        600000,
+		TenorMonths:            12,
+		PurchaseDate:           "2026-12-28",
+		InterestRateMonthlyPct: 0.55,
+		FixedAdminFeeRp:        25000,
+		MonthlyContext:         ctx,
+	})
+
+	if !res.CrossedCutoff || res.CutoffDay != 25 || res.StartPeriodMonth != 2 || res.StartPeriodYear != 2027 || res.FirstDueDateIso != "2027-02-11" {
+		t.Fatalf("unexpected SimplePay routing: %+v", res)
+	}
+	if res.EndPeriodMonth != 1 || res.EndPeriodYear != 2028 {
+		t.Fatalf("expected EndPeriod 01/2028, got %02d/%d", res.EndPeriodMonth, res.EndPeriodYear)
+	}
+	if res.TotalPrincipal != 600000 || res.HandlingFeeRp != 0 || res.TotalInterestRp != 39600 || res.FixedAdminFeeRp != 25000 || res.TotalFinancingCostRp != 64600 || res.TotalPayableRp != 664600 {
+		t.Fatalf("unexpected SimplePay pricing: %+v", res)
+	}
+	if res.MonthlySliceFirst != 78300 || res.MonthlySliceLast != 53300 {
+		t.Fatalf("expected first=78300 last=53300, got first=%d last=%d", res.MonthlySliceFirst, res.MonthlySliceLast)
+	}
+	var sum int64
+	for i, sl := range res.Slices {
+		sum += sl.Amount
+		if i == 0 && sl.Amount != 78300 {
+			t.Fatalf("expected slice[0] == 78300, got %d", sl.Amount)
+		}
+		if i > 0 && sl.Amount != 53300 {
+			t.Fatalf("expected slice[%d] == 53300, got %d", i, sl.Amount)
+		}
+	}
+	if sum != 664600 {
+		t.Fatalf("expected sum(Slices) == 664600, got %d", sum)
+	}
+	if len(res.MonthImpacts) != 12 || res.MonthImpacts[0].SliceAmountRp != 78300 || res.MonthImpacts[1].SliceAmountRp != 53300 {
+		t.Fatalf("expected MonthImpacts[0]=78300 and [1]=53300, got %+v", res.MonthImpacts)
+	}
+
+	cashRes := SimulateCutoff(CutoffRequest{
+		Instrument:      InstrumentCash,
+		AmountMode:      AmountModePrincipalSplit,
+		PrincipalAmount: 600000,
+		TenorMonths:     1,
+		PurchaseDate:    "2026-12-28",
+		FixedAdminFeeRp: 25000,
+	})
+	if cashRes.FixedAdminFeeRp != 0 || cashRes.TotalFinancingCostRp != 0 || cashRes.TotalPayableRp != 600000 {
+		t.Fatalf("expected CASH to force FixedAdminFeeRp=0, got %+v", cashRes)
+	}
+}

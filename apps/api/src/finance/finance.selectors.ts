@@ -853,6 +853,7 @@ export class FinanceSelectors {
       tenorMonths?: number;
       interestRateMonthlyPct?: number;
       handlingFeePct?: number;
+      fixedAdminFeeRp?: number;
       purchaseDate?: string;
       dueDayOverride?: number;
       holdPastCutoff?: boolean;
@@ -907,6 +908,7 @@ export class FinanceSelectors {
       tenorMonths: dto.tenorMonths ?? 1,
       interestRateMonthlyPct: dto.interestRateMonthlyPct,
       handlingFeePct: dto.handlingFeePct,
+      fixedAdminFeeRp: dto.fixedAdminFeeRp,
       purchaseDate: dto.purchaseDate,
       holdPastCutoff: dto.holdPastCutoff,
       startMonthOverride: dto.startMonthOverride,
@@ -1024,6 +1026,7 @@ export class FinanceSelectors {
       tenorMonths: dto.tenorMonths ?? 1,
       interestRateMonthlyPct: dto.interestRateMonthlyPct,
       handlingFeePct: dto.handlingFeePct,
+      fixedAdminFeeRp: dto.fixedAdminFeeRp,
       purchaseDate: dto.purchaseDate,
       holdPastCutoff: dto.holdPastCutoff,
       startMonthOverride: dto.startMonthOverride,

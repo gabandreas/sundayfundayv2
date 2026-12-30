@@ -40,6 +40,18 @@ export class CreateCreditCardTransactionDto {
   @IsOptional()
   tenor?: number;
 
+  @IsNumber()
+  @Min(0)
+  @Max(20)
+  @IsOptional()
+  interestRateMonthlyPct?: number;
+
+  @IsNumber()
+  @Min(0)
+  @Max(10000000)
+  @IsOptional()
+  conversionAdminFeeRp?: number;
+
   @IsString()
   @IsOptional()
   category?: string;

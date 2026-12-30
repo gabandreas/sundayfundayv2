@@ -67,6 +67,7 @@ type CutoffRequest struct {
 	TenorMonths              int                   `json:"tenorMonths"`
 	InterestRateMonthlyPct   float64               `json:"interestRateMonthlyPct,omitempty"`
 	HandlingFeePct           float64               `json:"handlingFeePct,omitempty"`
+	FixedAdminFeeRp          int64                 `json:"fixedAdminFeeRp,omitempty"`
 	PurchaseDate             string                `json:"purchaseDate"` // YYYY-MM-DD
 	DueDayOverride           int                   `json:"dueDayOverride"`
 	CutoffFormula            string                `json:"cutoffFormula,omitempty"`
@@ -108,6 +109,7 @@ type CutoffResult struct {
 	HandlingFeePct             float64             `json:"handlingFeePct"`
 	HandlingFeeRp              int64               `json:"handlingFeeRp"`
 	TotalInterestRp            int64               `json:"totalInterestRp"`
+	FixedAdminFeeRp            int64               `json:"fixedAdminFeeRp"`
 	TotalFinancingCostRp       int64               `json:"totalFinancingCostRp"`
 	TotalPayableRp             int64               `json:"totalPayableRp"`
 	MonthlySliceFirst          int64               `json:"monthlySliceFirst"`
@@ -240,7 +242,7 @@ func roundHalfUp(v float64) int64 {
 	return int64(math.Floor(v + 0.5))
 }
 
-func ComputeInstallmentPricing(principal int64, monthly int64, tenor int, mode AmountMode, inst Instrument, rateMonthlyPct float64, handlingFeePct float64) ([]int64, int64, float64, float64, int64, int64, int64, int64) {
+func ComputeInstallmentPricing(principal int64, monthly int64, tenor int, mode AmountMode, inst Instrument, rateMonthlyPct float64, handlingFeePct float64, fixedAdminFeeRp int64) ([]int64, int64, float64, float64, int64, int64, int64, int64, int64) {
 	if tenor < 1 {
 		tenor = 1
 	}
@@ -260,19 +262,27 @@ func ComputeInstallmentPricing(principal int64, monthly int64, tenor int, mode A
 	}
 	fee = math.Round(fee*100) / 100
 
+	fixedFee := fixedAdminFeeRp
+	if fixedFee < 0 {
+		fixedFee = 0
+	} else if fixedFee > 10000000 {
+		fixedFee = 10000000
+	}
+
 	if inst == InstrumentCash {
 		rate = 0
 		fee = 0
+		fixedFee = 0
 	}
 
 	if mode == AmountModeFixedMonthly && monthly > 0 {
 		slices, basePrincipal := ComputeSlices(principal, monthly, tenor, mode)
-		return slices, basePrincipal, 0, 0, 0, 0, 0, basePrincipal
+		return slices, basePrincipal, 0, 0, 0, 0, 0, 0, basePrincipal
 	}
 
 	if principal <= 0 && monthly > 0 {
 		slices, basePrincipal := ComputeSlices(0, monthly, tenor, mode)
-		return slices, basePrincipal, 0, 0, 0, 0, 0, basePrincipal
+		return slices, basePrincipal, 0, 0, 0, 0, 0, 0, basePrincipal
 	}
 
 	basePrincipal := principal
@@ -281,10 +291,14 @@ func ComputeInstallmentPricing(principal int64, monthly int64, tenor int, mode A
 	}
 	handlingFeeRp := roundHalfUp(float64(basePrincipal) * (fee / 100.0))
 	totalInterestRp := roundHalfUp(float64(basePrincipal) * (rate / 100.0) * float64(tenor))
-	totalFinancingCostRp := handlingFeeRp + totalInterestRp
+	baseTotal := basePrincipal + handlingFeeRp + totalInterestRp
+	slices, _ := ComputeSlices(baseTotal, monthly, tenor, AmountModePrincipalSplit)
+	if fixedFee > 0 && len(slices) > 0 {
+		slices[0] += fixedFee
+	}
+	totalFinancingCostRp := handlingFeeRp + totalInterestRp + fixedFee
 	totalPayableRp := basePrincipal + totalFinancingCostRp
-	slices, _ := ComputeSlices(totalPayableRp, monthly, tenor, AmountModePrincipalSplit)
-	return slices, basePrincipal, rate, fee, handlingFeeRp, totalInterestRp, totalFinancingCostRp, totalPayableRp
+	return slices, basePrincipal, rate, fee, handlingFeeRp, totalInterestRp, fixedFee, totalFinancingCostRp, totalPayableRp
 }
 
 func evalImpactsForStart(
@@ -515,7 +529,7 @@ func SimulateCutoff(req CutoffRequest) CutoffResult {
 		}
 	}
 
-	rawAmounts, totalPrincipal, effRate, effFee, handlingFeeRp, totalInterestRp, totalFinancingCostRp, totalPayableRp := ComputeInstallmentPricing(
+	rawAmounts, totalPrincipal, effRate, effFee, handlingFeeRp, totalInterestRp, effFixedAdminFeeRp, totalFinancingCostRp, totalPayableRp := ComputeInstallmentPricing(
 		req.PrincipalAmount,
 		req.MonthlyAmount,
 		tenor,
@@ -523,6 +537,7 @@ func SimulateCutoff(req CutoffRequest) CutoffResult {
 		inst,
 		req.InterestRateMonthlyPct,
 		req.HandlingFeePct,
+		req.FixedAdminFeeRp,
 	)
 	firstSlice := rawAmounts[0]
 	lastSlice := rawAmounts[tenor-1]
@@ -866,6 +881,7 @@ func SimulateCutoff(req CutoffRequest) CutoffResult {
 		HandlingFeePct:             effFee,
 		HandlingFeeRp:              handlingFeeRp,
 		TotalInterestRp:            totalInterestRp,
+		FixedAdminFeeRp:            effFixedAdminFeeRp,
 		TotalFinancingCostRp:       totalFinancingCostRp,
 		TotalPayableRp:             totalPayableRp,
 		MonthlySliceFirst:          firstSlice,

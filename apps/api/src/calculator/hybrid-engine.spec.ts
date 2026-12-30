@@ -1028,4 +1028,62 @@ describe('Hybrid Engine (Go <-> TypeScript Parity & Financial Precision)', () =>
 
     bridge.onModuleDestroy();
   });
+
+  it('supports Permata SimplePay month-1 fixed admin fee and official tier defaults with Go <-> TS parity', async () => {
+    const bridge = new GoBridgeService();
+    const monthlyContext = [
+      { month: 2, year: 2027, label: "FEB '27", netIncomeRp: 5866000, existingObligationsRp: 3119045, essentialLivingRp: 1500000, savingsTargetRp: 1000000, currentSelfRewardRp: 0 },
+      { month: 3, year: 2027, label: "MAR '27", netIncomeRp: 5891000, existingObligationsRp: 1837207, essentialLivingRp: 1500000, savingsTargetRp: 1000000, currentSelfRewardRp: 1018793 },
+      { month: 4, year: 2027, label: "APR '27", netIncomeRp: 5766000, existingObligationsRp: 1246563, essentialLivingRp: 1500000, savingsTargetRp: 1000000, currentSelfRewardRp: 1484437 },
+      { month: 5, year: 2027, label: "MAY '27", netIncomeRp: 5916000, existingObligationsRp: 754740, essentialLivingRp: 1500000, savingsTargetRp: 1000000, currentSelfRewardRp: 2126260 },
+      { month: 6, year: 2027, label: "JUN '27", netIncomeRp: 5891000, existingObligationsRp: 703833, essentialLivingRp: 1500000, savingsTargetRp: 1000000, currentSelfRewardRp: 2152167 },
+      { month: 7, year: 2027, label: "JUL '27", netIncomeRp: 5841000, existingObligationsRp: 489634, essentialLivingRp: 1500000, savingsTargetRp: 1000000, currentSelfRewardRp: 2316366 },
+    ];
+    const req = {
+      instrument: 'CREDIT_CARD' as const,
+      amountMode: 'PRINCIPAL_SPLIT' as const,
+      principalAmount: 600000,
+      tenorMonths: 12,
+      purchaseDate: '2026-12-28',
+      interestRateMonthlyPct: 0.55,
+      fixedAdminFeeRp: 25000,
+      monthlyContext,
+    };
+
+    const tsRes = simulateCutoffTs(req as any) as any;
+    expect(tsRes.crossedCutoff).toBe(true);
+    expect(tsRes.startPeriodMonth).toBe(2);
+    expect(tsRes.startPeriodYear).toBe(2027);
+    expect(tsRes.endPeriodMonth).toBe(1);
+    expect(tsRes.endPeriodYear).toBe(2028);
+    expect(tsRes.totalInterestRp).toBe(39600);
+    expect(tsRes.fixedAdminFeeRp).toBe(25000);
+    expect(tsRes.totalFinancingCostRp).toBe(64600);
+    expect(tsRes.totalPayableRp).toBe(664600);
+    expect(tsRes.monthlySliceFirst).toBe(78300);
+    expect(tsRes.monthlySliceLast).toBe(53300);
+    expect(tsRes.slices[0].amount).toBe(78300);
+    expect(tsRes.slices[1].amount).toBe(53300);
+    expect(tsRes.monthImpacts[0].sliceAmountRp).toBe(78300);
+    expect(tsRes.monthImpacts[1].sliceAmountRp).toBe(53300);
+
+    const { engineSource: _src, ...goClean } = await bridge.simulateCutoff(req as any);
+    expect(goClean).toEqual(tsRes);
+
+    const studio = resolveStudioConfig(1, {}, {});
+    const ccInst = studio.instrumentsTable.find((i) => i.id === 'inst_permata_cc') as any;
+    expect(ccInst).toBeDefined();
+    expect(ccInst.minInstallmentPrincipalRp).toBe(500000);
+    expect(ccInst.conversionAdminFeeRp).toBe(25000);
+    expect(ccInst.earlyTerminationFeeRp).toBe(350000);
+    expect(ccInst.forfeitsRewardsOnInstallment).toBe(true);
+    expect(ccInst.installmentTiers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ tenorMonths: 12, monthlyInterestPct: 0.55, fixedAdminFeeRp: 25000 }),
+        expect.objectContaining({ tenorMonths: 24, monthlyInterestPct: 0.65, fixedAdminFeeRp: 25000 }),
+      ]),
+    );
+
+    bridge.onModuleDestroy();
+  });
 });

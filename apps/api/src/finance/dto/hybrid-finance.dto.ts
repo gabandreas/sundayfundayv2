@@ -55,6 +55,12 @@ export class SimulateCutoffDto {
   handlingFeePct?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(10000000)
+  fixedAdminFeeRp?: number;
+
+  @IsOptional()
   @IsString()
   purchaseDate?: string;
 

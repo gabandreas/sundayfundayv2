@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-27T02:00:32.709Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-30T04:14:40.849Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -21,19 +21,19 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
 | 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.505.304 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.671.621 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.447.859 | Rp 858.141 | Rp 0 | Rp 0 | Rp 641.859 | 2026-12-28 |
-| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 3.076.678 | Rp 1.500.000 | Rp 754.322 | Rp 0 | Rp 0 | 2027-01-27 |
-| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.794.841 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.061.159 | Rp 0 | 2027-02-26 |
-| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 1.220.874 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.510.126 | Rp 0 | 2027-03-29 |
-| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 729.051 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.151.949 | Rp 0 | 2027-04-27 |
-| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 678.145 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.177.855 | Rp 0 | 2027-05-27 |
-| 07/2027 | DRAFT | NO | Rp 5.841.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.316.366 | Rp 0 | 2027-06-29 |
-| 08/2027 | DRAFT | NO | Rp 5.941.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.416.366 | Rp 0 | 2027-07-27 |
-| 09/2027 | DRAFT | NO | Rp 5.916.000 | Rp 489.634 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.391.366 | Rp 0 | 2027-08-27 |
-| 10/2027 | DRAFT | NO | Rp 5.916.000 | Rp 367.530 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.513.470 | Rp 0 | 2027-09-28 |
-| 11/2027 | DRAFT | NO | Rp 5.941.000 | Rp 367.530 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.538.470 | Rp 0 | 2027-10-27 |
-| 12/2027 | DRAFT | NO | Rp 5.916.000 | Rp 367.530 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.513.470 | Rp 0 | 2027-11-29 |
-| 01/2028 | DRAFT | NO | Rp 5.941.000 | Rp 170.940 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.735.060 | Rp 0 | 2027-12-28 |
+| 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.490.226 | Rp 815.774 | Rp 0 | Rp 0 | Rp 684.226 | 2026-12-28 |
+| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 3.197.345 | Rp 1.500.000 | Rp 633.655 | Rp 0 | Rp 0 | 2027-01-27 |
+| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.890.507 | Rp 1.500.000 | Rp 1.000.000 | Rp 965.493 | Rp 0 | 2027-02-26 |
+| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 1.299.863 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.431.137 | Rp 0 | 2027-03-29 |
+| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 808.040 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.072.960 | Rp 0 | 2027-04-27 |
+| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 757.133 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.098.867 | Rp 0 | 2027-05-27 |
+| 07/2027 | DRAFT | NO | Rp 5.841.000 | Rp 542.934 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.263.066 | Rp 0 | 2027-06-29 |
+| 08/2027 | DRAFT | NO | Rp 5.941.000 | Rp 542.934 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.363.066 | Rp 0 | 2027-07-27 |
+| 09/2027 | DRAFT | NO | Rp 5.916.000 | Rp 542.934 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.338.066 | Rp 0 | 2027-08-27 |
+| 10/2027 | DRAFT | NO | Rp 5.916.000 | Rp 420.830 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.460.170 | Rp 0 | 2027-09-28 |
+| 11/2027 | DRAFT | NO | Rp 5.941.000 | Rp 420.830 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.485.170 | Rp 0 | 2027-10-27 |
+| 12/2027 | DRAFT | NO | Rp 5.916.000 | Rp 420.830 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.460.170 | Rp 0 | 2027-11-29 |
+| 01/2028 | DRAFT | NO | Rp 5.941.000 | Rp 224.240 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.681.760 | Rp 0 | 2027-12-28 |
 | 10/2028 | DRAFT | NO | Rp 5.966.000 | Rp 170.940 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.760.060 | Rp 0 | 2028-09-27 |
 | 11/2028 | DRAFT | NO | Rp 5.891.000 | Rp 170.940 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.685.060 | Rp 0 | 2028-10-27 |
 | 12/2028 | DRAFT | NO | Rp 5.966.000 | Rp 170.940 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.760.060 | Rp 0 | 2028-11-28 |
@@ -48,13 +48,13 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
 | DEC '26 (12/2026) | Rp 3.299.419 | Rp 704.196 | Rp 1.246.689 | Rp 5.250.304 |
-| JAN '27 (1/2027) | Rp 2.568.043 | Rp 1.209.846 | Rp 669.970 | Rp 4.447.859 |
-| FEB '27 (2/2027) | Rp 1.731.822 | Rp 822.846 | Rp 522.010 | Rp 3.076.678 |
-| MAR '27 (3/2027) | Rp 971.995 | Rp 822.846 | Rp 0 | Rp 1.794.841 |
-| APR '27 (4/2027) | Rp 414.740 | Rp 806.134 | Rp 0 | Rp 1.220.874 |
-| MAY '27 (5/2027) | Rp 239.417 | Rp 489.634 | Rp 0 | Rp 729.051 |
-| JUN '27 (6/2027) | Rp 188.511 | Rp 489.634 | Rp 0 | Rp 678.145 |
-| JUL '27 (7/2027) | Rp 0 | Rp 489.634 | Rp 0 | Rp 489.634 |
+| JAN '27 (1/2027) | Rp 2.610.410 | Rp 1.209.846 | Rp 669.970 | Rp 4.490.226 |
+| FEB '27 (2/2027) | Rp 1.774.189 | Rp 901.146 | Rp 522.010 | Rp 3.197.345 |
+| MAR '27 (3/2027) | Rp 1.014.361 | Rp 876.146 | Rp 0 | Rp 1.890.507 |
+| APR '27 (4/2027) | Rp 440.429 | Rp 859.434 | Rp 0 | Rp 1.299.863 |
+| MAY '27 (5/2027) | Rp 265.106 | Rp 542.934 | Rp 0 | Rp 808.040 |
+| JUN '27 (6/2027) | Rp 214.199 | Rp 542.934 | Rp 0 | Rp 757.133 |
+| JUL '27 (7/2027) | Rp 0 | Rp 542.934 | Rp 0 | Rp 542.934 |
 
 ## Itemized Liability Sub-Ledger (`LiabilityLineItem`)
 
@@ -120,6 +120,8 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1349 | JAN '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (1/6) | SPayLater | 1/6 | Rp 67.297 | NO |
 | 1355 | JAN '27 | PAYLATER | Vape Cartridge & Liquid (Dec 25) (1/3) | SPayLater | 1/3 | Rp 53.675 | NO |
 | 1358 | JAN '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (1/6) | SPayLater | 1/6 | Rp 62.881 | NO |
+| 1364 | JAN '27 | PAYLATER | Gelang Project Ninety Seven (1/3) | Shopee SPayLater | 1/3 | Rp 16.678 | NO |
+| 1367 | JAN '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (1/6) | Shopee SPayLater | 1/6 | Rp 25.689 | NO |
 | 16 | FEB '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 681.764 | NO |
 | 17 | FEB '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 3/3 | Rp 159.904 | NO |
 | 27 | FEB '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 3/3 | Rp 30.666 | NO |
@@ -141,6 +143,8 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1350 | FEB '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (2/6) | SPayLater | 2/6 | Rp 67.297 | NO |
 | 1356 | FEB '27 | PAYLATER | Vape Cartridge & Liquid (Dec 25) (2/3) | SPayLater | 2/3 | Rp 53.675 | NO |
 | 1359 | FEB '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (2/6) | SPayLater | 2/6 | Rp 62.881 | NO |
+| 1365 | FEB '27 | PAYLATER | Gelang Project Ninety Seven (2/3) | Shopee SPayLater | 2/3 | Rp 16.678 | NO |
+| 1368 | FEB '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (2/6) | Shopee SPayLater | 2/6 | Rp 25.689 | NO |
 | 18 | MAR '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 294.881 | NO |
 | 1314 | MAR '27 | PAYLATER | Gelang TUTU & CO (3/3) | SPayLater | 3/3 | Rp 13.860 | NO |
 | 1320 | MAR '27 | PAYLATER | Ryusei Boxer (3/3) | SPayLater | 3/3 | Rp 33.999 | NO |
@@ -153,21 +157,26 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1351 | MAR '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (3/6) | SPayLater | 3/6 | Rp 67.297 | NO |
 | 1357 | MAR '27 | PAYLATER | Vape Cartridge & Liquid (Dec 25) (3/3) | SPayLater | 3/3 | Rp 53.675 | NO |
 | 1360 | MAR '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (3/6) | SPayLater | 3/6 | Rp 62.881 | NO |
+| 1366 | MAR '27 | PAYLATER | Gelang Project Ninety Seven (3/3) | Shopee SPayLater | 3/3 | Rp 16.677 | NO |
+| 1369 | MAR '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (3/6) | Shopee SPayLater | 3/6 | Rp 25.689 | NO |
 | 19 | APR '27 | PAYLATER | SPayLater Baseline Tail Installment | SPayLater | 1/1 | Rp 175.319 | NO |
 | 1327 | APR '27 | PAYLATER | Hush Puppies Polo (4/6) | SPayLater | 4/6 | Rp 25.969 | NO |
 | 1337 | APR '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (5/6) | SPayLater | 5/6 | Rp 50.911 | NO |
 | 1346 | APR '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (4/6) | SPayLater | 4/6 | Rp 32.364 | NO |
 | 1352 | APR '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (4/6) | SPayLater | 4/6 | Rp 67.297 | NO |
 | 1361 | APR '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (4/6) | SPayLater | 4/6 | Rp 62.880 | NO |
+| 1370 | APR '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (4/6) | Shopee SPayLater | 4/6 | Rp 25.689 | NO |
 | 1328 | MAY '27 | PAYLATER | Hush Puppies Polo (5/6) | SPayLater | 5/6 | Rp 25.969 | NO |
 | 1338 | MAY '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (6/6) | SPayLater | 6/6 | Rp 50.907 | NO |
 | 1347 | MAY '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (5/6) | SPayLater | 5/6 | Rp 32.364 | NO |
 | 1353 | MAY '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (5/6) | SPayLater | 5/6 | Rp 67.297 | NO |
 | 1362 | MAY '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (5/6) | SPayLater | 5/6 | Rp 62.880 | NO |
+| 1371 | MAY '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (5/6) | Shopee SPayLater | 5/6 | Rp 25.689 | NO |
 | 1329 | JUN '27 | PAYLATER | Hush Puppies Polo (6/6) | SPayLater | 6/6 | Rp 25.970 | NO |
 | 1348 | JUN '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (6/6) | SPayLater | 6/6 | Rp 32.364 | NO |
 | 1354 | JUN '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (6/6) | SPayLater | 6/6 | Rp 67.297 | NO |
 | 1363 | JUN '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (6/6) | SPayLater | 6/6 | Rp 62.880 | NO |
+| 1372 | JUN '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (6/6) | Shopee SPayLater | 6/6 | Rp 25.688 | NO |
 
 ## Credit Card Charges & Installments (`CreditCardTransaction`)
 
@@ -220,6 +229,8 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 599 | APPLE.COM/BILL ITUNES.COM IRL (Dec 19) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
 | 600 | APPLE.COM/BILL ITUNES.COM IRL (Dec 20) | FULL | 1/2027 | Rp 11.000 | 1 | YES |
 | 601 | APPLE.COM/BILL ITUNES.COM IRL (Dec 21) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
+| 602 | UNIQLO and JW ANDERSON Straight Jeans | INSTALLMENT | 2/2027 | Rp 53.300 | 12 | YES |
+| 603 | Biaya Pemrosesan Cicilan Permata (UNIQLO and JW ANDERSON Straight Jeans) | FULL | 2/2027 | Rp 25.000 | 1 | YES |
 
 ## Manual Savings Deposits (`SavingsManualTransaction`)
 

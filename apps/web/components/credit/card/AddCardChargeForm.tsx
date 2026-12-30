@@ -37,6 +37,8 @@ export function AddCardChargeForm({
   const [category, setCategory] = useState("Shopping");
   const [chargeType, setChargeType] = useState<"FULL" | "INSTALLMENT" | "RECURRING">("FULL");
   const [tenor, setTenor] = useState("6");
+  const [installmentScheme, setInstallmentScheme] = useState<"ZERO" | "SIMPLEPAY">("ZERO");
+  const [includeAdminFee, setIncludeAdminFee] = useState(false);
   const [transactionDate, setTransactionDate] = useState(defaultDateStr);
   const [endedAtMonth, setEndedAtMonth] = useState<string>("");
   const [endedAtYear, setEndedAtYear] = useState<string>("");
@@ -53,9 +55,11 @@ export function AddCardChargeForm({
 
   let billingMonth = txMonth;
   let billingYear = txYear;
-  if (txDay > statementCutoffDay) {
-    billingMonth = txMonth === 12 ? 1 : txMonth + 1;
-    billingYear = txMonth === 12 ? txYear + 1 : txYear;
+  const monthOffset = txDay > statementCutoffDay ? 2 : 1;
+  billingMonth += monthOffset;
+  while (billingMonth > 12) {
+    billingMonth -= 12;
+    billingYear += 1;
   }
 
   const isCrossPeriod = billingMonth !== currentMonth || billingYear !== currentYear;
@@ -63,9 +67,28 @@ export function AddCardChargeForm({
   // Live pre-submission limit guardrail when billing into current period
   const typedAmount = parseCurrencyInput(amount);
   const parsedTenor = Math.max(1, parseInt(tenor, 10) || 1);
+  const simplePayRatePct =
+    chargeType === "INSTALLMENT" && installmentScheme === "SIMPLEPAY"
+      ? parsedTenor >= 24
+        ? 0.65
+        : parsedTenor >= 12
+          ? 0.55
+          : 0
+      : 0;
+  const conversionAdminFeeRp =
+    chargeType === "INSTALLMENT" && includeAdminFee ? 25000 : 0;
+  const totalInterestRp = Math.round(
+    typedAmount * (simplePayRatePct / 100) * parsedTenor,
+  );
+  const totalWithInterestRp = typedAmount + totalInterestRp;
+  const monthlySliceRp =
+    chargeType === "INSTALLMENT"
+      ? Math.floor(totalWithInterestRp / parsedTenor) +
+        (totalWithInterestRp % parsedTenor > 0 ? 1 : 0)
+      : typedAmount;
   const addedMonthlyCcImpact =
     chargeType === "INSTALLMENT"
-      ? Math.round(typedAmount / parsedTenor)
+      ? monthlySliceRp + conversionAdminFeeRp
       : typedAmount;
 
   const isTargetCurrentPeriod =
@@ -119,12 +142,21 @@ export function AddCardChargeForm({
 
     const res = await createCardCharge({
       label: label.trim(),
-      amount: numericAmount,
+      amount: chargeType === "INSTALLMENT" ? totalWithInterestRp : numericAmount,
       chargeType,
       category,
       transactionDate,
       isRecurring: chargeType === "RECURRING",
-      tenor: chargeType === "INSTALLMENT" ? parseInt(tenor, 10) : undefined,
+      tenor: chargeType === "INSTALLMENT" ? parsedTenor : undefined,
+      monthlyAmount: chargeType === "INSTALLMENT" ? monthlySliceRp : undefined,
+      interestRateMonthlyPct:
+        chargeType === "INSTALLMENT" ? simplePayRatePct : undefined,
+      conversionAdminFeeRp:
+        chargeType === "INSTALLMENT" && conversionAdminFeeRp > 0
+          ? conversionAdminFeeRp
+          : undefined,
+      billingMonth,
+      billingYear,
       endedAtMonth:
         chargeType === "RECURRING" && endedAtMonth && endedAtYear
           ? parseInt(endedAtMonth, 10)
@@ -240,7 +272,7 @@ export function AddCardChargeForm({
               className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
             >
               <option value="FULL">Full payment</option>
-              <option value="INSTALLMENT">Installment (0%)</option>
+              <option value="INSTALLMENT">Installment (0% / SimplePay)</option>
               <option value="RECURRING">Recurring Subscription</option>
             </select>
           </div>
@@ -253,13 +285,21 @@ export function AddCardChargeForm({
               </label>
               <select
                 value={tenor}
-                onChange={(e) => setTenor(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setTenor(next);
+                  if (installmentScheme === "SIMPLEPAY") {
+                    setIncludeAdminFee(parseInt(next, 10) >= 12);
+                  }
+                }}
                 className="w-full bg-surface-subtle border border-border rounded px-3 py-2 text-xs font-sans text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus:border-accent"
               >
                 <option value="3">3 mo</option>
                 <option value="6">6 mo</option>
                 <option value="12">12 mo</option>
+                <option value="18">18 mo</option>
                 <option value="24">24 mo</option>
+                <option value="36">36 mo</option>
               </select>
             </div>
           )}
@@ -297,6 +337,61 @@ export function AddCardChargeForm({
         </div>
 
         {/* Target Billing Period info note */}
+        {chargeType === "INSTALLMENT" && (
+          <div className="p-3 bg-surface-subtle border border-border-subtle rounded flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-compact="true"
+                onClick={() => {
+                  setInstallmentScheme("ZERO");
+                  setIncludeAdminFee(false);
+                }}
+                className={`px-2.5 py-1 rounded border text-[11px] font-sans cursor-pointer ${
+                  installmentScheme === "ZERO"
+                    ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                    : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                }`}
+              >
+                0% Promo
+              </button>
+              <button
+                type="button"
+                data-compact="true"
+                onClick={() => {
+                  setInstallmentScheme("SIMPLEPAY");
+                  setIncludeAdminFee(parsedTenor >= 12);
+                }}
+                className={`px-2.5 py-1 rounded border text-[11px] font-sans cursor-pointer ${
+                  installmentScheme === "SIMPLEPAY"
+                    ? "bg-accent/15 text-accent border-accent/40 font-medium"
+                    : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                }`}
+              >
+                Permata SimplePay (0.55% / 0.65%)
+              </button>
+              <button
+                type="button"
+                data-compact="true"
+                onClick={() => setIncludeAdminFee((prev) => !prev)}
+                className={`px-2.5 py-1 rounded border text-[11px] font-sans cursor-pointer ${
+                  includeAdminFee
+                    ? "erp-callout-caution text-caution font-medium"
+                    : "bg-surface text-text-secondary border-border hover:text-text-primary"
+                }`}
+              >
+                +Rp 25,000 mo-1 admin
+              </button>
+            </div>
+            {typedAmount > 0 && (
+              <span className="font-mono text-[11px] tabular-nums text-text-primary">
+                {formatRupiah(monthlySliceRp)}/mo × {parsedTenor}
+                {conversionAdminFeeRp > 0 ? ` (+${formatRupiah(conversionAdminFeeRp)} mo 1)` : ""}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="p-3 bg-surface-subtle border border-border-subtle rounded flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs font-sans">
           <span className="text-text-tertiary">
             Billing Target:{" "}

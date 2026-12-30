@@ -1379,6 +1379,7 @@ export async function createExpenseTransaction(data: {
   paylaterTenor?: number;
   interestRateMonthlyPct?: number;
   handlingFeePct?: number;
+  conversionAdminFeeRp?: number;
   holdPastCutoff?: boolean;
   billingStartMonth?: number;
   billingStartYear?: number;
@@ -1812,6 +1813,10 @@ export async function createCardCharge(data: {
   isRecurring?: boolean;
   tenor?: number;
   monthlyAmount?: number;
+  interestRateMonthlyPct?: number;
+  conversionAdminFeeRp?: number;
+  billingMonth?: number;
+  billingYear?: number;
   endedAtMonth?: number;
   endedAtYear?: number;
   notes?: string;
@@ -5977,6 +5982,7 @@ export interface CutoffSimulateResponse {
   handlingFeePct?: number;
   handlingFeeRp?: number;
   totalInterestRp?: number;
+  fixedAdminFeeRp?: number;
   totalFinancingCostRp?: number;
   totalPayableRp?: number;
   monthlySliceFirst: number;
@@ -6133,6 +6139,7 @@ export async function simulateCutoffApi(payload: {
   tenorMonths?: number;
   interestRateMonthlyPct?: number;
   handlingFeePct?: number;
+  fixedAdminFeeRp?: number;
   purchaseDate?: string;
   dueDayOverride?: number;
   holdPastCutoff?: boolean;
@@ -6305,6 +6312,14 @@ export interface PaycycleFormulaConfig {
   sinkingFunds: SinkingFundConfigRow[];
 }
 
+export interface InstallmentTierRule {
+  tenorMonths: number;
+  monthlyInterestPct: number;
+  fixedAdminFeeRp: number;
+  handlingFeePct?: number;
+  label?: string;
+}
+
 export interface InstrumentConfigRow {
   id: string;
   name: string;
@@ -6319,6 +6334,11 @@ export interface InstrumentConfigRow {
   dueShiftRule?: "EXACT_DAY" | "SHIFT_PREVIOUS_FRIDAY" | string;
   monthlyInterestPct: number;
   adminFeePct: number;
+  minInstallmentPrincipalRp?: number;
+  conversionAdminFeeRp?: number;
+  earlyTerminationFeeRp?: number;
+  forfeitsRewardsOnInstallment?: boolean;
+  installmentTiers?: InstallmentTierRule[];
   creditLimitRp: number;
   utilizationWarnPct: number;
   lateFeeRule: string;

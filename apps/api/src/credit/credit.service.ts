@@ -296,12 +296,23 @@ export class CreditService {
       studioConfig.paycycleFormulaConfig.paydayAnchorDay,
     ).cutoffDay;
 
-    const computedCycle = this.calculateBillingCycle(
-      dto.transactionDate,
-      statementDay,
-    );
-    const billingMonth = dto.billingMonth ?? computedCycle.billingMonth;
-    const billingYear = dto.billingYear ?? computedCycle.billingYear;
+    const computedSim = simulateCutoffTs({
+      title: dto.label,
+      instrument: 'CREDIT_CARD',
+      amountMode: 'PRINCIPAL_SPLIT',
+      principalAmount: dto.amount,
+      tenorMonths: dto.tenor ?? 1,
+      purchaseDate: String(dto.transactionDate).split('T')[0],
+      cutoffFormula: ccInst?.cutoffFormula ?? String(statementDay),
+      cutoffBoundaryInclusive: ccInst?.cutoffBoundaryInclusive ?? false,
+      preCutoffOffsetMonths: ccInst?.preCutoffOffsetMonths ?? 1,
+      postCutoffOffsetMonths: ccInst?.postCutoffOffsetMonths ?? 2,
+      dueDayOverride: ccInst?.dueDay ?? config?.creditDueDay ?? 11,
+      dueShiftRule: ccInst?.dueShiftRule ?? 'SHIFT_PREVIOUS_FRIDAY',
+      anchorDay: studioConfig.paycycleFormulaConfig.paydayAnchorDay,
+    });
+    const billingMonth = dto.billingMonth ?? computedSim.startPeriodMonth;
+    const billingYear = dto.billingYear ?? computedSim.startPeriodYear;
 
     // Locked guard: check if the target billing period snapshot is locked
     const targetSnapshot = await this.prisma.monthlySnapshot.findUnique({
@@ -316,12 +327,29 @@ export class CreditService {
     const chargeType = dto.chargeType ?? CreditCardChargeType.FULL;
     const tenor = dto.tenor ?? 1;
 
+    let effectiveAmount = dto.amount;
     let totalAmount = dto.totalAmount;
     let monthlyAmount = dto.monthlyAmount;
 
     if (chargeType === CreditCardChargeType.INSTALLMENT) {
-      totalAmount = dto.totalAmount ?? dto.amount;
-      monthlyAmount = dto.monthlyAmount ?? dto.amount / tenor;
+      if ((dto.interestRateMonthlyPct ?? 0) > 0 && dto.monthlyAmount === undefined) {
+        const pricing = computeInstallmentPricingTs(
+          dto.amount,
+          0,
+          tenor,
+          'PRINCIPAL_SPLIT',
+          'CREDIT_CARD',
+          dto.interestRateMonthlyPct,
+          0,
+          0,
+        );
+        effectiveAmount = pricing.totalPayableRp;
+        totalAmount = pricing.totalPayableRp;
+        monthlyAmount = pricing.slices[0];
+      } else {
+        totalAmount = dto.totalAmount ?? dto.amount;
+        monthlyAmount = dto.monthlyAmount ?? dto.amount / tenor;
+      }
     }
 
     const isRecurring =
@@ -331,7 +359,7 @@ export class CreditService {
       data: {
         userId,
         label: dto.label,
-        amount: dto.amount,
+        amount: effectiveAmount,
         totalAmount,
         monthlyAmount,
         chargeType,
@@ -347,6 +375,29 @@ export class CreditService {
         notes: dto.notes,
       },
     });
+
+    const adminFeeRp =
+      chargeType === CreditCardChargeType.INSTALLMENT && (dto.conversionAdminFeeRp ?? 0) > 0
+        ? Math.round(dto.conversionAdminFeeRp!)
+        : 0;
+    if (adminFeeRp > 0) {
+      await this.prisma.creditCardTransaction.create({
+        data: {
+          userId,
+          label: `Biaya Pemrosesan Cicilan Permata (${created.label})`,
+          amount: adminFeeRp,
+          chargeType: CreditCardChargeType.FULL,
+          tenor: 1,
+          category: 'Fee',
+          transactionDate: new Date(dto.transactionDate),
+          billingMonth,
+          billingYear,
+          isRecurring: false,
+          status: CreditCardStatus.ACTIVE,
+          notes: 'Biaya administrasi konversi cicilan bulan ke-1',
+        },
+      });
+    }
 
     await this.auditLogService.record({
       category: AuditCategory.LIABILITIES,

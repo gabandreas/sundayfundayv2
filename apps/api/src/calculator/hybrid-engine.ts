@@ -53,6 +53,7 @@ export interface CutoffSimulateRequest {
   tenorMonths: number;
   interestRateMonthlyPct?: number;
   handlingFeePct?: number;
+  fixedAdminFeeRp?: number;
   purchaseDate?: string; // YYYY-MM-DD
   dueDayOverride?: number;
   cutoffFormula?: string;
@@ -94,6 +95,7 @@ export interface CutoffSimulateResult {
   handlingFeePct: number;
   handlingFeeRp: number;
   totalInterestRp: number;
+  fixedAdminFeeRp: number;
   totalFinancingCostRp: number;
   totalPayableRp: number;
   monthlySliceFirst: number;
@@ -493,6 +495,7 @@ export function computeInstallmentPricingTs(
   inst: HybridInstrument,
   interestRateMonthlyPct: number = 0,
   handlingFeePct: number = 0,
+  fixedAdminFeeRp: number = 0,
 ): {
   slices: number[];
   totalPrincipal: number;
@@ -500,6 +503,7 @@ export function computeInstallmentPricingTs(
   handlingFeePct: number;
   handlingFeeRp: number;
   totalInterestRp: number;
+  fixedAdminFeeRp: number;
   totalFinancingCostRp: number;
   totalPayableRp: number;
 } {
@@ -508,9 +512,13 @@ export function computeInstallmentPricingTs(
   rate = Math.round(Math.max(0, Math.min(20, rate)) * 100) / 100;
   let fee = Number.isFinite(handlingFeePct) ? handlingFeePct : 0;
   fee = Math.round(Math.max(0, Math.min(15, fee)) * 100) / 100;
+  let fixedFee = Number.isFinite(fixedAdminFeeRp)
+    ? Math.max(0, Math.min(10_000_000, Math.round(fixedAdminFeeRp)))
+    : 0;
   if (inst === 'CASH') {
     rate = 0;
     fee = 0;
+    fixedFee = 0;
   }
 
   if (mode === 'FIXED_MONTHLY' && monthlyAmount > 0) {
@@ -522,6 +530,7 @@ export function computeInstallmentPricingTs(
       handlingFeePct: 0,
       handlingFeeRp: 0,
       totalInterestRp: 0,
+      fixedAdminFeeRp: 0,
       totalFinancingCostRp: 0,
       totalPayableRp: res.totalPrincipal,
     };
@@ -536,6 +545,7 @@ export function computeInstallmentPricingTs(
       handlingFeePct: 0,
       handlingFeeRp: 0,
       totalInterestRp: 0,
+      fixedAdminFeeRp: 0,
       totalFinancingCostRp: 0,
       totalPayableRp: res.totalPrincipal,
     };
@@ -544,14 +554,18 @@ export function computeInstallmentPricingTs(
   const basePrincipal = Math.max(0, Math.round(principalAmount || 0));
   const handlingFeeRp = Math.round(basePrincipal * (fee / 100));
   const totalInterestRp = Math.round(basePrincipal * (rate / 100) * tenor);
-  const totalFinancingCostRp = handlingFeeRp + totalInterestRp;
-  const totalPayableRp = basePrincipal + totalFinancingCostRp;
+  const baseTotal = basePrincipal + handlingFeeRp + totalInterestRp;
   const { slices } = computeLosslessSlices(
-    totalPayableRp,
+    baseTotal,
     monthlyAmount,
     tenor,
     'PRINCIPAL_SPLIT',
   );
+  if (fixedFee > 0 && slices.length > 0) {
+    slices[0] += fixedFee;
+  }
+  const totalFinancingCostRp = handlingFeeRp + totalInterestRp + fixedFee;
+  const totalPayableRp = basePrincipal + totalFinancingCostRp;
   return {
     slices,
     totalPrincipal: basePrincipal,
@@ -559,6 +573,7 @@ export function computeInstallmentPricingTs(
     handlingFeePct: fee,
     handlingFeeRp,
     totalInterestRp,
+    fixedAdminFeeRp: fixedFee,
     totalFinancingCostRp,
     totalPayableRp,
   };
@@ -736,6 +751,7 @@ export function simulateCutoffTs(req: CutoffSimulateRequest): CutoffSimulateResu
     inst,
     req.interestRateMonthlyPct ?? 0,
     req.handlingFeePct ?? 0,
+    req.fixedAdminFeeRp ?? 0,
   );
   const rawAmounts = pricing.slices;
   const totalPrincipal = pricing.totalPrincipal;
@@ -1142,6 +1158,7 @@ export function simulateCutoffTs(req: CutoffSimulateRequest): CutoffSimulateResu
     handlingFeePct: pricing.handlingFeePct,
     handlingFeeRp: pricing.handlingFeeRp,
     totalInterestRp: pricing.totalInterestRp,
+    fixedAdminFeeRp: pricing.fixedAdminFeeRp,
     totalFinancingCostRp: pricing.totalFinancingCostRp,
     totalPayableRp: pricing.totalPayableRp,
     monthlySliceFirst: firstSlice,
