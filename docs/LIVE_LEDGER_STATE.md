@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2026-12-30T04:14:40.849Z.
+Generated from Neon PostgreSQL Cloud at 2026-12-31T09:46:04.798Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -21,12 +21,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 10/2026 | LOCKED | NO | Rp 5.791.000 | Rp 4.082.655 | Rp 991.000 | Rp 328.345 | Rp 0 | Rp 0 | 2026-09-28 |
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
 | 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.505.304 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.671.621 | Rp 0 | 2026-11-27 |
-| 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.490.226 | Rp 815.774 | Rp 0 | Rp 0 | Rp 684.226 | 2026-12-28 |
-| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 3.197.345 | Rp 1.500.000 | Rp 633.655 | Rp 0 | Rp 0 | 2027-01-27 |
-| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.890.507 | Rp 1.500.000 | Rp 1.000.000 | Rp 965.493 | Rp 0 | 2027-02-26 |
-| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 1.299.863 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.431.137 | Rp 0 | 2027-03-29 |
-| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 808.040 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.072.960 | Rp 0 | 2027-04-27 |
-| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 757.133 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.098.867 | Rp 0 | 2027-05-27 |
+| 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.577.628 | Rp 728.372 | Rp 0 | Rp 0 | Rp 771.628 | 2026-12-28 |
+| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 3.284.747 | Rp 1.500.000 | Rp 546.253 | Rp 0 | Rp 0 | 2027-01-27 |
+| 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 1.977.908 | Rp 1.500.000 | Rp 1.000.000 | Rp 878.092 | Rp 0 | 2027-02-26 |
+| 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 1.387.264 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.343.736 | Rp 0 | 2027-03-29 |
+| 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 895.441 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.985.559 | Rp 0 | 2027-04-27 |
+| 06/2027 | DRAFT | NO | Rp 5.891.000 | Rp 844.534 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.011.466 | Rp 0 | 2027-05-27 |
 | 07/2027 | DRAFT | NO | Rp 5.841.000 | Rp 542.934 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.263.066 | Rp 0 | 2027-06-29 |
 | 08/2027 | DRAFT | NO | Rp 5.941.000 | Rp 542.934 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.363.066 | Rp 0 | 2027-07-27 |
 | 09/2027 | DRAFT | NO | Rp 5.916.000 | Rp 542.934 | Rp 1.500.000 | Rp 1.000.000 | Rp 2.338.066 | Rp 0 | 2027-08-27 |
@@ -48,12 +48,12 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | OCT '26 (10/2026) | Rp 2.687.091 | Rp 720.564 | Rp 200.000 | Rp 3.607.655 |
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
 | DEC '26 (12/2026) | Rp 3.299.419 | Rp 704.196 | Rp 1.246.689 | Rp 5.250.304 |
-| JAN '27 (1/2027) | Rp 2.610.410 | Rp 1.209.846 | Rp 669.970 | Rp 4.490.226 |
-| FEB '27 (2/2027) | Rp 1.774.189 | Rp 901.146 | Rp 522.010 | Rp 3.197.345 |
-| MAR '27 (3/2027) | Rp 1.014.361 | Rp 876.146 | Rp 0 | Rp 1.890.507 |
-| APR '27 (4/2027) | Rp 440.429 | Rp 859.434 | Rp 0 | Rp 1.299.863 |
-| MAY '27 (5/2027) | Rp 265.106 | Rp 542.934 | Rp 0 | Rp 808.040 |
-| JUN '27 (6/2027) | Rp 214.199 | Rp 542.934 | Rp 0 | Rp 757.133 |
+| JAN '27 (1/2027) | Rp 2.697.812 | Rp 1.209.846 | Rp 669.970 | Rp 4.577.628 |
+| FEB '27 (2/2027) | Rp 1.861.591 | Rp 901.146 | Rp 522.010 | Rp 3.284.747 |
+| MAR '27 (3/2027) | Rp 1.101.762 | Rp 876.146 | Rp 0 | Rp 1.977.908 |
+| APR '27 (4/2027) | Rp 527.830 | Rp 859.434 | Rp 0 | Rp 1.387.264 |
+| MAY '27 (5/2027) | Rp 352.507 | Rp 542.934 | Rp 0 | Rp 895.441 |
+| JUN '27 (6/2027) | Rp 301.600 | Rp 542.934 | Rp 0 | Rp 844.534 |
 | JUL '27 (7/2027) | Rp 0 | Rp 542.934 | Rp 0 | Rp 542.934 |
 
 ## Itemized Liability Sub-Ledger (`LiabilityLineItem`)
@@ -122,6 +122,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1358 | JAN '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (1/6) | SPayLater | 1/6 | Rp 62.881 | NO |
 | 1364 | JAN '27 | PAYLATER | Gelang Project Ninety Seven (1/3) | Shopee SPayLater | 1/3 | Rp 16.678 | NO |
 | 1367 | JAN '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (1/6) | Shopee SPayLater | 1/6 | Rp 25.689 | NO |
+| 1373 | JAN '27 | PAYLATER | Parfum Mykonos Conquer (1/6) | Shopee SPayLater | 1/6 | Rp 87.402 | NO |
 | 16 | FEB '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 681.764 | NO |
 | 17 | FEB '27 | PAYLATER | 11.11 Promo Checkout (3x 0%) | SPayLater | 3/3 | Rp 159.904 | NO |
 | 27 | FEB '27 | PAYLATER | 11.11 Early Settlement Batch (3x) | SPayLater | 3/3 | Rp 30.666 | NO |
@@ -145,6 +146,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1359 | FEB '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (2/6) | SPayLater | 2/6 | Rp 62.881 | NO |
 | 1365 | FEB '27 | PAYLATER | Gelang Project Ninety Seven (2/3) | Shopee SPayLater | 2/3 | Rp 16.678 | NO |
 | 1368 | FEB '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (2/6) | Shopee SPayLater | 2/6 | Rp 25.689 | NO |
+| 1374 | FEB '27 | PAYLATER | Parfum Mykonos Conquer (2/6) | Shopee SPayLater | 2/6 | Rp 87.402 | NO |
 | 18 | MAR '27 | PAYLATER | SPayLater Baseline Installments | SPayLater | 1/1 | Rp 294.881 | NO |
 | 1314 | MAR '27 | PAYLATER | Gelang TUTU & CO (3/3) | SPayLater | 3/3 | Rp 13.860 | NO |
 | 1320 | MAR '27 | PAYLATER | Ryusei Boxer (3/3) | SPayLater | 3/3 | Rp 33.999 | NO |
@@ -159,6 +161,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1360 | MAR '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (3/6) | SPayLater | 3/6 | Rp 62.881 | NO |
 | 1366 | MAR '27 | PAYLATER | Gelang Project Ninety Seven (3/3) | Shopee SPayLater | 3/3 | Rp 16.677 | NO |
 | 1369 | MAR '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (3/6) | Shopee SPayLater | 3/6 | Rp 25.689 | NO |
+| 1375 | MAR '27 | PAYLATER | Parfum Mykonos Conquer (3/6) | Shopee SPayLater | 3/6 | Rp 87.401 | NO |
 | 19 | APR '27 | PAYLATER | SPayLater Baseline Tail Installment | SPayLater | 1/1 | Rp 175.319 | NO |
 | 1327 | APR '27 | PAYLATER | Hush Puppies Polo (4/6) | SPayLater | 4/6 | Rp 25.969 | NO |
 | 1337 | APR '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (5/6) | SPayLater | 5/6 | Rp 50.911 | NO |
@@ -166,17 +169,20 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 1352 | APR '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (4/6) | SPayLater | 4/6 | Rp 67.297 | NO |
 | 1361 | APR '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (4/6) | SPayLater | 4/6 | Rp 62.880 | NO |
 | 1370 | APR '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (4/6) | Shopee SPayLater | 4/6 | Rp 25.689 | NO |
+| 1376 | APR '27 | PAYLATER | Parfum Mykonos Conquer (4/6) | Shopee SPayLater | 4/6 | Rp 87.401 | NO |
 | 1328 | MAY '27 | PAYLATER | Hush Puppies Polo (5/6) | SPayLater | 5/6 | Rp 25.969 | NO |
 | 1338 | MAY '27 | PAYLATER | Celana Wrangler Straight Long Pants Denim Dark Grey (6/6) | SPayLater | 6/6 | Rp 50.907 | NO |
 | 1347 | MAY '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (5/6) | SPayLater | 5/6 | Rp 32.364 | NO |
 | 1353 | MAY '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (5/6) | SPayLater | 5/6 | Rp 67.297 | NO |
 | 1362 | MAY '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (5/6) | SPayLater | 5/6 | Rp 62.880 | NO |
 | 1371 | MAY '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (5/6) | Shopee SPayLater | 5/6 | Rp 25.689 | NO |
+| 1377 | MAY '27 | PAYLATER | Parfum Mykonos Conquer (5/6) | Shopee SPayLater | 5/6 | Rp 87.401 | NO |
 | 1329 | JUN '27 | PAYLATER | Hush Puppies Polo (6/6) | SPayLater | 6/6 | Rp 25.970 | NO |
 | 1348 | JUN '27 | PAYLATER | Japota Keripik Kentang Happy Honey Butter 115 gr x3 (6/6) | SPayLater | 6/6 | Rp 32.364 | NO |
 | 1354 | JUN '27 | PAYLATER | Jam Tangan Wanita Casio General LTP-V007L-9E Tank (6/6) | SPayLater | 6/6 | Rp 67.297 | NO |
 | 1363 | JUN '27 | PAYLATER | Executive Regular Fit Shirt Jacket Black (6/6) | SPayLater | 6/6 | Rp 62.880 | NO |
 | 1372 | JUN '27 | PAYLATER | MyBasic Fitted Tee & Parfum Sepatu (6/6) | Shopee SPayLater | 6/6 | Rp 25.688 | NO |
+| 1378 | JUN '27 | PAYLATER | Parfum Mykonos Conquer (6/6) | Shopee SPayLater | 6/6 | Rp 87.401 | NO |
 
 ## Credit Card Charges & Installments (`CreditCardTransaction`)
 
