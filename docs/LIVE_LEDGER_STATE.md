@@ -1,6 +1,6 @@
 # Live Ledger State (`userId = 1` / Gabriel)
 
-Generated from Neon PostgreSQL Cloud at 2027-01-01T08:20:26.562Z.
+Generated from Neon PostgreSQL Cloud at 2027-01-02T05:15:28.114Z.
 Regenerate anytime via `npm run erp:report -- --write`.
 
 ## Global Configuration
@@ -22,7 +22,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 11/2026 | LOCKED | YES | Rp 5.891.000 | Rp 4.522.976 | Rp 1.720.316 | Rp 6.341 | Rp 250.000 | Rp 108.633 | 2026-10-28 |
 | 12/2026 | DRAFT | NO | Rp 9.976.925 | Rp 5.505.304 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.671.621 | Rp 0 | 2026-11-27 |
 | 01/2027 | DRAFT | NO | Rp 5.841.000 | Rp 4.710.235 | Rp 595.765 | Rp 0 | Rp 0 | Rp 904.235 | 2026-12-28 |
-| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 3.417.353 | Rp 1.500.000 | Rp 413.647 | Rp 0 | Rp 0 | 2027-01-27 |
+| 02/2027 | DRAFT | NO | Rp 5.866.000 | Rp 3.590.652 | Rp 1.500.000 | Rp 240.348 | Rp 0 | Rp 0 | 2027-01-27 |
 | 03/2027 | DRAFT | NO | Rp 5.891.000 | Rp 2.110.513 | Rp 1.500.000 | Rp 1.000.000 | Rp 745.487 | Rp 0 | 2027-02-26 |
 | 04/2027 | DRAFT | NO | Rp 5.766.000 | Rp 1.487.306 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.243.694 | Rp 0 | 2027-03-29 |
 | 05/2027 | DRAFT | NO | Rp 5.916.000 | Rp 995.483 | Rp 1.500.000 | Rp 1.000.000 | Rp 1.885.517 | Rp 0 | 2027-04-27 |
@@ -49,7 +49,7 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | NOV '26 (11/2026) | Rp 3.264.116 | Rp 1.060.900 | Rp 197.960 | Rp 4.522.976 |
 | DEC '26 (12/2026) | Rp 3.299.419 | Rp 704.196 | Rp 1.246.689 | Rp 5.250.304 |
 | JAN '27 (1/2027) | Rp 2.830.419 | Rp 1.209.846 | Rp 669.970 | Rp 4.710.235 |
-| FEB '27 (2/2027) | Rp 1.994.197 | Rp 901.146 | Rp 522.010 | Rp 3.417.353 |
+| FEB '27 (2/2027) | Rp 1.994.197 | Rp 1.074.445 | Rp 522.010 | Rp 3.590.652 |
 | MAR '27 (3/2027) | Rp 1.234.367 | Rp 876.146 | Rp 0 | Rp 2.110.513 |
 | APR '27 (4/2027) | Rp 627.872 | Rp 859.434 | Rp 0 | Rp 1.487.306 |
 | MAY '27 (5/2027) | Rp 452.549 | Rp 542.934 | Rp 0 | Rp 995.483 |
@@ -258,6 +258,8 @@ Regenerate anytime via `npm run erp:report -- --write`.
 | 601 | APPLE.COM/BILL ITUNES.COM IRL (Dec 21) | FULL | 1/2027 | Rp 6.000 | 1 | YES |
 | 602 | UNIQLO and JW ANDERSON Straight Jeans | INSTALLMENT | 2/2027 | Rp 53.300 | 12 | YES |
 | 603 | Biaya Pemrosesan Cicilan Permata (UNIQLO and JW ANDERSON Straight Jeans) | FULL | 2/2027 | Rp 25.000 | 1 | YES |
+| 604 | Steam: The Forgotten City & Middle-earth: The Shadow Bundle | FULL | 2/2027 | Rp 108.399 | 1 | YES |
+| 605 | Steam: Marvel's Midnight Suns | FULL | 2/2027 | Rp 64.900 | 1 | YES |
 
 ## Manual Savings Deposits (`SavingsManualTransaction`)
 
