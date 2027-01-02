@@ -750,12 +750,12 @@ export function buildDefaultStudioConfig(
           {
             id: 'tpl_internet',
             slotKey: 'internet',
-            name: 'Mobile Data Quota',
+            name: 'Telkomsel Halo Optima (70GB)',
             monthlyQuotaRp:
               legacyConfig?.internet && legacyConfig.internet > 0
                 ? legacyConfig.internet
-                : 125_000,
-            targetDueDay: 25,
+                : 111_000,
+            targetDueDay: 15,
             rolloverPolicy: 'SWEEP_TO_P1',
             active: true,
           },

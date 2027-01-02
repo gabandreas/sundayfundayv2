@@ -107,6 +107,7 @@ async function main() {
     assert.equal(Math.round(decPacing.totalOperationalBudget), 1500000, '12/2026 pacing totalOperationalBudget must be 1,500,000');
 
     assert.equal(Math.round(jan27?.finalTotalIncome ?? -1), 5841000, '01/2027 Total Income (25 Dec payslip Other Deduction -100k) must be 5,841,000');
+    assert.equal(Math.round(jan27?.internet ?? -1), 0, '01/2027 internet must remain 0 before first Halo Optima bill in 02/2027');
     assert.equal(Math.round(jan27?.totalDeductions ?? -1), 4710235, '01/2027 Total Debt must be 4,710,235');
     assert.equal(Math.round(jan27?.dailyOperational ?? -1), 1500000, '01/2027 dailyOperational target must be 1,500,000');
     assert.equal(Math.round(jan27?.actualDailyOperational ?? -1), 595765, '01/2027 actualDailyOperational must be 595,765');
@@ -115,9 +116,10 @@ async function main() {
     assert.equal(Math.round(jan27?.deficitUncovered ?? -1), 904235, '01/2027 deficitUncovered must be 904,235');
 
     assert.equal(Math.round(feb27?.finalTotalIncome ?? -1), 5866000, '02/2027 Total Income (19 wd after Dec 24 leave) must be 5,866,000');
+    assert.equal(Math.round(feb27?.internet ?? -1), 111000, '02/2027 internet must be 111,000 (Telkomsel Halo Optima 70GB)');
     assert.equal(Math.round(feb27?.totalDeductions ?? -1), 3525752, '02/2027 Total Debt must be 3,525,752');
     assert.equal(Math.round(feb27?.dailyOperational ?? -1), 1500000, '02/2027 dailyOperational must be 1,500,000');
-    assert.equal(Math.round(feb27?.actualSavings ?? -1), 305248, '02/2027 P1 must be 305,248');
+    assert.equal(Math.round(feb27?.actualSavings ?? -1), 194248, '02/2027 P1 must be 194,248 after Telkomsel Halo Optima Rp 111,000');
     assert.equal(Math.round(feb27?.selfReward ?? -1), 0, '02/2027 P2 must be 0');
     assert.equal(Math.round(mar27?.totalDeductions ?? -1), 2110513, '03/2027 Total Debt must be 2,110,513');
 

@@ -56,6 +56,13 @@ describe('Multi-Tenant Isolation & Sunday Funday Standard Defaults (TDD)', () =>
     expect(ownerCfg.paycycleFormulaConfig.thrJoinDateIso).toBe('2026-04-06');
     expect(ownerCfg.instrumentsTable.some((i) => i.name.includes('SPayLater'))).toBe(true);
     expect(ownerCfg.routineTemplatesTable.some((r) => r.name.includes('Vape'))).toBe(true);
+    expect(ownerCfg.routineTemplatesTable.find((r) => r.id === 'tpl_internet')).toEqual(
+      expect.objectContaining({
+        name: 'Telkomsel Halo Optima (70GB)',
+        monthlyQuotaRp: 111_000,
+        targetDueDay: 15,
+      }),
+    );
 
     // Verify User #4 & Sandbox have zero User #1 personal data leakage
     for (const cfg of [sandboxCfg, standardCfg]) {
@@ -66,7 +73,7 @@ describe('Multi-Tenant Isolation & Sunday Funday Standard Defaults (TDD)', () =>
       expect(cfg.paycycleFormulaConfig.thrJoinDateIso).toBe('');
       expect(cfg.paycycleFormulaConfig.thrHolidayDateIso).toBe('');
       expect(cfg.instrumentsTable.some((i) => /SPayLater|Permata|SPinjam/i.test(i.name))).toBe(false);
-      expect(cfg.routineTemplatesTable.some((r) => /KRL|Vape|Haircut/i.test(r.name))).toBe(false);
+      expect(cfg.routineTemplatesTable.some((r) => /KRL|Vape|Haircut|Telkomsel|Halo/i.test(r.name))).toBe(false);
       expect(cfg.routineTemplatesTable.map((r) => r.name)).toEqual([
         DEFAULT_STANDARD_ROUTINE_LABELS.transport,
         DEFAULT_STANDARD_ROUTINE_LABELS.internet,
